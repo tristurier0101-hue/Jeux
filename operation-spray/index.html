@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#0f1a28">
 <title>Opération Spray – Survie anti-virus</title>
-<meta name="claude:search" content="Jeu de survie 2D en vue de dessus pour téléphone : un petit personnage armé d'un spray désinfectant affronte des vagues de virus pendant 10 minutes, ramasse des bonus (soin, spray turbo, bouclier, javel) et choisit des améliorations à chaque niveau. Style survivor-like ou bullet heaven, contrôle au doigt par joystick virtuel, deux boss.">
+<meta name="claude:search" content="Jeu de survie 2D en vue de dessus pour téléphone : un petit personnage armé d'un spray désinfectant affronte des vagues de virus pendant 10 minutes, ramasse des bonus (soin, spray turbo, bouclier, javel) et choisit des améliorations à chaque niveau. Style survivor-like ou bullet heaven, contrôle au doigt par joystick virtuel, un boss différent tous les 5 niveaux.">
 <style>
   html,body{margin:0;height:100%;background:#0f1a28;overflow:hidden;touch-action:none;
     user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -62,11 +62,20 @@ const ET = {
   scindeur: { r: 14, hp: 28, spd: 48, dmg: 10, xp: 2, col: '#ffb547', dark: '#94550a', spikes: 9 },
   mini:     { r: 7,  hp: 5,  spd: 82, dmg: 5,  xp: 1, col: '#ffd98a', dark: '#a8741a', spikes: 7 },
   cracheur: { r: 12, hp: 22, spd: 46, dmg: 8,  xp: 3, col: '#4fd6e8', dark: '#0e6a78', spikes: 8 },
-  boss1:    { r: 42, hp: 2800, spd: 46, dmg: 22, xp: 60,  col: '#e8503f', dark: '#7a1410', spikes: 16, angry: true, boss: true, name: 'Méga-Grippe' },
-  boss2:    { r: 54, hp: 7500, spd: 52, dmg: 28, xp: 100, col: '#ff4ff0', dark: '#661060', spikes: 20, angry: true, boss: true, name: 'Virus Roi' },
+  // --- boss (un tous les 5 niveaux, dans cet ordre, puis la liste recommence en plus fort) ---
+  b_rebond: { r: 30, hp: 700,  spd: 62, dmg: 16, xp: 30,  col: '#8dff5a', dark: '#2a7a10', spikes: 14, angry: true, boss: true, ai: 'zigzag',   name: 'Grippo le Rebondisseur', desc: 'Mouvements imprévisibles et accélérations' },
+  b_crach:  { r: 34, hp: 1300, spd: 40, dmg: 18, xp: 40,  col: '#4fe0f0', dark: '#0b5f70', spikes: 12, angry: true, boss: true, ai: 'spread',   name: 'Cracheuse Toxique',      desc: 'Tire des salves en éventail' },
+  b_shield: { r: 38, hp: 2100, spd: 42, dmg: 20, xp: 50,  col: '#ffcf3f', dark: '#8a6000', spikes: 16, angry: true, boss: true, ai: 'shield',   name: 'Bactérie Blindée',       desc: 'Bouclier invincible et renforts' },
+  b_tp:     { r: 32, hp: 3000, spd: 48, dmg: 20, xp: 60,  col: '#b48cff', dark: '#45209a', spikes: 10, angry: true, boss: true, ai: 'teleport', name: 'Le Fantôme',             desc: 'Se téléporte et tire en cercle' },
+  boss1:    { r: 42, hp: 4000, spd: 46, dmg: 22, xp: 70,  col: '#e8503f', dark: '#7a1410', spikes: 16, angry: true, boss: true, ai: 'charge',   name: 'Méga-Grippe',            desc: 'Charges foudroyantes et invocations' },
+  b_spiral: { r: 40, hp: 5200, spd: 36, dmg: 22, xp: 80,  col: '#ff8c42', dark: '#8a3300', spikes: 18, angry: true, boss: true, ai: 'spiral',   name: 'Tourbillon',             desc: 'Spirale de projectiles sans fin' },
+  b_regen:  { r: 44, hp: 6500, spd: 44, dmg: 24, xp: 90,  col: '#3dffa8', dark: '#0b6b45', spikes: 20, angry: true, boss: true, ai: 'regen',    name: "L'Increvable",           desc: 'Se régénère et laisse une traînée toxique' },
+  boss2:    { r: 54, hp: 11000, spd: 52, dmg: 28, xp: 100, col: '#ff4ff0', dark: '#661060', spikes: 20, angry: true, boss: true, ai: 'king',    name: 'Virus Roi',              desc: 'Charge, spirale et bouclier' },
 };
 
 /* ---------- Données : bonus ramassables ---------- */
+const BOSS_ORDER = ['b_rebond', 'b_crach', 'b_shield', 'b_tp', 'boss1', 'b_spiral', 'b_regen'];
+
 const PK = {
   soin:     { icon: '❤️', col: '#ff4d6d', name: 'Soin +30',            w: 30 },
   turbo:    { icon: '⚡', col: '#ffd23f', name: 'Spray turbo !',       w: 20, dur: 10 },
@@ -101,6 +110,7 @@ let T = 0, kills = 0, shakeT = 0, flashT = 0, msg = '', msgCol = '#fff', msgT = 
 let player, LV, P, bonus, tm;
 let enemies, gems, pickups, shots, eshots, puddles, sponges, fx, texts;
 let spawnAcc = 0, wavesDone = 0, boss = null, boss1Done = false, boss2Spawned = false;
+let bossQueue = 0, bossCount = 0, bossKills = 0, hazards = [], msg2 = '';
 let pendingLv = 0, choices = [], uiBtns = [];
 let best = { time: 0, kills: 0 };
 try { best = JSON.parse(localStorage.getItem('opSprayBest')) || best; } catch (e) {}
@@ -117,6 +127,7 @@ function newGame() {
   enemies = []; gems = []; pickups = []; shots = []; eshots = []; puddles = []; sponges = []; fx = []; texts = [];
   T = 0; kills = 0; shakeT = 0; flashT = 0; msgT = 0; moved = false;
   spawnAcc = 0; wavesDone = 0; boss = null; boss1Done = false; boss2Spawned = false; pendingLv = 0;
+  bossQueue = 0; bossCount = 0; bossKills = 0; hazards = [];
   state = 'play';
   announce('Protège le labo !', '#9fe8ff');
 }
@@ -132,7 +143,7 @@ function recalc() {
   if (player) player.maxHp = CFG.playerHp + 20 * LV.vitc;
 }
 
-function announce(t, col) { msg = t; msgCol = col || '#fff'; msgT = 2.2; }
+function announce(t, col, sub) { msg = t; msgCol = col || '#fff'; msg2 = sub || ''; msgT = sub ? 3 : 2.2; }
 function vibrate(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
 
 /* ---------- Sons (synthétisés avec Web Audio, aucun fichier) ---------- */
@@ -170,7 +181,7 @@ function noise(d, v, ff, ft, ff2, t0) {
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
   s.connect(fl); fl.connect(g); g.connect(SFX.master); s.start(t, Math.random() * 0.4, d + 0.05);
 }
-const SFX_GAP = { spray: 0.07, hit: 0.04, kill: 0.035, gem: 0.04, splash: 0.1, spit: 0.15, boom: 0.06, hurt: 0.1 };
+const SFX_GAP = { block: 0.09, spray: 0.07, hit: 0.04, kill: 0.035, gem: 0.04, splash: 0.1, spit: 0.15, boom: 0.06, hurt: 0.1 };
 function sfx(name) {
   if (!SFX.ctx || !SFX.on) return;
   const now = SFX.ctx.currentTime;
@@ -195,6 +206,9 @@ function sfx(name) {
       case 'spit': tone(280, 0.09, 'sawtooth', 0.04, 520); break;
       case 'alarm': for (let i = 0; i < 4; i++) tone(i % 2 ? 330 : 440, 0.12, 'square', 0.06, 0, i * 0.14); break;
       case 'boss': tone(110, 0.9, 'sawtooth', 0.16, 50); for (let i = 0; i < 4; i++) tone(i % 2 ? 233 : 311, 0.14, 'square', 0.07, 0, i * 0.16); break;
+      case 'shield': tone(300, 0.4, 'sine', 0.14, 900); tone(600, 0.3, 'triangle', 0.06, 1200, 0.05); break;
+      case 'block': tone(1500, 0.05, 'square', 0.03, 1100); break;
+      case 'tp': tone(1200, 0.25, 'sine', 0.12, 200); noise(0.2, 0.08, 3000, 'bandpass'); break;
       case 'dash': noise(0.45, 0.14, 300, 'bandpass', 1800); break;
       case 'bossdie': noise(0.8, 0.35, 2000, 'lowpass', 80); tone(400, 0.9, 'sawtooth', 0.12, 40); tone(140, 0.6, 'sine', 0.3, 30, 0.15); break;
       case 'lose': [392, 330, 262, 196].forEach((n, i) => tone(n, 0.3, 'triangle', 0.16, 0, i * 0.22)); break;
@@ -273,6 +287,11 @@ function ringWave(n, type) {
 
 function hurt(e, dmg, ux, uy, kb) {
   if (e.dead) return;
+  if (e.shield) {
+    sfx('block');
+    if (texts.length < 45 && Math.random() < 0.15) texts.push({ x: e.x + rand(-10, 10), y: e.y - e.r, v: 'BLOQUÉ', t: 0.5 });
+    return;
+  }
   e.hp -= dmg; e.flash = 0.08; sfx('hit');
   const k = (kb || 60) * (e.boss ? 0.05 : e.type === 'gros' || e.elite ? 0.3 : 1);
   e.kx += ux * k; e.ky += uy * k;
@@ -294,7 +313,8 @@ function killEnemy(e) {
   if (e.boss) {
     shakeT = 0.6; vibrate(200);
     for (let i = 0; i < 3; i++) spawnPickup(e.x + rand(-40, 40), e.y + rand(-40, 40), i === 0 ? 'soin' : null);
-    if (e.type === 'boss1') { boss1Done = true; announce('Méga-Grippe éliminée !', '#7dff9a'); }
+    bossKills++;
+    if (e.type !== 'boss2') announce(e.d.name + ' vaincu !', '#7dff9a');
     if (e.type === 'boss2') { win(); }
     boss = null;
   } else {
@@ -342,7 +362,7 @@ function hitPlayer(d) {
 }
 function gainXp(v) {
   player.xp += v;
-  while (player.xp >= player.xpNext) { player.xp -= player.xpNext; player.level++; player.xpNext = xpNeed(player.level); pendingLv++; }
+  while (player.xp >= player.xpNext) { player.xp -= player.xpNext; player.level++; player.xpNext = xpNeed(player.level); pendingLv++; if (player.level % 5 === 0) bossQueue++; }
 }
 function saveBest() {
   if (T > best.time || (T === best.time && kills > best.kills)) best = { time: T, kills };
@@ -466,6 +486,111 @@ function updateWeapons(dt) {
   }
 }
 
+/* ---------- Boss ---------- */
+function spawnLevelBoss() {
+  const n = bossCount++, key = BOSS_ORDER[n % BOSS_ORDER.length], cyc = Math.floor(n / BOSS_ORDER.length);
+  const e = spawnEnemy(key);
+  e.hp *= (1 + cyc * 0.8) * Math.pow(1 + (n + 1) * 5 * 0.08, 1.4); e.maxHp = e.hp; // chaque boss est nettement plus solide que le précédent e.spd *= 1 + 0.12 * cyc; e.pow = 1 + 0.25 * cyc; e.num = n + 1;
+  announce('⚠ BOSS ' + (n + 1) + ' : ' + e.d.name, e.d.col, e.d.desc); sfx('boss'); shakeT = 0.4;
+}
+function eshoot(e, a, spd, dmg, r) {
+  eshots.push({ x: e.x + Math.cos(a) * e.r * 0.8, y: e.y + Math.sin(a) * e.r * 0.8, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+                r: r || 6, life: 5, dmg: dmg * (e.pow || 1), dead: false, col: e.d.col });
+}
+function summon(e, type, n) {
+  for (let i = 0; i < n; i++) { const a = i / n * TAU; spawnEnemy(type, e.x + Math.cos(a) * (e.r + 12), e.y + Math.sin(a) * (e.r + 12)); }
+}
+const AI = {
+  // Grippo : change de direction au hasard, avec des accélérations soudaines
+  zigzag(e, dt, ux, uy) {
+    e.st -= dt; e.burst = (e.burst || 0) - dt;
+    if (e.st <= 0) {
+      e.st = rand(0.3, 0.75);
+      const a = Math.atan2(uy, ux) + rand(-1.5, 1.5); e.dx = Math.cos(a); e.dy = Math.sin(a);
+      if (Math.random() < 0.3) e.burst = 0.3;
+    }
+    return [e.dx, e.dy, e.spd * (e.burst > 0 ? 3.6 : 2)];
+  },
+  // Cracheuse : garde ses distances et tire en éventail
+  spread(e, dt, ux, uy, d) {
+    e.t2 = (e.t2 === undefined ? 1.5 : e.t2) - dt;
+    if (e.t2 <= 0) {
+      e.t2 = 1.7 / (e.pow || 1);
+      const a0 = Math.atan2(uy, ux), n = (e.pow || 1) > 1 ? 7 : 5;
+      for (let i = 0; i < n; i++) eshoot(e, a0 + (i / (n - 1) - 0.5) * 1.1, 150, 10, 6);
+      sfx('spit');
+    }
+    if (d < 190) return [-ux, -uy, e.spd];
+    if (d < 280) return [-uy, ux, e.spd * 0.8];
+    return [ux, uy, e.spd];
+  },
+  // Bactérie blindée : bouclier invincible par moments, appelle des renforts
+  shield(e, dt, ux, uy, d) {
+    e.t3 = (e.t3 === undefined ? 3 : e.t3) - dt;
+    if (e.t3 <= 0) {
+      e.shield = !e.shield; e.t3 = e.shield ? 3 : 4.5;
+      if (e.shield) { summon(e, (e.pow || 1) > 1 ? 'pique' : 'mini', 6); sfx('shield'); }
+    }
+    return [ux, uy, e.spd * (e.shield ? 0.5 : 1.1)];
+  },
+  // Fantôme : disparaît, réapparaît près du joueur et tire en cercle
+  teleport(e, dt, ux, uy) {
+    e.st -= dt;
+    if (e.mode === 0 && e.st <= 0) {
+      e.mode = 1; e.st = 0.9;
+      const a = Math.random() * TAU; e.tx = player.x + Math.cos(a) * 160; e.ty = player.y + Math.sin(a) * 160;
+    } else if (e.mode === 1 && e.st <= 0) {
+      e.x = e.tx; e.y = e.ty; e.mode = 0; e.st = 2.6 / (e.pow || 1);
+      const n = 10; for (let i = 0; i < n; i++) eshoot(e, i / n * TAU + rand(0, 0.3), 140, 10, 6);
+      sfx('tp');
+    }
+    return [ux, uy, e.mode === 1 ? 0 : e.spd * 0.8];
+  },
+  // Méga-Grippe : prépare puis charge, invoque des minis
+  charge(e, dt, ux, uy) {
+    e.st -= dt;
+    if (e.mode === 0) { if (e.st <= 0) { e.mode = 1; e.st = 0.75; } return [ux, uy, e.spd]; }
+    if (e.mode === 1) { e.dx = ux; e.dy = uy; if (e.st <= 0) { e.mode = 2; e.st = 0.7; sfx('dash'); } return [ux, uy, 0]; }
+    if (e.st <= 0) {
+      e.mode = 0; e.st = 3.2; e.sum++;
+      if (e.sum % 2 === 0) summon(e, e.type === 'boss2' ? 'pique' : 'mini', 8);
+    }
+    return [e.dx, e.dy, e.spd * 4.2];
+  },
+  // Tourbillon : spirale continue de projectiles
+  spiral(e, dt, ux, uy) {
+    e.sa = (e.sa || 0) + dt * 2.4; e.t4 = (e.t4 || 0) - dt;
+    if (e.t4 <= 0) {
+      e.t4 = 0.15; const arms = (e.pow || 1) > 1 ? 3 : 2;
+      for (let k = 0; k < arms; k++) eshoot(e, e.sa + k * TAU / arms, 115, 9, 5);
+      sfx('spit');
+    }
+    return [ux, uy, e.spd * 0.7];
+  },
+  // Increvable : se soigne en continu et laisse une traînée toxique
+  regen(e, dt, ux, uy) {
+    e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.015 * dt);
+    e.t5 = (e.t5 || 0) - dt;
+    if (e.t5 <= 0) {
+      e.t5 = 0.35;
+      hazards.push({ x: e.x + rand(-8, 8), y: e.y + rand(-8, 8), r: 26, life: 6, max: 6, dmg: 8 * (e.pow || 1), dead: false });
+      if (fx.length < 260) fx.push({ x: e.x + rand(-e.r, e.r), y: e.y + rand(-e.r, e.r), vx: 0, vy: -40, life: 0.6, r: 3, col: '#7dff9a' });
+    }
+    return [ux, uy, e.spd];
+  },
+  // Virus Roi : enchaîne charge, spirale puis bouclier + éventail
+  king(e, dt, ux, uy, d) {
+    e.pt = (e.pt || 0) + dt;
+    const ph = Math.floor(e.pt / 7) % 3;
+    if (ph !== e.kph) { e.kph = ph; e.mode = 0; e.st = 0.8; e.shield = false; e.t3 = 0.5; }
+    if (ph === 0) return AI.charge(e, dt, ux, uy, d);
+    if (ph === 1) return AI.spiral(e, dt, ux, uy, d);
+    AI.spread(e, dt, ux, uy, d);
+    return AI.shield(e, dt, ux, uy, d);
+  },
+};
+function bossAI(e, dt, ux, uy, d) { return (AI[e.d.ai] || AI.charge)(e, dt, ux, uy, d); }
+
 /* ---------- Mise à jour ---------- */
 const keys = {};
 const joy = { on: false, id: -1, ox: 0, oy: 0, x: 0, y: 0 };
@@ -477,11 +602,13 @@ function update(dt) {
     wavesDone++; announce('⚠ Vague de virus !', '#ffb547'); sfx('alarm');
     ringWave(24 + wavesDone * 8, wavesDone % 2 ? 'grippe' : 'pique');
   }
-  if (!boss1Done && !boss && T >= CFG.boss1At) { spawnEnemy('boss1'); announce('⚠ BOSS : Méga-Grippe !', '#ff6b5a'); sfx('boss'); shakeT = 0.4; }
+  if (bossQueue > 0 && !boss && !boss2Spawned) { bossQueue--; spawnLevelBoss(); }
   if (!boss2Spawned && T >= CFG.duration) {
     boss2Spawned = true;
-    if (boss) { boss.dead = true; boss = null; boss1Done = true; }
-    spawnEnemy('boss2'); announce('⚠ BOSS FINAL : Virus Roi !', '#ff4ff0'); sfx('boss'); shakeT = 0.5;
+    if (boss) { boss.dead = true; boss = null; }
+    bossQueue = 0;
+    const k = spawnEnemy('boss2'); k.pow = 1.3; k.hp *= 1 + player.level * 0.09; k.maxHp = k.hp;
+    announce('⚠ BOSS FINAL : Virus Roi !', '#ff4ff0', k.d.desc); sfx('boss'); shakeT = 0.5;
   }
   // Apparitions
   const rate = Math.min(16, 0.8 + T / 28 + (T > 300 ? 2 : 0)) * (boss ? 0.6 : 1);
@@ -548,19 +675,7 @@ function update(dt) {
       e.t -= dt;
       if (e.t <= 0 && d < 330) { e.t = 2.6; sfx('spit'); eshots.push({ x: e.x, y: e.y, vx: dx / d * 130, vy: dy / d * 130, r: 5, life: 4, dmg: 9, dead: false }); }
     } else if (e.boss) {
-      e.st -= dt;
-      if (e.mode === 0) { // poursuite
-        if (e.st <= 0) { e.mode = 1; e.st = 0.75; }
-      } else if (e.mode === 1) { // préparation de la charge
-        sp = 0; e.dx = ux; e.dy = uy;
-        if (e.st <= 0) { e.mode = 2; e.st = 0.7; sfx('dash'); }
-      } else { // charge
-        ux = e.dx; uy = e.dy; sp = e.spd * 4.2;
-        if (e.st <= 0) {
-          e.mode = 0; e.st = 3.2; e.sum++;
-          if (e.sum % 2 === 0) for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; spawnEnemy(e.type === 'boss2' ? 'pique' : 'mini', e.x + Math.cos(a) * (e.r + 10), e.y + Math.sin(a) * (e.r + 10)); }
-        }
-      }
+      [ux, uy, sp] = bossAI(e, dt, ux, uy, d);
     }
     e.x += (ux * sp + e.kx) * dt; e.y += (uy * sp + e.ky) * dt;
     const damp = Math.max(0, 1 - dt * 9); e.kx *= damp; e.ky *= damp;
@@ -590,6 +705,11 @@ function update(dt) {
     s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
     if (s.life <= 0) { s.dead = true; continue; }
     if (Math.hypot(s.x - player.x, s.y - player.y) < s.r + player.r) { s.dead = true; hitPlayer(s.dmg); }
+  }
+  // Traînées toxiques (boss)
+  for (const h of hazards) {
+    h.life -= dt; if (h.life <= 0) { h.dead = true; continue; }
+    if (Math.hypot(h.x - player.x, h.y - player.y) < h.r + player.r * 0.4) hitPlayer(h.dmg);
   }
   // Flaques de gel
   for (const p of puddles) {
@@ -631,7 +751,7 @@ function update(dt) {
   }
   for (const t of texts) { t.t -= dt; t.y -= 30 * dt; if (t.t <= 0) t.dead = true; }
 
-  compact(enemies); compact(shots); compact(eshots); compact(puddles); compact(sponges);
+  compact(enemies); compact(hazards); compact(shots); compact(eshots); compact(puddles); compact(sponges);
   compact(gems); compact(pickups); compact(fx); compact(texts);
   if (shakeT > 0) shakeT -= dt;
   if (flashT > 0) flashT -= dt;
@@ -704,22 +824,94 @@ function rr(x, y, w, h, r) {
   ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
-function drawFloor(cx, cy) {
-  const vw = VW(), vh = VH(), S = 80;
-  ctx.fillStyle = '#16263a'; ctx.fillRect(cx - 2, cy - 2, vw + 4, vh + 4);
-  const x0 = Math.floor(cx / S), x1 = Math.floor((cx + vw) / S), y0 = Math.floor(cy / S), y1 = Math.floor((cy + vh) / S);
-  ctx.fillStyle = '#1a2d44';
-  for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) if ((i + j) & 1) ctx.fillRect(i * S, j * S, S, S);
-  ctx.strokeStyle = 'rgba(120,170,220,0.08)'; ctx.lineWidth = 2; ctx.beginPath();
-  for (let i = x0; i <= x1 + 1; i++) { ctx.moveTo(i * S, cy); ctx.lineTo(i * S, cy + vh); }
-  for (let j = y0; j <= y1 + 1; j++) { ctx.moveTo(cx, j * S); ctx.lineTo(cx + vw, j * S); }
-  ctx.stroke();
-  // petites taches décoratives fixes (pseudo-aléatoires par case)
-  ctx.fillStyle = 'rgba(110,200,140,0.07)';
-  for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) {
-    const h = Math.abs(Math.sin(i * 12.9898 + j * 78.233) * 43758.5453) % 1;
-    if (h < 0.12) { ctx.beginPath(); ctx.arc(i * S + h * 500 % S, j * S + h * 900 % S, 6 + h * 60, 0, TAU); ctx.fill(); }
+/* ---------- Décor : sol de labo pré-dessiné (texture répétée) ---------- */
+const FLOOR_U = 512; // taille du motif en unités de monde (8 x 8 carreaux de 64)
+const FLOOR = (() => {
+  const S = 2, c = document.createElement('canvas'); c.width = c.height = FLOOR_U * S;
+  const g = c.getContext('2d'); g.scale(S, S);
+  let seed = 12345; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const T = 64, cols = ['#14344f', '#163a57', '#123048', '#18405f', '#15374f', '#1a3f5a'];
+  g.fillStyle = '#0a1828'; g.fillRect(0, 0, FLOOR_U, FLOOR_U); // joints
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
+    const x = i * T, y = j * T, r = rnd();
+    // carreau avec léger dégradé et biseau
+    const gr = g.createLinearGradient(x, y, x + T, y + T);
+    const base = cols[(rnd() * cols.length) | 0];
+    gr.addColorStop(0, base); gr.addColorStop(1, '#0f2a40');
+    g.fillStyle = gr; g.fillRect(x + 1.5, y + 1.5, T - 3, T - 3);
+    g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(x + 2, y + 2, T - 4, 2); g.fillRect(x + 2, y + 2, 2, T - 4);
+    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x + 2, y + T - 4, T - 4, 2); g.fillRect(x + T - 4, y + 2, 2, T - 4);
+    g.save(); g.beginPath(); g.rect(x + 1.5, y + 1.5, T - 3, T - 3); g.clip();
+    if (r < 0.06) { // grille d'évacuation
+      g.fillStyle = '#0b1a28'; g.beginPath(); g.arc(x + 32, y + 32, 15, 0, TAU); g.fill();
+      g.strokeStyle = '#3d5d7a'; g.lineWidth = 2; g.stroke();
+      g.strokeStyle = '#27445e'; g.lineWidth = 2;
+      for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(x + 32 + k * 5, y + 21); g.lineTo(x + 32 + k * 5, y + 43); g.stroke(); }
+    } else if (r < 0.11) { // zone à risque rayée
+      g.fillStyle = 'rgba(255,200,40,0.16)';
+      for (let k = -T; k < T * 2; k += 16) { g.beginPath(); g.moveTo(x + k, y); g.lineTo(x + k + 8, y); g.lineTo(x + k + 8 - T, y + T); g.lineTo(x + k - T, y + T); g.fill(); }
+    } else if (r < 0.2) { // tache de culture verte
+      g.fillStyle = 'rgba(90,230,130,0.16)';
+      for (let k = 0; k < 6; k++) { g.beginPath(); g.arc(x + 14 + rnd() * 36, y + 14 + rnd() * 36, 4 + rnd() * 11, 0, TAU); g.fill(); }
+      g.fillStyle = 'rgba(160,255,190,0.25)'; g.beginPath(); g.arc(x + 20 + rnd() * 24, y + 20 + rnd() * 24, 2.5, 0, TAU); g.fill();
+    } else if (r < 0.26) { // tache rose
+      g.fillStyle = 'rgba(255,110,180,0.13)';
+      for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(x + 16 + rnd() * 32, y + 16 + rnd() * 32, 3 + rnd() * 9, 0, TAU); g.fill(); }
+    } else if (r < 0.33) { // fissure
+      g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 1.3; g.beginPath();
+      let px = x + 6 + rnd() * 20, py = y + 6 + rnd() * 20; g.moveTo(px, py);
+      for (let k = 0; k < 5; k++) { px += 5 + rnd() * 9; py += rnd() * 14 - 3; g.lineTo(px, py); }
+      g.stroke();
+    } else if (r < 0.39) { // lampe au sol
+      const lg = g.createRadialGradient(x + 32, y + 32, 0, x + 32, y + 32, 26);
+      lg.addColorStop(0, 'rgba(120,230,255,0.45)'); lg.addColorStop(1, 'rgba(120,230,255,0)');
+      g.fillStyle = lg; g.fillRect(x, y, T, T);
+      g.fillStyle = '#c8f6ff'; g.beginPath(); g.arc(x + 32, y + 32, 3, 0, TAU); g.fill();
+    } else if (r < 0.43) { // flèche de marquage
+      g.fillStyle = 'rgba(160,220,255,0.12)'; g.beginPath();
+      g.moveTo(x + 18, y + 26); g.lineTo(x + 36, y + 26); g.lineTo(x + 36, y + 18); g.lineTo(x + 50, y + 32);
+      g.lineTo(x + 36, y + 46); g.lineTo(x + 36, y + 38); g.lineTo(x + 18, y + 38); g.closePath(); g.fill();
+    }
+    g.restore();
   }
+  return c;
+})();
+let floorPat = null;
+// cellules qui flottent en arrière-plan (effet de profondeur)
+const CELLS = Array.from({ length: 16 }, (_, i) => ({
+  x: Math.random(), y: Math.random(), r: 18 + Math.random() * 46, ph: Math.random() * TAU,
+  col: ['120,230,255', '125,255,154', '255,111,174', '180,140,255'][i % 4], sp: 4 + Math.random() * 10,
+}));
+const ZONE_COLS = ['0,200,255', '125,255,154', '255,111,174', '255,181,71', '180,140,255', '255,79,240', '61,255,168'];
+function drawFloor(cx, cy) {
+  if (!floorPat) { floorPat = ctx.createPattern(FLOOR, 'repeat'); try { floorPat.setTransform(new DOMMatrix([0.5, 0, 0, 0.5, 0, 0])); } catch (e) {} }
+  ctx.fillStyle = floorPat; ctx.fillRect(cx - 2, cy - 2, VW() + 4, VH() + 4);
+  // lignes de lumière qui balaient lentement le sol
+  const pulse = 0.05 + 0.03 * Math.sin(T * 1.5);
+  ctx.strokeStyle = `rgba(120,220,255,${pulse})`; ctx.lineWidth = 2; ctx.beginPath();
+  const S = 64, x0 = Math.floor(cx / S), x1 = Math.floor((cx + VW()) / S), y0 = Math.floor(cy / S), y1 = Math.floor((cy + VH()) / S);
+  for (let i = x0; i <= x1 + 1; i++) if (((i % 4) + 4) % 4 === 0) { ctx.moveTo(i * S, cy); ctx.lineTo(i * S, cy + VH()); }
+  for (let j = y0; j <= y1 + 1; j++) if (((j % 4) + 4) % 4 === 0) { ctx.moveTo(cx, j * S); ctx.lineTo(cx + VW(), j * S); }
+  ctx.stroke();
+  // cellules flottantes (dessinées à l'écran, avec parallaxe)
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const sw = W + 160, sh = H + 160;
+  for (const c of CELLS) {
+    const px = ((c.x * sw - cx * ZOOM * 0.35 + T * c.sp) % sw + sw) % sw - 80;
+    const py = ((c.y * sh - cy * ZOOM * 0.35 + Math.sin(T * 0.4 + c.ph) * 20) % sh + sh) % sh - 80;
+    const r = c.r * (1 + 0.06 * Math.sin(T * 1.3 + c.ph));
+    ctx.fillStyle = `rgba(${c.col},0.07)`; ctx.strokeStyle = `rgba(${c.col},0.16)`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = `rgba(${c.col},0.12)`; ctx.beginPath(); ctx.arc(px + r * 0.2, py - r * 0.15, r * 0.32, 0, TAU); ctx.fill();
+  }
+  setWorld();
+}
+function drawAmbience() { // teinte de zone (change à chaque boss vaincu) + vignette, en coordonnées écran
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (state !== 'menu') { ctx.fillStyle = `rgba(${ZONE_COLS[bossKills % ZONE_COLS.length]},0.05)`; ctx.fillRect(0, 0, W, H); }
+  const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) * 0.62);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,4,12,0.55)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
 }
 function drawPlayer() {
   const p = player, x = p.x, y = p.y;
@@ -811,6 +1003,7 @@ function render() {
   setWorld();
   drawFloor(camX, camY);
   if (state !== 'menu') drawWorld();
+  drawAmbience();
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (flashT > 0) { ctx.fillStyle = `rgba(255,255,255,${flashT * 2})`; ctx.fillRect(0, 0, W, H); }
   if (state === 'menu') drawMenu();
@@ -826,6 +1019,12 @@ function newPlayerForMenu() { player = { x: 0, y: 0, r: 12 }; }
 function drawWorld() {
   const vx0 = camX - 60, vy0 = camY - 60, vx1 = camX + VW() + 60, vy1 = camY + VH() + 60;
   const vis = o => o.x > vx0 && o.x < vx1 && o.y > vy0 && o.y < vy1;
+  // traînées toxiques
+  for (const h of hazards) {
+    const a = Math.min(1, h.life / 1.2, (h.max - h.life) / 0.3 + 0.3);
+    ctx.fillStyle = `rgba(150,60,200,${0.3 * a})`; ctx.strokeStyle = `rgba(200,120,255,${0.5 * a})`; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(h.x, h.y, h.r, h.r * 0.75, 0, 0, TAU); ctx.fill(); ctx.stroke();
+  }
   // flaques
   for (const p of puddles) {
     const a = Math.min(1, p.life / 0.5, (p.max - p.life) / 0.2 + 0.2);
@@ -857,6 +1056,7 @@ function drawWorld() {
   // virus
   for (const e of enemies) {
     if (!vis(e)) continue;
+    if (e.boss && e.d.ai === 'teleport' && e.mode === 1) continue;
     const sc = (1 + 0.06 * Math.sin(T * 7 + e.ph)) * e.r / e.d.r;
     const sp = SPR[e.type];
     if (e.elite) {
@@ -873,7 +1073,18 @@ function drawWorld() {
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(e.x - 14, e.y - e.r * 1.6 - 5, 28, 4);
     ctx.fillStyle = '#ffd23f'; ctx.fillRect(e.x - 14, e.y - e.r * 1.6 - 5, 28 * Math.max(0, e.hp / e.maxHp), 4);
   }
-  if (boss && boss.mode === 1) { // avertissement de charge
+  if (boss && boss.shield) { // bouclier hexagonal
+    ctx.strokeStyle = `rgba(255,215,80,${0.7 + 0.3 * Math.sin(T * 10)})`; ctx.fillStyle = 'rgba(255,215,80,0.15)'; ctx.lineWidth = 4;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + T, R = boss.r * 1.5; ctx[i ? 'lineTo' : 'moveTo'](boss.x + Math.cos(a) * R, boss.y + Math.sin(a) * R); }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  if (boss && boss.d.ai === 'teleport' && boss.mode === 1) { // point d'arrivée du Fantôme
+    ctx.strokeStyle = `rgba(180,140,255,${0.5 + 0.5 * Math.sin(T * 25)})`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(boss.tx, boss.ty, boss.r, 0, TAU); ctx.stroke();
+    ctx.globalAlpha = 0.5; drawImg(SPR[boss.type].body, boss.x, boss.y, 0, 1 - (0.9 - boss.st) * 0.8); setWorld(); ctx.globalAlpha = 1;
+  }
+  if (boss && boss.mode === 1 && boss.d.ai !== 'teleport') { // avertissement de charge
     ctx.strokeStyle = `rgba(255,80,80,${0.5 + 0.5 * Math.sin(T * 30)})`; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(boss.x, boss.y, boss.r + 10, 0, TAU); ctx.stroke();
   }
@@ -911,7 +1122,7 @@ function drawWorld() {
   ctx.fill();
   // crachats ennemis
   for (const s of eshots) {
-    ctx.fillStyle = '#b6ff3d'; ctx.strokeStyle = '#3d6b00'; ctx.lineWidth = 1.5;
+    ctx.fillStyle = s.col || '#b6ff3d'; ctx.strokeStyle = s.col ? 'rgba(0,0,0,0.6)' : '#3d6b00'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.fill(); ctx.stroke();
   }
   // éponges en vol
@@ -997,9 +1208,9 @@ function drawHUD() {
   if (boss && !boss.dead) {
     const bw = Math.min(W - 40, 420), bx2 = (W - bw) / 2, by2 = H - 70;
     ctx.fillStyle = '#fff'; ctx.font = font(13, true); ctx.textAlign = 'center';
-    ctx.fillText(boss.d.name, W / 2, by2 - 10);
+    ctx.fillText((boss.num ? 'Boss ' + boss.num + ' : ' : '') + boss.d.name + (boss.shield ? '  🛡️' : ''), W / 2, by2 - 10);
     rr(bx2, by2, bw, 12, 6); ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fill();
-    rr(bx2, by2, Math.max(12, bw * boss.hp / boss.maxHp), 12, 6); ctx.fillStyle = boss.d.col; ctx.fill();
+    rr(bx2, by2, Math.max(12, bw * boss.hp / boss.maxHp), 12, 6); ctx.fillStyle = boss.shield ? '#ffd23f' : boss.d.col; ctx.fill();
   }
   // flèche vers le boss quand il est hors de l'écran
   if (boss && !boss.dead) {
@@ -1020,6 +1231,7 @@ function drawHUD() {
     ctx.font = font(20, true); ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(msg, W / 2 + 2, H * 0.3 + 2);
     ctx.fillStyle = msgCol; ctx.fillText(msg, W / 2, H * 0.3);
+    if (msg2) { ctx.font = font(14, true); ctx.fillStyle = '#fff'; ctx.fillText(msg2, W / 2, H * 0.3 + 26); }
     ctx.globalAlpha = 1;
   }
   // aide au démarrage
@@ -1098,7 +1310,7 @@ function drawEnd() {
   ctx.fillText(w ? 'Le Virus Roi est éliminé, le labo est sauvé.' : 'Les virus ont eu raison de toi…', W / 2, H / 2 - 95);
   ctx.font = font(18, true); ctx.fillStyle = '#fff';
   ctx.fillText('Temps : ' + fmtTime(T) + '   •   Virus : ' + kills, W / 2, H / 2 - 50);
-  ctx.fillText('Niveau atteint : ' + player.level, W / 2, H / 2 - 22);
+  ctx.fillText('Niveau ' + player.level + '   •   Boss vaincus : ' + bossKills, W / 2, H / 2 - 22);
   ctx.font = font(14); ctx.fillStyle = '#ffd23f';
   ctx.fillText('Record : ' + fmtTime(best.time) + ' • ' + best.kills + ' virus', W / 2, H / 2 + 8);
   const bw = Math.min(260, W - 60), x = (W - bw) / 2;
@@ -1127,7 +1339,7 @@ function drawMenu() {
   ctx.fillStyle = '#ffffff'; ctx.fillText('SPRAY 💦', W / 2, cy + 48);
   ctx.font = font(15); ctx.fillStyle = '#cfe3f5';
   ctx.fillText('Survis 10 minutes à l\'invasion de virus', W / 2, cy + 90);
-  ctx.fillText('puis élimine le Virus Roi.', W / 2, cy + 110);
+  ctx.fillText('Un boss tous les 5 niveaux, puis le Virus Roi !', W / 2, cy + 110);
   const lines = [
     '👆 Glisse le doigt pour bouger',
     '💦 Ton spray tire tout seul',
