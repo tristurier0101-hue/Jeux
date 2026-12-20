@@ -131,7 +131,7 @@ function setMap(id) {
   for (let i = 0; i < P.length; i++) {
     if (!under[i]) continue;
     for (let k = Math.max(0, i - pad); k <= Math.min(P.length - 1, i + pad); k++) TUN[k] = true;
-    if (!under[i - 1]) BRIDGES.push(cross[i]);
+    if (!under[i - 1]) { let bi = i, bd = 9; for (let k = i; k < Math.min(P.length, i + 30); k++) { const dd = dist(P[k].x, P[k].y, P[cross[i]].x, P[cross[i]].y); if (dd < bd) { bd = dd; bi = k; } } BRIDGES.push({ j: cross[i], i: bi }); }
   }
   // cases bloquées par le chemin et le décor
   BLOCK = new Set();
@@ -1018,6 +1018,36 @@ function strokePath(g, from, to, w, col, dash) {
   g.lineWidth = w; g.strokeStyle = col; g.lineJoin = 'round'; g.lineCap = 'butt';
   g.setLineDash(dash || []); g.stroke(); g.setLineDash([]);
 }
+
+function strokeOff(g, from, to, off, w, col) {
+  const i0 = Math.max(0, Math.floor(from / PSTEP)), i1 = Math.min(P.length - 1, Math.ceil(to / PSTEP));
+  g.beginPath();
+  for (let i = i0; i <= i1; i++) { const p = P[i], [sx, sy] = S(p.x - p.dy * off, p.y + p.dx * off); i === i0 ? g.moveTo(sx, sy) : g.lineTo(sx, sy); }
+  g.lineWidth = w; g.strokeStyle = col; g.lineJoin = 'round'; g.lineCap = 'round'; g.setLineDash([]); g.stroke();
+}
+function across(g, d, half, w, col) { // trait perpendiculaire au chemin, à la distance d
+  const p = posAt(d), q = P[Math.min(P.length - 1, Math.round(d / PSTEP))];
+  const [ax, ay] = S(p.x - q.dy * half, p.y + q.dx * half), [bx, by] = S(p.x + q.dy * half, p.y - q.dx * half);
+  g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.lineWidth = w; g.strokeStyle = col; g.lineCap = 'butt'; g.stroke();
+}
+function dotOff(g, d, off, r, col) {
+  const q = P[Math.min(P.length - 1, Math.round(d / PSTEP))], [sx, sy] = S(q.x - q.dy * off, q.y + q.dx * off);
+  g.fillStyle = col; g.beginPath(); g.arc(sx, sy, r, 0, TAU); g.fill();
+}
+// ponts de pierre (style choisi par Tristan : ombre seulement au-dessus)
+function drawBridges(bg, T) {
+  for (const B of BRIDGES) {
+    const d = B.j * PSTEP, a = d - 0.85, b = d + 0.85;
+    bg.save(); bg.translate(0, -T * 0.22); strokePath(bg, a, b, T * 1.22, 'rgba(0,0,0,0.28)'); bg.restore();
+    strokePath(bg, a, b, T * 1.22, '#4a4640');
+    strokePath(bg, a, b, T * 1.1, '#a39d92');
+    strokePath(bg, a, b, T * 0.8, '#8d877c');
+    for (let x = d - 0.8; x <= d + 0.8; x += 0.27) across(bg, x, 0.4, 1, 'rgba(60,55,48,0.45)');
+    strokePath(bg, a, b, T * 0.02, 'rgba(60,55,48,0.45)');
+    for (const o of [-0.5, 0.5]) { strokeOff(bg, a, b, o, T * 0.2, '#5e5950'); strokeOff(bg, a, b, o, T * 0.12, '#c9c3b6'); }
+    for (const o of [-0.5, 0.5]) for (const x of [a, b]) { dotOff(bg, x, o, T * 0.15, '#5e5950'); dotOff(bg, x, o, T * 0.1, '#d8d2c4'); }
+  }
+}
 function buildMapCache() {
   const mk = () => { const c = document.createElement('canvas'); c.width = Math.round(W * DPR); c.height = Math.round(H * DPR); const g = c.getContext('2d'); g.setTransform(DPR, 0, 0, DPR, 0, 0); return [c, g]; };
   const [c, g] = mk();
@@ -1051,13 +1081,7 @@ function buildMapCache() {
   // ponts (dessinés par-dessus les monstres qui passent dans les tunnels)
   const [bc, bg] = mk();
   bg.save(); bg.beginPath(); bg.rect(L.ox, L.oy, L.gw, L.gh); bg.clip();
-  for (const j of BRIDGES) {
-    const d = j * PSTEP;
-    strokePath(bg, d - 0.75, d + 0.75, T * 1.12, '#2a221a');
-    strokePath(bg, d - 0.7, d + 0.7, T * 1.0, '#6a5238');
-    strokePath(bg, d - 0.7, d + 0.7, T * 0.78, th.road);
-    strokePath(bg, d - 0.7, d + 0.7, T * 0.06, 'rgba(0,0,0,0.25)', [T * 0.12, T * 0.12]);
-  }
+  drawBridges(bg, T);
   bg.restore();
   bridgeCache = BRIDGES.length ? bc : null;
 }
