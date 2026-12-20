@@ -50,19 +50,19 @@ const MAPS = [
   { id: 'lacets', name: 'Les Lacets', desc: 'Un chemin en zigzag à travers la prairie.', diff: 'Facile', hp: 0.8,
     kind: 'poly', round: 0.9,
     pts: [[-0.8, 1.5], [9.5, 1.5], [9.5, 4.5], [1.5, 4.5], [1.5, 7.5], [9.5, 7.5], [9.5, 10.5], [1.5, 10.5], [1.5, 13.5], [9.5, 13.5], [9.5, 16.8]],
-    decor: [[10, 0, '🌲'], [0, 9, '🪨'], [10, 12, '🌲'], [0, 15, '🌳']], castle: [10, 15],
+    decor: [[10, 0, '🌲'], [0, 9, '🪨'], [10, 12, '🌲'], [0, 15, '🌳']], castle: [9.5, 15.0, 1],
     theme: { g1: '#3f7d3a', g2: '#44843f', d1: '#57994d', d2: '#356b31', edge: '#6b4f2c', road: '#c9a86a', dot: 'rgba(110,80,40,0.35)' } },
   { id: 'tunnels', name: 'Les Tunnels', desc: 'Des virages qui passent sous les ponts. Dans un tunnel, les monstres sont à l\'abri.', diff: 'Moyen', hp: 1.35,
     kind: 'smooth',
-    pts: [[-0.8, 2.5], [2.5, 2.5], [6.2, 2.5], [8.7, 2.8], [9.4, 4.3], [8.3, 5.7], [5.6, 5.9], [2.8, 5.8], [1.3, 4.6], [1.5, 2.5], [2.4, 0.9], [4.2, 0.7],
+    pts: [[-0.8, 2.5], [2.5, 2.5], [6.2, 2.5], [8.7, 2.8], [9.4, 4.3], [8.3, 5.7], [5.6, 5.9], [2.8, 5.8], [2.0, 4.7], [2.2, 2.5], [2.9, 0.9], [4.4, 0.7],
           [5.7, 1.6], [5.9, 3.6], [5.7, 5.9], [5.4, 7.6], [6.6, 8.8], [8.7, 8.6], [9.5, 10.0], [8.6, 11.5], [6.0, 11.6], [3.4, 11.5], [1.4, 10.6],
           [1.4, 8.7], [2.7, 7.8], [3.9, 8.7], [4.2, 10.0], [4.3, 11.5], [4.6, 13.2], [6.0, 14.4], [8.3, 14.2], [9.4, 15.1], [9.6, 16.8]],
-    decor: [[10, 0, '🪨'], [0, 13, '🌵'], [10, 6, '🪨'], [0, 15, '🌵']], castle: [10, 15],
+    decor: [[10, 0, '🪨'], [0, 13, '🌵'], [10, 6, '🪨'], [0, 15, '🌵']], castle: [9.5, 15.0, 1],
     theme: { g1: '#a8834e', g2: '#b08a54', d1: '#c29d63', d2: '#8f6c3d', edge: '#4f4a44', road: '#8f8b84', dot: 'rgba(60,55,50,0.35)' } },
-  { id: 'spirale', name: 'La Spirale', desc: 'Le chemin s\'enroule dans le marais jusqu\'au donjon, au centre.', diff: 'Difficile', hp: 1.6,
+  { id: 'spirale', name: 'La Spirale', desc: 'Les monstres surgissent au cœur du marais et tournent jusqu\'au château.', diff: 'Difficile', hp: 1.6,
     kind: 'poly', round: 1.0,
-    pts: [[-0.8, 1.5], [9.5, 1.5], [9.5, 14.5], [1.5, 14.5], [1.5, 4.5], [6.5, 4.5], [6.5, 11.5], [4.5, 11.5], [4.5, 7.6], [5.5, 7.6]],
-    decor: [[10, 0, '🌾'], [0, 15, '🌾'], [10, 15, '🪷'], [0, 0, '🪷']], castle: null,
+    pts: [[5.5, 7.6], [4.5, 7.6], [4.5, 11.5], [6.5, 11.5], [6.5, 4.5], [1.5, 4.5], [1.5, 14.5], [9.5, 14.5], [9.5, 1.5], [-0.8, 1.5]],
+    decor: [[10, 0, '🌾'], [0, 15, '🌾'], [10, 15, '🪷'], [3, 0, '🪷']], castle: [1.15, 1.6, 0.85],
     theme: { g1: '#2f5f52', g2: '#336657', d1: '#4a8a6f', d2: '#244a40', edge: '#4a3520', road: '#8a6a40', dot: 'rgba(50,30,10,0.35)' } },
 ];
 const PSTEP = 0.05;            // pas d'échantillonnage du chemin (en cases)
@@ -143,8 +143,9 @@ function setMap(id) {
     }
   }
   MAP.decor.forEach(d => BLOCK.add(d[0] + ',' + d[1]));
-  if (MAP.castle) BLOCK.add(MAP.castle[0] + ',' + MAP.castle[1]);
-  else { const e = P[P.length - 1]; BLOCK.add(Math.floor(e.x) + ',' + Math.floor(e.y)); }
+  { const [cx, cy, k] = MAP.castle; // cases sous le château
+    for (let c = Math.floor(cx - 1.05 * k); c <= Math.floor(cx + 1.05 * k); c++) for (let r = Math.floor(cy - 1.3 * k); r <= Math.floor(cy + 0.85 * k); r++)
+      if (c >= 0 && r >= 0 && c < CFG.cols && r < CFG.rows) BLOCK.add(c + ',' + r); }
   mapCache = null;
 }
 function posAt(d) {
@@ -1048,6 +1049,51 @@ function drawBridges(bg, T) {
     for (const o of [-0.5, 0.5]) for (const x of [a, b]) { dotOff(bg, x, o, T * 0.15, '#5e5950'); dotOff(bg, x, o, T * 0.1, '#d8d2c4'); }
   }
 }
+
+let SPAWN_D = 0;
+function spawnPos() { // premier point du chemin à l'intérieur de la carte
+  const k = Math.max(0, P.findIndex(q => q.x >= 0.5 && q.y >= 0.5 && q.x <= CFG.cols - 0.5 && q.y <= CFG.rows - 0.5));
+  SPAWN_D = k * PSTEP; return [P[k].x, P[k].y];
+}
+function crenels(g, x, y, w, h, n, col) { g.fillStyle = col; for (let k = 0; k < n; k++) g.fillRect(x + (k + 0.15) * w / n, y, w / n * 0.6, h); }
+// château du roi, dessiné de face (au-dessus des monstres : ils y entrent)
+function drawCastle(g, T) {
+  const [cx0, cy0, sc] = MAP.castle, [cx, cy] = S(cx0, cy0);
+  g.save(); g.translate(cx, cy); g.scale(sc, sc);
+  const w = T * 0.95, base = T * 0.9, top = -T * 0.15;
+  g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(0, base, T * 1.05, T * 0.22, 0, 0, TAU); g.fill();
+  g.fillStyle = '#4a4640'; g.fillRect(-w - 2, top - 2, 2 * w + 4, base - top + 2);
+  g.fillStyle = '#a39d92'; g.fillRect(-w, top, 2 * w, base - top);
+  g.strokeStyle = 'rgba(70,65,58,0.5)'; g.lineWidth = 1;
+  for (let y = top + T * 0.18; y < base; y += T * 0.18) { g.beginPath(); g.moveTo(-w, y); g.lineTo(w, y); g.stroke(); }
+  crenels(g, -w, top - T * 0.14, 2 * w, T * 0.14, 6, '#8d877c');
+  // bannière royale au-dessus de la porte
+  g.fillStyle = '#b02a22'; g.beginPath(); g.moveTo(-T * 0.17, top + T * 0.05); g.lineTo(T * 0.17, top + T * 0.05); g.lineTo(T * 0.17, top + T * 0.42); g.lineTo(0, top + T * 0.33); g.lineTo(-T * 0.17, top + T * 0.42); g.closePath(); g.fill();
+  g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(-T * 0.09, top + T * 0.22); g.lineTo(-T * 0.09, top + T * 0.12); g.lineTo(-T * 0.045, top + T * 0.17); g.lineTo(0, top + T * 0.1); g.lineTo(T * 0.045, top + T * 0.17); g.lineTo(T * 0.09, top + T * 0.12); g.lineTo(T * 0.09, top + T * 0.22); g.closePath(); g.fill();
+  for (const sx of [-w, w]) {
+    g.fillStyle = '#4a4640'; g.fillRect(sx - T * 0.3, top - T * 0.45, T * 0.6, base - top + T * 0.45);
+    g.fillStyle = '#b3ada2'; g.fillRect(sx - T * 0.27, top - T * 0.43, T * 0.54, base - top + T * 0.43);
+    g.fillStyle = '#2a3f8f'; g.beginPath(); g.moveTo(sx - T * 0.36, top - T * 0.43); g.lineTo(sx + T * 0.36, top - T * 0.43); g.lineTo(sx, top - T * 1.15); g.closePath(); g.fill();
+    g.fillStyle = '#4a66c9'; g.beginPath(); g.moveTo(sx - T * 0.36, top - T * 0.43); g.lineTo(sx, top - T * 0.43); g.lineTo(sx, top - T * 1.15); g.closePath(); g.fill();
+    g.strokeStyle = '#333'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(sx, top - T * 1.15); g.lineTo(sx, top - T * 1.4); g.stroke();
+    g.fillStyle = '#e53935'; g.beginPath(); g.moveTo(sx, top - T * 1.4); g.lineTo(sx + T * 0.26, top - T * 1.32); g.lineTo(sx, top - T * 1.24); g.fill();
+    g.fillStyle = '#1b1410'; g.fillRect(sx - T * 0.06, top + T * 0.05, T * 0.12, T * 0.2);
+  }
+  g.fillStyle = '#1b1410'; g.beginPath(); g.moveTo(-T * 0.28, base); g.lineTo(-T * 0.28, base - T * 0.3); g.arc(0, base - T * 0.3, T * 0.28, Math.PI, 0); g.lineTo(T * 0.28, base); g.fill();
+  g.strokeStyle = '#6b5a3a'; g.lineWidth = 2; for (let x = -T * 0.2; x <= T * 0.2; x += T * 0.1) { g.beginPath(); g.moveTo(x, base); g.lineTo(x, base - T * 0.48); g.stroke(); }
+  g.restore();
+}
+// portail magique d'où sortent les monstres
+function drawSpawn(g, T) {
+  const [x0, y0] = spawnPos(), [sx, sy] = S(x0, y0); g.save(); g.translate(sx, sy);
+  const gl = g.createRadialGradient(0, 0, 2, 0, 0, T * 0.95); gl.addColorStop(0, 'rgba(200,80,255,0.55)'); gl.addColorStop(1, 'rgba(120,0,200,0)');
+  g.fillStyle = gl; g.beginPath(); g.arc(0, 0, T * 0.95, 0, TAU); g.fill();
+  ['#2a0a3d', '#6a1fa0', '#3d0f5c', '#9b3fe0', '#1a0526'].forEach((c, k) => { g.fillStyle = c; g.beginPath(); g.arc(0, 0, T * (0.55 - k * 0.1), 0, TAU); g.fill(); });
+  g.strokeStyle = '#e6b8ff'; g.lineWidth = 2;
+  for (let k = 0; k < 3; k++) { g.beginPath(); for (let t = 0; t < 1; t += 0.05) { const a = k * TAU / 3 + t * 4, r = T * 0.5 * (1 - t); t === 0 ? g.moveTo(Math.cos(a) * r, Math.sin(a) * r) : g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.stroke(); }
+  g.fillStyle = '#f3dcff'; for (let k = 0; k < 8; k++) { const a = k * 0.8, r = T * (0.62 + (k % 3) * 0.06); g.beginPath(); g.arc(Math.cos(a) * r, Math.sin(a) * r, 2, 0, TAU); g.fill(); }
+  g.restore();
+}
 function buildMapCache() {
   const mk = () => { const c = document.createElement('canvas'); c.width = Math.round(W * DPR); c.height = Math.round(H * DPR); const g = c.getContext('2d'); g.setTransform(DPR, 0, 0, DPR, 0, 0); return [c, g]; };
   const [c, g] = mk();
@@ -1074,16 +1120,13 @@ function buildMapCache() {
   g.strokeStyle = '#0a130d'; g.lineWidth = 3; g.strokeRect(L.ox - 1.5, L.oy - 1.5, L.gw + 3, L.gh + 3);
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff';
   for (const [x, y, em] of MAP.decor) { const [sx, sy] = S(x + 0.5, y + 0.55); g.font = efont(T * 0.72); g.fillText(em, sx, sy); }
-  const p0 = posAt(0.5), [ex, ey] = S(Math.max(0.3, p0.x), p0.y); g.font = efont(T * 0.7); g.fillText('🕳️', ex, ey);
-  if (MAP.castle) { const [sx, sy] = S(MAP.castle[0] + 0.5, MAP.castle[1] + 0.5); g.font = efont(T * 0.85); g.fillText('🏰', sx, sy); }
-  else { const e = P[P.length - 1], [sx, sy] = S(e.x, e.y); g.font = efont(T * 1.1); g.fillText('🏰', sx, sy - T * 0.1); }
   mapCache = c;
   // ponts (dessinés par-dessus les monstres qui passent dans les tunnels)
   const [bc, bg] = mk();
   bg.save(); bg.beginPath(); bg.rect(L.ox, L.oy, L.gw, L.gh); bg.clip();
   drawBridges(bg, T);
-  bg.restore();
-  bridgeCache = BRIDGES.length ? bc : null;
+  drawSpawn(bg, T); bg.restore(); drawCastle(bg, T);
+  bridgeCache = bc;
 }
 
 /* =========================================================
@@ -1172,6 +1215,7 @@ function drawEnemy(e) {
   const T = L.T, [sx, sy0] = S(e.x, e.y), R = e.b.r * T;
   const sy = sy0 - (e.b.fly ? T * 0.25 + Math.sin(e.anim * 4) * T * 0.04 : 0);
   if (e.tun) ctx.globalAlpha = 0.55;
+  { const k = Math.min(1, (e.d - SPAWN_D) / 0.7); if (k <= 0) { ctx.globalAlpha = 1; return; } ctx.globalAlpha *= k; }
   ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(sx, sy0 + R * 0.7, R * 0.9, R * 0.35, 0, 0, TAU); ctx.fill();
   const [dx, dy] = L.trans ? [e.dy, e.dx] : [e.dx, e.dy];
   drawEnemyShape(e.b, sx, sy, R, dx, dy, e.anim, e.flash > 0);
