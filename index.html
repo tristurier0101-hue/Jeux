@@ -2,539 +2,75 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#2a1a0e">
-<title>Bille Gyro — labyrinthe à incliner</title>
-<meta name="claude:search" content="Jeu de labyrinthe à bille pour téléphone : on incline le téléphone (gyroscope / capteur d'orientation) pour faire rouler une bille d'acier sur un plateau en bois, en évitant les trous pièges et les blocs mobiles, jusqu'au trou d'arrivée. Huit niveaux, chrono, étoiles, calibrage, repli au doigt ou au clavier.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f1a28">
+<title>Mes jeux</title>
+<meta name="claude:search" content="Page d'accueil qui regroupe trois petits jeux pour téléphone : un jeu de plateforme, un labyrinthe à bille piloté par l'inclinaison et un jeu de survie contre des virus. Chaque carte permet de lancer le jeu ou de copier son lien.">
 <style>
-  html, body { margin: 0; height: 100%; background: #1a0f07; overflow: hidden; }
-  body { font-family: system-ui, -apple-system, sans-serif; color: #fff; touch-action: none;
-    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
-  #hud { position: fixed; left: 0; right: 0; top: 0; height: 48px; padding-top: env(safe-area-inset-top);
-    display: flex; align-items: center; gap: 8px; padding-left: 10px; padding-right: 10px; box-sizing: content-box;
-    background: linear-gradient(#3b2414, #2a1a0e); border-bottom: 2px solid #120a04; font-weight: 700; font-size: 15px; }
-  #hud .grow { flex: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #hud button { background: #5a3a20; color: #fff; border: 2px solid #7d5432; border-radius: 10px; height: 36px; min-width: 40px;
-    font: 700 15px system-ui, sans-serif; padding: 0 10px; }
-  #hud .stat { min-width: 64px; }
-  canvas { position: fixed; display: block; touch-action: none; }
-  .screen { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column;
-    background: rgba(20, 11, 4, 0.82); text-align: center; padding: 24px; box-sizing: border-box; z-index: 10; }
-  .screen.show { display: flex; }
-  .screen h1 { font-size: 34px; margin: 0 0 6px; letter-spacing: 1px; color: #ffd98a; text-shadow: 0 3px 0 #5a3a20; }
-  .screen h2 { font-size: 26px; margin: 0 0 10px; color: #ffd98a; }
-  .screen p { max-width: 340px; line-height: 1.45; margin: 6px 0; color: #f1e3cf; }
-  .btn { background: linear-gradient(#e9a94d, #c47a26); color: #2a1a0e; border: none; border-radius: 14px; font: 800 19px system-ui, sans-serif;
-    padding: 14px 26px; margin: 8px; min-width: 200px; box-shadow: 0 4px 0 #7a4612; }
-  .btn.sec { background: linear-gradient(#7d5432, #5a3a20); color: #fff; box-shadow: 0 4px 0 #2a1a0e; }
-  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #7a4612; }
-  #levels { display: grid; grid-template-columns: repeat(4, 64px); gap: 12px; margin: 14px 0; }
-  #levels button { height: 72px; border-radius: 12px; border: 2px solid #7d5432; background: #5a3a20; color: #fff; font: 800 22px system-ui; padding: 0; }
-  #levels button small { display: block; font-size: 12px; color: #ffd98a; letter-spacing: 1px; }
-  #levels button:disabled { opacity: 0.35; }
-  .stars { font-size: 40px; letter-spacing: 6px; color: #ffd24a; margin: 6px 0; }
-  .stars .off { color: #5a4636; }
-  label.row { display: flex; align-items: center; gap: 10px; margin: 10px 0; color: #f1e3cf; }
-  input[type=range] { width: 160px; }
-  #toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: rgba(0,0,0,0.75);
-    padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: 86vw; text-align: center; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 20; }
-  #rotate { z-index: 30; }
-  .small { font-size: 13px; color: #cdb89c; }
+  :root{color-scheme:dark}
+  *{box-sizing:border-box;min-width:0}
+  body{margin:0;background:#0f1a28;color:#eaf3fb;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  main{max-width:640px;margin:0 auto;padding:28px 16px 48px}
+  h1{font-size:40px;line-height:1.05;margin:0 0 6px;color:#9fe8ff}
+  .sub{color:#b5c8da;margin:0 0 24px}
+  .card{background:#16263d;border-radius:18px;padding:18px;margin-bottom:16px;border:2px solid #24405f}
+  .card h2{margin:0 0 4px;font-size:22px}
+  .card p{margin:0 0 14px;color:#cfe3f5;font-size:15px}
+  .row{display:flex;flex-wrap:wrap;gap:10px}
+  a.btn,button{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 18px;border-radius:12px;
+    font:600 16px system-ui,sans-serif;text-decoration:none;border:0;cursor:pointer}
+  .play{background:#21a35a;color:#fff;flex:1 1 160px}
+  .copy{background:#2a7de1;color:#fff}
+  .alt{background:#3a4d66;color:#fff}
+  .url{display:block;margin-top:10px;font-size:13px;color:#8fb0cc;overflow-wrap:anywhere}
+  .help{background:#132235;border-radius:18px;padding:18px;margin-top:24px}
+  .help h2{font-size:20px;margin:0 0 8px}
+  .help ol{margin:0;padding-left:22px}
+  .ok{color:#7dff9a}
+  :focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 </style>
 </head>
 <body>
-
-<div id="hud">
-  <button id="bPause" aria-label="Pause">II</button>
-  <span class="stat" id="hLevel">Niv. 1</span>
-  <span class="grow" id="hName"></span>
-  <span class="stat" id="hTime">0.0 s</span>
-  <span class="stat" id="hFalls">✖ 0</span>
-</div>
-<canvas id="c"></canvas>
-<div id="toast"></div>
-
-<!-- Écran titre -->
-<div class="screen show" id="sTitle">
-  <h1>BILLE GYRO</h1>
-  <p>Incline ton téléphone pour faire rouler la bille jusqu'au <b>trou doré</b>. Évite les <b>trous noirs</b> et les <b>blocs mobiles</b>.</p>
-  <button class="btn" id="bPlay">Jouer</button>
-  <p class="small" id="sensorInfo">Le jeu va demander l'accès aux capteurs de mouvement.</p>
-</div>
-
-<!-- Choix du niveau -->
-<div class="screen" id="sLevels">
-  <h2>Niveaux</h2>
-  <div id="levels"></div>
-  <button class="btn sec" id="bBackTitle">Retour</button>
-</div>
-
-<!-- Prêt : calibrage -->
-<div class="screen" id="sReady">
-  <h2 id="rTitle">Niveau 1</h2>
-  <p id="rName"></p>
-  <p>Tiens ton téléphone dans la position qui te semble « à plat », puis touche l'écran.<br>Cette position devient le zéro.</p>
-  <button class="btn" id="bGo">C'est parti</button>
-</div>
-
-<!-- Pause -->
-<div class="screen" id="sPause">
-  <h2>Pause</h2>
-  <label class="row">Sensibilité <input type="range" id="sens" min="0.5" max="2" step="0.1" value="1"> <span id="sensV">1.0</span></label>
-  <button class="btn" id="bResume">Reprendre</button>
-  <button class="btn sec" id="bCalib">Recalibrer ici</button>
-  <button class="btn sec" id="bRestart">Recommencer le niveau</button>
-  <button class="btn sec" id="bMenu">Choix du niveau</button>
-  <p class="small" id="modeInfo"></p>
-</div>
-
-<!-- Victoire -->
-<div class="screen" id="sWin">
-  <h2 id="wTitle">Bravo !</h2>
-  <div class="stars" id="wStars"></div>
-  <p id="wStats"></p>
-  <button class="btn" id="bNext">Niveau suivant</button>
-  <button class="btn sec" id="bRetry">Rejouer</button>
-  <button class="btn sec" id="bMenu2">Choix du niveau</button>
-</div>
-
-<!-- Paysage -->
-<div class="screen" id="rotate">
-  <h2>Tourne ton téléphone</h2>
-  <p>Ce jeu se joue en mode portrait.</p>
-</div>
-
+<main>
+  <h1>Mes jeux</h1>
+  <p class="sub">Touche « Jouer » pour lancer un jeu, ou « Copier le lien » pour le coller dans Chrome.</p>
+  <div id="list"></div>
+  <section class="help">
+    <h2>Garder cette page sur ton téléphone</h2>
+    <ol>
+      <li>Ouvre cette page dans Chrome (ou Brave).</li>
+      <li>Touche le menu ⋮ en haut à droite.</li>
+      <li>Choisis « Ajouter à l'écran d'accueil », puis « Ajouter ».</li>
+    </ol>
+    <p>Une icône « Mes jeux » apparaît alors à côté de tes applis.</p>
+  </section>
+</main>
 <script>
-"use strict";
-// ======================= RÉGLAGES =======================
-const CFG = {
-  W: 360, H: 640,          // plateau logique (portrait)
-  BORDER: 10,              // épaisseur du cadre
-  R: 11,                   // rayon de la bille
-  G: 1500,                 // accélération max (px/s²) pour une inclinaison de 90°
-  MAX_TILT: 40,            // inclinaison (°) au-delà de laquelle on plafonne
-  DEADZONE: 1.2,           // zone morte (°) pour que la bille reste immobile à plat
-  ROLL_DAMP: 0.55,         // frottement de roulement (1/s)
-  RESTITUTION: 0.38,       // rebond sur les murs
-  TRAP_R: 15,              // rayon des trous pièges
-  GOAL_R: 17,              // rayon du trou d'arrivée
-  SMOOTH: 0.25,            // filtre passe-bas sur le capteur (0..1)
-};
-
-// ======================= NIVEAUX =======================
-// walls: [x,y,w,h]   traps: [x,y]   movers: {x,y,w,h,axis,range,speed,phase}
-// start: [x,y]   goal: [x,y]   par: temps (s) pour 3 étoiles
-function trapRow(y, gapX, gapW, step) {
-  const t = [];
-  for (let x = 24; x <= CFG.W - 24; x += step) if (Math.abs(x - gapX) > gapW / 2) t.push([x, y]);
-  return t;
-}
-const LEVELS = [
-  { name: "Premier pas", start: [180, 590], goal: [180, 80], par: 8,
-    walls: [[0, 420, 240, 16], [120, 250, 240, 16]], traps: [], movers: [] },
-  { name: "Zigzag", start: [45, 595], goal: [315, 75], par: 12,
-    walls: [[0, 490, 270, 14], [90, 350, 270, 14], [0, 210, 270, 14]],
-    traps: [[300, 420], [60, 280], [200, 560]], movers: [] },
-  { name: "Champ de trous", start: [180, 600], goal: [180, 60], par: 12, walls: [], movers: [],
-    traps: [[40,500],[115,500],[245,500],[320,500],
-            [100,410],[180,410],[260,410],
-            [40,320],[130,320],[230,320],[320,320],
-            [80,230],[180,230],[280,230],
-            [40,140],[115,140],[245,140],[320,140]] },
-  { name: "Portes mobiles", start: [180, 595], goal: [180, 70], par: 14,
-    walls: [[0, 460, 150, 14], [210, 460, 150, 14]], traps: [[40, 120], [320, 120]],
-    movers: [{ x: 10, y: 330, w: 120, h: 20, axis: "x", range: 220, speed: 1.1, phase: 0 },
-             { x: 10, y: 200, w: 120, h: 20, axis: "x", range: 220, speed: 1.5, phase: 2 }] },
-  { name: "Serpentin", start: [35, 600], goal: [320, 60], par: 22,
-    walls: [[60, 520, 300, 14], [0, 420, 280, 14], [80, 320, 280, 14], [0, 220, 280, 14], [80, 120, 280, 14]],
-    traps: [[330, 470], [30, 370], [330, 270], [30, 170], [180, 60]], movers: [] },
-  { name: "Trois couloirs", start: [60, 600], goal: [300, 60], par: 22,
-    walls: [[120, 120, 14, 520], [230, 0, 14, 520]],
-    traps: [[270, 400], [330, 250], [182, 40]],
-    movers: [{ x: 10, y: 350, w: 55, h: 16, axis: "x", range: 55, speed: 1.6, phase: 0 },
-             { x: 134, y: 260, w: 48, h: 16, axis: "x", range: 48, speed: 2.0, phase: 1 },
-             { x: 134, y: 420, w: 48, h: 16, axis: "x", range: 48, speed: 1.7, phase: 2.5 }] },
-  { name: "Le couloir étroit", start: [180, 610], goal: [180, 55], par: 20, walls: [], movers: [],
-    traps: [].concat(trapRow(540, 300, 70, 28), trapRow(450, 80, 70, 28), trapRow(360, 260, 70, 28),
-                     trapRow(270, 100, 70, 28), trapRow(180, 280, 70, 28), trapRow(100, 180, 70, 28)) },
-  { name: "Grand final", start: [40, 600], goal: [45, 60], par: 26,
-    walls: [[0, 470, 250, 14], [110, 300, 250, 14], [0, 140, 250, 14]],
-    traps: [[200, 545], [310, 540], [300, 230], [150, 40], [230, 105], [40, 230]],
-    movers: [{ x: 20, y: 385, w: 80, h: 16, axis: "x", range: 250, speed: 1.6, phase: 0 },
-             { x: 20, y: 215, w: 80, h: 16, axis: "x", range: 250, speed: 2.1, phase: 1.5 },
-             { x: 270, y: 20, w: 16, h: 70, axis: "y", range: 40, speed: 2.4, phase: 0 }] },
-];
-
-// ======================= ÉTAT =======================
-const $ = id => document.getElementById(id);
-const cv = $("c"), ctx = cv.getContext("2d");
-let scale = 1, offX = 0, offY = 0, dpr = 1;
-let levelIdx = 0, L = null, walls = [], movers = [];
-let ball = { x: 0, y: 0, vx: 0, vy: 0, s: 1 };
-let state = "title";      // title | ready | play | falling | win | pause
-let tLevel = 0, falls = 0, tAnim = 0, tMovers = 0;
-let sens = parseFloat(localStorage.getItem("bg_sens") || "1");
-let progress = JSON.parse(localStorage.getItem("bg_progress") || "{}"); // {idx: {stars, best}}
-let bgCache = null;
-
-// ======================= CAPTEUR =======================
-const sensor = { mode: "none", beta: 0, gamma: 0, b0: 0, g0: 0, got: false, tx: 0, ty: 0 };
-const keys = {};
-const touch = { id: null, sx: 0, sy: 0, x: 0, y: 0 };
-
-function onOrient(e) {
-  if (e.beta == null || e.gamma == null) return;
-  if (!sensor.got) { sensor.got = true; sensor.mode = "gyro"; sensor.beta = e.beta; sensor.gamma = e.gamma; }
-  const k = CFG.SMOOTH;
-  sensor.beta += (e.beta - sensor.beta) * (1 - k) ;
-  sensor.gamma += (e.gamma - sensor.gamma) * (1 - k);
-}
-async function enableSensor() {
-  try {
-    if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
-      const r = await DeviceOrientationEvent.requestPermission(); // iOS 13+
-      if (r !== "granted") { useFallback("Accès aux capteurs refusé : glisse le doigt pour incliner."); return; }
-    }
-  } catch (err) { /* hors iOS, ou appelé sans geste : on continue */ }
-  window.addEventListener("deviceorientation", onOrient);
-  setTimeout(() => { if (!sensor.got) useFallback("Gyroscope indisponible ici : glisse le doigt sur l'écran (ou flèches du clavier)."); }, 1500);
-}
-function useFallback(msg) {
-  if (sensor.got) return;
-  sensor.mode = "touch";
-  toast(msg, 4500);
-}
-function calibrate() { sensor.b0 = sensor.beta; sensor.g0 = sensor.gamma; }
-
-// Inclinaison (°) courante, dans le repère du plateau : x vers la droite, y vers le bas
-function tilt() {
-  let tx = 0, ty = 0;
-  if (sensor.mode === "gyro") {
-    let db = sensor.beta - sensor.b0, dg = sensor.gamma - sensor.g0;
-    if (db > 180) db -= 360; if (db < -180) db += 360;
-    tx = dg; ty = db;
-  }
-  if (touch.id !== null) {      // glisser du doigt : 60 px = inclinaison max
-    tx = (touch.x - touch.sx) / 60 * CFG.MAX_TILT;
-    ty = (touch.y - touch.sy) / 60 * CFG.MAX_TILT;
-  }
-  const kx = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
-  const ky = (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0);
-  if (kx || ky) { tx = kx * 25; ty = ky * 25; }
-  const m = CFG.MAX_TILT;
-  tx = Math.max(-m, Math.min(m, tx)); ty = Math.max(-m, Math.min(m, ty));
-  if (Math.hypot(tx, ty) < CFG.DEADZONE) { tx = 0; ty = 0; }
-  return [tx, ty];
-}
-
-// ======================= NIVEAU =======================
-function loadLevel(i) {
-  levelIdx = i; L = LEVELS[i];
-  const B = CFG.BORDER, W = CFG.W, H = CFG.H;
-  walls = [[0, 0, W, B], [0, H - B, W, B], [0, 0, B, H], [W - B, 0, B, H]].concat(L.walls)
-    .map(a => ({ x: a[0], y: a[1], w: a[2], h: a[3] }));
-  movers = L.movers.map(m => Object.assign({}, m, { bx: m.x, by: m.y, vx: 0, vy: 0 }));
-  resetBall(); tLevel = 0; falls = 0; tMovers = 0;
-  bgCache = null;
-  $("hLevel").textContent = "Niv. " + (i + 1);
-  $("hName").textContent = L.name;
-  updateHud();
-}
-function resetBall() { ball.x = L.start[0]; ball.y = L.start[1]; ball.vx = 0; ball.vy = 0; ball.s = 1; }
-function updateMovers(t) {
-  for (const m of movers) {
-    const f = 0.5 - 0.5 * Math.cos(t * m.speed + m.phase);
-    const df = 0.5 * Math.sin(t * m.speed + m.phase) * m.speed * m.range;
-    if (m.axis === "x") { m.x = m.bx + f * m.range; m.vx = df; m.vy = 0; }
-    else { m.y = m.by + f * m.range; m.vy = df; m.vx = 0; }
-  }
-}
-
-// ======================= PHYSIQUE =======================
-let lastBump = 0;
-function collide(r, mvx, mvy) {
-  const R = CFG.R;
-  const cx = Math.max(r.x, Math.min(ball.x, r.x + r.w));
-  const cy = Math.max(r.y, Math.min(ball.y, r.y + r.h));
-  let dx = ball.x - cx, dy = ball.y - cy, d2 = dx * dx + dy * dy;
-  if (d2 >= R * R) return;
-  let nx, ny, pen;
-  if (d2 > 1e-8) { const d = Math.sqrt(d2); nx = dx / d; ny = dy / d; pen = R - d; }
-  else { // centre à l'intérieur du rectangle : sortie par le côté le plus proche
-    const l = ball.x - r.x, rr = r.x + r.w - ball.x, t = ball.y - r.y, b = r.y + r.h - ball.y;
-    const mn = Math.min(l, rr, t, b);
-    if (mn === l) { nx = -1; ny = 0; pen = l + R; } else if (mn === rr) { nx = 1; ny = 0; pen = rr + R; }
-    else if (mn === t) { nx = 0; ny = -1; pen = t + R; } else { nx = 0; ny = 1; pen = b + R; }
-  }
-  ball.x += nx * pen; ball.y += ny * pen;
-  const rvx = ball.vx - mvx, rvy = ball.vy - mvy;
-  const vn = rvx * nx + rvy * ny;
-  if (vn < 0) {
-    ball.vx -= (1 + CFG.RESTITUTION) * vn * nx;
-    ball.vy -= (1 + CFG.RESTITUTION) * vn * ny;
-    if (-vn > 170 && performance.now() - lastBump > 90) { lastBump = performance.now(); buzz(Math.min(30, -vn / 25)); }
-  }
-}
-function step(dt) {
-  const [tx, ty] = tilt();
-  const rad = Math.PI / 180;
-  const ax = Math.sin(tx * rad) * CFG.G * sens;
-  const ay = Math.sin(ty * rad) * CFG.G * sens;
-  ball.vx += ax * dt; ball.vy += ay * dt;
-  const damp = Math.exp(-CFG.ROLL_DAMP * dt);
-  ball.vx *= damp; ball.vy *= damp;
-
-  // Attraction du trou d'arrivée
-  const gx = L.goal[0] - ball.x, gy = L.goal[1] - ball.y, gd = Math.hypot(gx, gy);
-  if (gd < CFG.GOAL_R) { ball.vx += gx * 40 * dt; ball.vy += gy * 40 * dt; }
-
-  // Sous-pas pour éviter de traverser les murs
-  const sp = Math.hypot(ball.vx, ball.vy);
-  const n = Math.min(10, Math.max(1, Math.ceil(sp * dt / (CFG.R * 0.5))));
-  const h = dt / n;
-  for (let i = 0; i < n; i++) {
-    ball.x += ball.vx * h; ball.y += ball.vy * h;
-    for (const m of movers) collide(m, m.vx, m.vy);
-    for (const w of walls) collide(w, 0, 0);
-  }
-
-  // Trous pièges
-  for (const t of L.traps) {
-    if (Math.hypot(ball.x - t[0], ball.y - t[1]) < CFG.TRAP_R - 2) { startFall(t); return; }
-  }
-  // Arrivée
-  if (Math.hypot(L.goal[0] - ball.x, L.goal[1] - ball.y) < CFG.GOAL_R * 0.55 && Math.hypot(ball.vx, ball.vy) < 420) {
-    startWin();
-  }
-}
-let fallTarget = null;
-function startFall(t) { state = "falling"; fallTarget = t; tAnim = 0; falls++; buzz([40, 40, 80]); updateHud(); }
-function startWin() {
-  state = "winanim"; tAnim = 0; buzz([20, 30, 20, 30, 60]);
-}
-
-// ======================= BOUCLE =======================
-let last = performance.now();
-function loop(now) {
-  let dt = (now - last) / 1000; last = now;
-  if (dt > 1 / 30) dt = 1 / 30;
-  if (state === "play") {
-    tLevel += dt; tMovers += dt; updateMovers(tMovers); step(dt); updateHud();
-  } else if (state === "falling") {
-    tMovers += dt; updateMovers(tMovers);
-    tAnim += dt;
-    ball.x += (fallTarget[0] - ball.x) * Math.min(1, dt * 12);
-    ball.y += (fallTarget[1] - ball.y) * Math.min(1, dt * 12);
-    ball.s = Math.max(0, 1 - tAnim / 0.45);
-    if (tAnim > 0.7) { resetBall(); state = "play"; }
-  } else if (state === "winanim") {
-    tAnim += dt;
-    ball.x += (L.goal[0] - ball.x) * Math.min(1, dt * 10);
-    ball.y += (L.goal[1] - ball.y) * Math.min(1, dt * 10);
-    ball.s = Math.max(0, 1 - tAnim / 0.5);
-    if (tAnim > 0.8) showWin();
-  }
-  draw(now / 1000);
-  requestAnimationFrame(loop);
-}
-
-// ======================= RENDU =======================
-function fit() {
-  dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-  const hud = $("hud").getBoundingClientRect().height;
-  const aw = window.innerWidth, ah = window.innerHeight - hud;
-  scale = Math.min(aw / CFG.W, ah / CFG.H);
-  const cw = CFG.W * scale, ch = CFG.H * scale;
-  offX = (aw - cw) / 2; offY = hud + (ah - ch) / 2;
-  cv.style.left = offX + "px"; cv.style.top = offY + "px";
-  cv.style.width = cw + "px"; cv.style.height = ch + "px";
-  cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
-  bgCache = null;
-  const land = window.innerWidth > window.innerHeight * 1.15 && ("ontouchstart" in window);
-  $("rotate").classList.toggle("show", land);
-}
-
-// Couche fixe (bois, murs, trous) dessinée une fois par niveau
-function buildBg() {
-  const c = document.createElement("canvas"); c.width = cv.width; c.height = cv.height;
-  const g = c.getContext("2d"); g.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
-  const W = CFG.W, H = CFG.H;
-  // plateau en bois
-  const grd = g.createLinearGradient(0, 0, W, H); grd.addColorStop(0, "#d9a86a"); grd.addColorStop(1, "#c08848");
-  g.fillStyle = grd; g.fillRect(0, 0, W, H);
-  // veines du bois (pseudo-aléatoire stable)
-  let seed = 7 + levelIdx * 13; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  g.lineWidth = 1;
-  for (let i = 0; i < 46; i++) {
-    const y0 = rnd() * H; g.strokeStyle = `rgba(110,60,20,${0.06 + rnd() * 0.08})`;
-    g.beginPath(); g.moveTo(0, y0);
-    for (let x = 0; x <= W; x += 20) g.lineTo(x, y0 + Math.sin(x / (40 + rnd() * 30) + i) * 4);
-    g.stroke();
-  }
-  // trous pièges
-  for (const t of L.traps) drawHole(g, t[0], t[1], CFG.TRAP_R, false);
-  // trou d'arrivée
-  drawHole(g, L.goal[0], L.goal[1], CFG.GOAL_R, true);
-  // murs : ombre puis bois foncé
-  for (const w of walls) { g.fillStyle = "rgba(40,20,5,0.35)"; g.fillRect(w.x + 3, w.y + 4, w.w, w.h); }
-  for (const w of walls) {
-    const wg = g.createLinearGradient(w.x, w.y, w.x, w.y + w.h);
-    wg.addColorStop(0, "#8a5a30"); wg.addColorStop(1, "#5e3a1a");
-    g.fillStyle = wg; g.fillRect(w.x, w.y, w.w, w.h);
-    g.fillStyle = "rgba(255,220,170,0.25)"; g.fillRect(w.x, w.y, w.w, Math.min(3, w.h));
-  }
-  // départ
-  g.strokeStyle = "rgba(255,255,255,0.35)"; g.setLineDash([4, 4]); g.lineWidth = 2;
-  g.beginPath(); g.arc(L.start[0], L.start[1], CFG.R + 5, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
-  return c;
-}
-function drawHole(g, x, y, r, goal) {
-  g.fillStyle = goal ? "#f4c542" : "#7a4a22";
-  g.beginPath(); g.arc(x, y, r + 3, 0, Math.PI * 2); g.fill();
-  const hg = g.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
-  hg.addColorStop(0, goal ? "#3a2a00" : "#000"); hg.addColorStop(1, goal ? "#140c00" : "#1a0c04");
-  g.fillStyle = hg; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-}
-function draw(t) {
-  if (!L) { ctx.clearRect(0, 0, cv.width, cv.height); return; }
-  if (!bgCache) bgCache = buildBg();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(bgCache, 0, 0);
-  ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
-  // halo pulsant sur l'arrivée
-  const pr = CFG.GOAL_R + 6 + Math.sin(t * 4) * 3;
-  ctx.strokeStyle = "rgba(255,215,90,0.55)"; ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.arc(L.goal[0], L.goal[1], pr, 0, Math.PI * 2); ctx.stroke();
-  // blocs mobiles
-  for (const m of movers) {
-    ctx.fillStyle = "rgba(40,20,5,0.35)"; ctx.fillRect(m.x + 3, m.y + 4, m.w, m.h);
-    const mg = ctx.createLinearGradient(m.x, m.y, m.x, m.y + m.h);
-    mg.addColorStop(0, "#d8dde3"); mg.addColorStop(1, "#7c858f");
-    ctx.fillStyle = mg; ctx.fillRect(m.x, m.y, m.w, m.h);
-    ctx.save(); ctx.beginPath(); ctx.rect(m.x, m.y, m.w, m.h); ctx.clip();
-    ctx.strokeStyle = "rgba(200,40,30,0.8)"; ctx.lineWidth = 5;
-    for (let k = -m.h; k < m.w + m.h; k += 14) { ctx.beginPath(); ctx.moveTo(m.x + k, m.y + m.h); ctx.lineTo(m.x + k + m.h, m.y); ctx.stroke(); }
-    ctx.restore();
-  }
-  // bille
-  const R = CFG.R * ball.s;
-  if (R > 0.3) {
-    const [tx, ty] = state === "play" ? tilt() : [0, 0];
-    ctx.fillStyle = "rgba(30,15,0,0.35)";
-    ctx.beginPath(); ctx.arc(ball.x + 3 - tx * 0.05, ball.y + 4 - ty * 0.05, R, 0, Math.PI * 2); ctx.fill();
-    const bg = ctx.createRadialGradient(ball.x - R * 0.4, ball.y - R * 0.45, R * 0.1, ball.x, ball.y, R);
-    bg.addColorStop(0, "#ffffff"); bg.addColorStop(0.35, "#c9d0d8"); bg.addColorStop(1, "#4b525b");
-    ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(ball.x, ball.y, R, 0, Math.PI * 2); ctx.fill();
-  }
-  // indicateur d'inclinaison (petit niveau à bulle en bas à droite)
-  if (state === "play") {
-    const [tx, ty] = tilt(), cx = CFG.W - 34, cy = CFG.H - 34;
-    ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.beginPath(); ctx.arc(cx, cy, 18, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "rgba(255,255,255,0.85)";
-    ctx.beginPath(); ctx.arc(cx + tx / CFG.MAX_TILT * 13, cy + ty / CFG.MAX_TILT * 13, 4, 0, Math.PI * 2); ctx.fill();
-  }
-}
-
-// ======================= INTERFACE =======================
-function show(id) { for (const s of document.querySelectorAll(".screen")) if (s.id !== "rotate") s.classList.toggle("show", s.id === id); }
-function updateHud() {
-  $("hTime").textContent = tLevel.toFixed(1) + " s";
-  $("hFalls").textContent = "✖ " + falls;
-}
-let toastT = 0;
-function toast(msg, ms = 2500) { const t = $("toast"); t.textContent = msg; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => t.style.opacity = 0, ms); }
-function buzz(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
-function starsFor(time, nFalls, par) {
-  let s = 1;
-  if (nFalls === 0) s++;
-  if (time <= par) s++;
-  return s;
-}
-function showWin() {
-  state = "win";
-  const s = starsFor(tLevel, falls, L.par);
-  const p = progress[levelIdx] || { stars: 0, best: null };
-  const newBest = p.best === null || tLevel < p.best;
-  progress[levelIdx] = { stars: Math.max(p.stars, s), best: newBest ? tLevel : p.best };
-  localStorage.setItem("bg_progress", JSON.stringify(progress));
-  $("wStars").innerHTML = [0, 1, 2].map(i => i < s ? "★" : '<span class="off">★</span>').join("");
-  $("wStats").innerHTML = `Temps : <b>${tLevel.toFixed(1)} s</b> (objectif ${L.par} s)<br>Chutes : <b>${falls}</b>` +
-    (newBest ? "<br>Nouveau record !" : `<br>Record : ${p.best.toFixed(1)} s`);
-  const lastLvl = levelIdx === LEVELS.length - 1;
-  $("wTitle").textContent = lastLvl ? "Tous les niveaux terminés !" : "Bravo !";
-  $("bNext").style.display = lastLvl ? "none" : "";
-  show("sWin");
-}
-function buildLevelGrid() {
-  const box = $("levels"); box.innerHTML = "";
-  LEVELS.forEach((lv, i) => {
-    const b = document.createElement("button");
-    const p = progress[i];
-    b.innerHTML = (i + 1) + `<small>${p ? "★".repeat(p.stars) + "☆".repeat(3 - p.stars) : "☆☆☆"}</small>`;
-    b.disabled = i > 0 && !progress[i - 1];
-    b.onclick = () => goReady(i);
-    box.appendChild(b);
+{
+  const BASE = 'https://tristurier0101-hue.github.io/Jeux/';
+  const GAMES = [
+    { name: 'Opération Spray', desc: 'Survie contre des vagues de virus avec ton spray désinfectant.', url: BASE + 'operation-spray/', art: 'https://claude.ai/artifact/8amswNcHstvzZ1FPvGqbka' },
+    { name: 'Bille Gyro', desc: 'Labyrinthe à bille : incline ton téléphone pour la guider.', url: BASE + 'bille-gyro/', art: 'https://claude.ai/artifact/KfP1HkXdhTFCihpAAGwKiG' },
+    { name: 'Sentier des Brumes', desc: 'Aventure en plateforme : sauts, monstres et checkpoints.', url: BASE + 'sentier-des-brumes/', art: 'https://claude.ai/artifact/SfD6xLRFzS2zAN4Y4maS1y' },
+  ];
+  const list = document.getElementById('list');
+  GAMES.forEach((g, i) => {
+    const c = document.createElement('section'); c.className = 'card';
+    c.innerHTML = '<h2></h2><p></p><div class="row"><a class="btn play">▶ Jouer</a><button class="copy" type="button">Copier le lien</button><a class="btn alt">Version Claude</a></div><span class="url"></span>';
+    c.querySelector('h2').textContent = g.name;
+    c.querySelector('p').textContent = g.desc;
+    c.querySelector('.play').href = g.url;
+    c.querySelector('.alt').href = g.art;
+    c.querySelector('.url').textContent = g.url;
+    const b = c.querySelector('.copy');
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(g.url); b.textContent = 'Lien copié ✓'; }
+      catch (e) { const r = document.createRange(); r.selectNodeContents(c.querySelector('.url')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Lien sélectionné : copie-le'; }
+      setTimeout(() => { b.textContent = 'Copier le lien'; }, 2500);
+    });
+    list.appendChild(c);
   });
 }
-function goReady(i) {
-  loadLevel(i);
-  $("rTitle").textContent = "Niveau " + (i + 1);
-  $("rName").textContent = L.name;
-  state = "ready"; show("sReady");
-}
-function startPlay() { calibrate(); state = "play"; last = performance.now(); show(null); }
-function pause() { if (state === "play" || state === "falling") { state = "pause"; show("sPause"); } }
-let wakeLock = null;
-async function keepAwake() { try { if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {} }
-
-$("bPlay").onclick = async () => {
-  await enableSensor();
-  keepAwake();
-  try { if (document.documentElement.requestFullscreen && "ontouchstart" in window) await document.documentElement.requestFullscreen(); } catch (e) {}
-  try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock("portrait"); } catch (e) {}
-  setTimeout(fit, 300);
-  buildLevelGrid(); state = "levels"; show("sLevels");
-};
-$("bBackTitle").onclick = () => { state = "title"; show("sTitle"); };
-$("bGo").onclick = startPlay;
-$("bPause").onclick = pause;
-$("bResume").onclick = () => { state = "play"; last = performance.now(); show(null); };
-$("bCalib").onclick = () => { calibrate(); toast("Nouveau zéro enregistré."); state = "play"; last = performance.now(); show(null); };
-$("bRestart").onclick = () => goReady(levelIdx);
-$("bMenu").onclick = $("bMenu2").onclick = () => { buildLevelGrid(); state = "levels"; show("sLevels"); };
-$("bNext").onclick = () => goReady(levelIdx + 1);
-$("bRetry").onclick = () => goReady(levelIdx);
-$("sens").value = sens; $("sensV").textContent = sens.toFixed(1);
-$("sens").oninput = e => { sens = parseFloat(e.target.value); $("sensV").textContent = sens.toFixed(1); localStorage.setItem("bg_sens", sens); };
-new MutationObserver(() => {
-  $("modeInfo").textContent = sensor.mode === "gyro" ? "Contrôle : gyroscope." : "Contrôle : glisser du doigt / flèches (gyroscope non détecté).";
-}).observe($("sPause"), { attributes: true });
-
-// Doigt (repli si pas de gyroscope)
-cv.addEventListener("pointerdown", e => { if (touch.id === null && sensor.mode !== "gyro") { touch.id = e.pointerId; touch.sx = touch.x = e.clientX; touch.sy = touch.y = e.clientY; } });
-window.addEventListener("pointermove", e => { if (e.pointerId === touch.id) { touch.x = e.clientX; touch.y = e.clientY; } });
-const endTouch = e => { if (e.pointerId === touch.id) touch.id = null; };
-window.addEventListener("pointerup", endTouch); window.addEventListener("pointercancel", endTouch);
-// Clavier (tests sur PC)
-window.addEventListener("keydown", e => {
-  keys[e.key] = true;
-  if (e.key === "p" || e.key === "Escape") pause();
-  if (e.key === "r" && state === "play") goReady(levelIdx);
-  if (e.key.startsWith("Arrow")) { e.preventDefault(); if (sensor.mode === "none") sensor.mode = "touch"; }
-});
-window.addEventListener("keyup", e => { keys[e.key] = false; });
-document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); else keepAwake(); });
-window.addEventListener("resize", fit);
-window.addEventListener("orientationchange", () => setTimeout(fit, 200));
-
-// Petit plateau de démonstration derrière l'écran titre
-loadLevel(0);
-fit();
-requestAnimationFrame(loop);
-// Point d'entrée pour les tests automatiques
-window.__game = { LEVELS, CFG, loadLevel, get ball() { return ball; }, get state() { return state; }, set state(v) { state = v; }, sensor, keys, step: (dt) => step(dt), updateMovers };
 </script>
 </body>
 </html>
