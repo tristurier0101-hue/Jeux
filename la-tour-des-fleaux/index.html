@@ -497,8 +497,8 @@ const ET = {
   taupe:    { name: 'Taupe sapeuse', hp: 70, spd: 1.0, gold: 6, r: 0.28, col: '#8a6a42', dark: '#3a2e3a', life: 1, info: 'creuse sous le chemin : intouchable sous terre' },
   etendard: { name: 'Porte-étendard', hp: 110, spd: 0.85, gold: 10, r: 0.28, col: '#e0453a', dark: '#6a2418', life: 1, armor: 2, info: 'les monstres autour vont plus vite et ont +2 d\'armure' },
   follet:   { name: 'Feu follet', hp: 45, spd: 1.1, gold: 6, r: 0.25, col: '#9a5cff', dark: '#3a1a70', life: 1, info: 'se téléporte 1,5 case plus loin toutes les 4 s' },
-  voleur:   { name: 'Voleur d\'or', hp: 80, spd: 1.3, gold: 12, r: 0.27, col: '#ffcf3a', dark: '#22222e', life: 0, info: 'vole 15 % de ton or s\'il arrive au château ; tué, il rapporte gros' },
-  roi:      { name: 'Roi des slimes', hp: 260, spd: 0.5, gold: 120, r: 0.55, col: '#6bd84a', dark: '#1a3a10', life: 10, armor: 4, boss: true, info: 'se divise en 2, 4, 8, 16, puis 32 slimes' },
+  voleur:   { name: 'Voleur d\'or', hp: 240, spd: 1.3, gold: 12, r: 0.27, col: '#ffcf3a', dark: '#22222e', life: 0, info: 'vole 15 % de ton or s\'il arrive au château ; tué, il rapporte gros' },
+  roi:      { name: 'Roi des slimes', hp: 780, spd: 0.5, gold: 120, r: 0.55, col: '#6bd84a', dark: '#1a3a10', life: 10, armor: 4, boss: true, info: 'se divise en 2, 4, 8, 16, puis 32 slimes' },
   boss2:  { name: 'Colosse d\'obsidienne', hp: 700, spd: 0.5, gold: 120, r: 0.5, col: '#ff7a2f', dark: '#151017', life: 10, armor: 6, boss: true, shape: 'boss' },
 };
 for (const k in ET) ET[k].key = k;
@@ -678,12 +678,14 @@ function makeWave(w) {
   // nouveaux ennemis (demande de Tristan) : glissés dans la vague
   const add = (type, k) => { for (let i = 0; i < k; i++) out.push({ t: rand(0.1, 0.9) * t, type, ev }); };
   const grp = (type, k) => { const t0 = rand(0.15, 0.7) * t; for (let i = 0; i < k; i++) out.push({ t: t0 + i * 0.25, type, ev }); };
-  if (w >= 9 && (w === 9 || Math.random() < 0.6)) grp('galopeur', 3 + Math.floor(Math.random() * 3));
-  if (w >= 10 && w % 3 === 1) add('voleur', 1);
-  if (w >= 12) add('gardien', w >= 22 ? 2 : 1);
-  if (w >= 14 && (w === 14 || Math.random() < 0.6)) grp('taupe', 2 + Math.floor(Math.random() * 3));
-  if (w >= 18) add('etendard', 1);
-  if (w >= 21 && (w === 21 || Math.random() < 0.6)) add('follet', 2 + Math.floor(Math.random() * 3));
+  // plus de nouveaux monstres (demande de Tristan, 2026-12-21)
+  const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  if (w >= 9) grp('galopeur', ri(4, 7));
+  if (w >= 10 && w % 2 === 0) add('voleur', w >= 20 ? ri(1, 2) : 1);
+  if (w >= 12) add('gardien', w >= 22 ? ri(2, 3) : ri(1, 2));
+  if (w >= 14) grp('taupe', ri(3, 5));
+  if (w >= 18) add('etendard', w >= 28 ? 2 : 1);
+  if (w >= 21) add('follet', ri(3, 5));
   if (w >= 26 && (w === 26 || Math.random() < 0.25)) add('petri', 1); // très rare : un seul, environ une vague sur 4
   out.sort((a, b) => a.t - b.t);
   if (boss) out.push({ t: t + 1.5, type: bossOf(w), ev: 0 });
@@ -779,7 +781,7 @@ function placeEnemy(e) {
 function initEx(e) {
   const x = e.ex;
   if (e.type === 'gardien') x.shCd = 1.5;
-  if (e.type === 'galopeur') { x.run = 3; x.rest = 0; }
+  if (e.type === 'galopeur') { x.run = 5; x.rest = 0; }
   if (e.type === 'petri') { x.cd = 2; x.gaze = 0; x.done = []; }
   if (e.type === 'taupe') { x.under = false; x.up = 1.5; x.left = 0; }
   if (e.type === 'follet') { x.tp = 4; x.gh = 0; }
@@ -793,7 +795,7 @@ function specialMove(e, dt, sp) {
   if (x.gh > 0) x.gh = Math.max(0, x.gh - dt);
   switch (e.type) {
     case 'galopeur':
-      if (x.rest > 0) { x.rest -= dt; if (x.rest <= 0) x.run = 3; return 0; }
+      if (x.rest > 0) { x.rest -= dt; if (x.rest <= 0) x.run = 5; return 0; }
       x.run -= sp * 3 * m * dt; if (x.run <= 0) { x.rest = 1.5; addText(e.x, e.y - 0.45, 'essoufflé', '#8fd8ff', 0.8, 0.26); }
       return 3 * m;
     case 'gardien':
@@ -821,7 +823,7 @@ function specialMove(e, dt, sp) {
       return m;
     case 'taupe':
       if (x.under) { x.left -= sp * m * dt; if (x.left <= 0) { x.under = false; x.up = 2; burst(e.x, e.y, '#8a6a42', 10); } }
-      else { x.up -= dt; if (x.up <= 0) { x.under = true; x.left = 3; burst(e.x, e.y, '#8a6a42', 10); } }
+      else { x.up -= dt; if (x.up <= 0) { x.under = true; x.left = 5; burst(e.x, e.y, '#8a6a42', 10); } }
       return m;
     case 'follet':
       x.tp -= dt;
@@ -3885,10 +3887,10 @@ const ABIL = {
   sala: 'Insensible au feu (Brasier, boules de feu, napalm), sauf au Feu sacré du Brasier.',
   yeti: 'Insensible au froid : le Givre et les autres ralentissements n\'ont aucun effet.',
   chaman: 'Toutes les 5 s, il rend 5 % de leurs PV max aux 5 monstres les plus blessés à moins de 1,6 case.',
-  galopeur: 'Sprinte à 3 fois sa vitesse sur 3 cases, puis s\'arrête 1,5 s, essoufflé. Le Givre casse son sprint, les tirs lents le touchent pendant ses pauses.',
+  galopeur: 'Sprinte à 3 fois sa vitesse sur 5 cases, puis s\'arrête 1,5 s, essoufflé. Le Givre casse son sprint, les tirs lents le touchent pendant ses pauses.',
   voleur: 'Ne retire aucune vie : s\'il atteint le château, il vole 15 % de ton or. Tué, il lâche son sac (prime élevée).',
   gardien: 'Toutes les 6 s, met une bulle sur lui et sur ses 3 voisins les plus proches : elle absorbe 30 % de leurs PV max (6 s au plus). Tue-le en premier.',
-  taupe: 'Creuse sous le chemin sur 3 cases (intouchable, on ne voit qu\'un monticule), puis ressort 2 s à découvert.',
+  taupe: 'Creuse sous le chemin sur 5 cases (intouchable, on ne voit qu\'un monticule), puis ressort 2 s à découvert.',
   etendard: 'Les monstres à moins de 1,5 case de son drapeau vont 25 % plus vite et gagnent +2 d\'armure. Cible prioritaire.',
   follet: 'Toutes les 4 s, il se téléporte 1,5 case plus loin : les tirs déjà en vol le ratent. Les tirs instantanés (Éclair, Prisme) le touchent sans problème.',
   petri: 'Très rare. Il s\'arrête 1 s et fixe la tour la plus proche (2,5 cases) : elle devient de pierre et ne tire plus pendant 4 s. Jamais deux fois la même tour.',
@@ -3900,7 +3902,7 @@ const ABIL = {
 };
 function codexFirst(k) {
   const u = UNLOCK.find(q => q[0] === k); if (u) return 'Apparaît à la vague ' + u[1];
-  const n = NEWE.find(q => q[0] === k); if (n) return 'Apparaît à la vague ' + n[1] + (k === 'voleur' ? ', puis une vague sur 3' : k === 'petri' ? ', puis rarement' : '');
+  const n = NEWE.find(q => q[0] === k); if (n) return 'Apparaît à la vague ' + n[1] + (k === 'voleur' ? ', puis une vague sur 2' : k === 'petri' ? ', puis rarement' : '');
   if (k === 'mini') return 'Naît d\'un slime (dès la vague 8)';
   const i = BOSSES.indexOf(k); if (i >= 0) return 'Boss des vagues ' + (i * 5 + 5) + ', ' + (i * 5 + 5 + BOSSES.length * 5) + ', ' + (i * 5 + 5 + BOSSES.length * 10) + '…';
   return '';
