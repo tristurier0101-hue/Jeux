@@ -1880,7 +1880,7 @@ function drawBuildPanel() {
     ctx.font = font(10, true); ctx.fillStyle = '#e9f3fb'; ctx.fillText(D.name, cx + bw / 2, cy + th * 0.6, bw - 4);
     ctx.font = font(10.5, true); ctx.fillStyle = ok ? '#ffd84a' : '#ff9a8a'; ctx.fillText('💰' + D.cost, cx + bw / 2, cy + th * 0.84, bw - 4);
     ctx.globalAlpha = 1;
-    ui.push({ x: cx, y: cy, w: bw, h: th, fn: () => { if (G.buildType === k && canBuildHere()) doBuild(); else G.buildType = k; } });
+    ui.push({ x: cx, y: cy, w: bw, h: th, fn: () => { G.buildType = k; } });
   });
   const top = py + pad + nRows * (th + gap) + 2;
   const D = G.buildType ? TT[G.buildType] : null;
@@ -1993,8 +1993,8 @@ function waveBtnLabel(short) {
   if (G.wave === 0) return '▶ Vague 1';
   if (G.pending.length) return 'Vague ' + G.wave;
   const b = callBonus();
-  if (G.breakT > 0) return '▶ Vague ' + (G.wave + 1) + '\n' + Math.ceil(G.breakT) + ' s · +' + b;
-  return '⏩ Vague ' + (G.wave + 1) + '\n+' + b + ' or';
+  if (G.breakT > 0) return '▶ Vague ' + (G.wave + 1) + '\n' + Math.ceil(G.breakT) + ' s · bonus +' + b + '💲';
+  return '⏩ Vague ' + (G.wave + 1) + '\nbonus +' + b + '💲';
 }
 function drawPreview(x, y, w, vertical) {
   const counts = {};
@@ -2669,7 +2669,6 @@ function tap(x, y) {
   let t = towerAt(lx, ly);
   if (!t) for (const k of [0.45, 0.85]) { const [ax, ay] = toLogical(x, y + k * L.T); const o = towerAt(ax, ay); if (o) { t = o; break; } }
   if (t) { G.sel = G.sel === t ? null : t; G.pickBr = -1; return; }
-  if (G.sel && !G.sel.type && dist(G.sel.x, G.sel.y, lx, ly) < 0.35) { if (!G.sel.why && G.buildType && G.gold >= TT[G.buildType].cost) { G.dragging = false; doBuild(); } else G.sel = null; return; }
   G.sel = spotAt(lx, ly); G.dragging = true;
   if (VS) VS.tab = 'build';
 }
