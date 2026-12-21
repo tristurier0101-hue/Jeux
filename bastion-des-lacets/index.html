@@ -1166,28 +1166,17 @@ function buildMapCache() {
   g.save(); g.beginPath(); g.rect(F.x, F.y, F.w, F.h); g.clip();
   for (let x = Math.floor(Math.min(ax, bx)) - 1; x <= Math.ceil(Math.max(ax, bx)); x++) for (let y = Math.floor(Math.min(ay, by)) - 1; y <= Math.ceil(Math.max(ay, by)); y++) {
     const [sx, sy] = S(x, y), out = x < 0 || y < 0 || x >= CFG.cols || y >= CFG.rows;
-    g.fillStyle = (x + y + 400) % 2 ? th.g1 : th.g2;
-    g.fillRect(sx, sy, T + 0.5, T + 0.5);
+    g.fillStyle = th.g1; g.fillRect(sx, sy, T + 0.5, T + 0.5);
+    if ((x + y + 400) % 2 === 0) { g.globalAlpha = 0.45; g.fillStyle = th.g2; g.fillRect(sx, sy, T + 0.5, T + 0.5); g.globalAlpha = 1; } // damier très léger
     if (out) { g.fillStyle = 'rgba(0,0,0,0.16)'; g.fillRect(sx, sy, T + 0.5, T + 0.5); }
-    for (let k = 0; k < 3; k++) {
-      g.fillStyle = rnd() < 0.5 ? th.d1 : th.d2;
-      g.fillRect(sx + rnd() * (T - 3), sy + rnd() * (T - 3), Math.max(1, T * 0.06), Math.max(2, T * 0.12));
-    }
   }
   g.restore();
+  groundDetails(g, T);
   g.save();
   g.beginPath(); g.rect(L.ox, L.oy, L.gw, L.gh); g.clip();
-  strokePath(g, 0, PATH_LEN, T * 0.96, th.edge);
-  strokePath(g, 0, PATH_LEN, T * 0.8, th.road);
-  strokePath(g, 0, PATH_LEN, T * 0.07, 'rgba(0,0,0,0.18)', [T * 0.25, T * 0.35]);
-  for (let i = 0; i < 90; i++) {
-    const p = posAt(rnd() * PATH_LEN), [sx, sy] = S(p.x + (rnd() - 0.5) * 0.6, p.y + (rnd() - 0.5) * 0.6);
-    g.fillStyle = th.dot; g.beginPath(); g.arc(sx, sy, T * 0.04, 0, TAU); g.fill();
-  }
+  drawRoad(g, T);
   g.restore();
   g.strokeStyle = 'rgba(10,19,13,0.55)'; g.lineWidth = 2; g.strokeRect(L.ox - 1, L.oy - 1, L.gw + 2, L.gh + 2);
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff';
-  for (const [x, y, em] of MAP.decor) { const [sx, sy] = S(x + 0.5, y + 0.55); g.font = efont(T * 0.72); g.fillText(em, sx, sy); }
   mapCache = c;
   // ponts (dessinés par-dessus les monstres qui passent dans les tunnels)
   const [bc, bg] = mk();
@@ -1195,6 +1184,172 @@ function buildMapCache() {
   drawBridges(bg, T);
   drawSpawn(bg, T); bg.restore(); drawCastle(bg, T);
   bridgeCache = bc;
+}
+
+/* =========================================================
+   DÉCOR VIVANT : détails du sol, décor dessiné, petites animations
+   (papillons et oiseaux dans la prairie, virevoltants dans le désert,
+    lucioles et ronds dans l'eau dans le marais, ombres de nuages partout)
+   ========================================================= */
+const DECOR_KIND = { '🌲': 'pine', '🌳': 'oak', '🪨': 'rock', '🌵': 'cactus', '🌾': 'reeds', '🪷': 'lotus' };
+function nearRoad(x, y, r) { for (let i = 0; i < P.length; i += 3) if (Math.abs(P[i].x - x) < r && Math.abs(P[i].y - y) < r && dist(P[i].x, P[i].y, x, y) < r) return true; return false; }
+// détails fixes du sol, dessinés une seule fois dans le cache de la carte
+function groundDetails(g, T) {
+  const th = MAP.theme, rnd = seeded(4321 + MAP.id.length * 77), F = L.field;
+  const [ax, ay] = toLogical(F.x, F.y), [bx, by] = toLogical(F.x + F.w, F.y + F.h);
+  const x0 = Math.min(ax, bx) - 1, x1 = Math.max(ax, bx) + 1, y0 = Math.min(ay, by) - 1, y1 = Math.max(ay, by) + 1;
+  const area = (x1 - x0) * (y1 - y0);
+  g.save(); g.beginPath(); g.rect(F.x, F.y, F.w, F.h); g.clip();
+  // grandes taches douces : casse l'effet damier
+  for (let i = 0; i < area * 0.5; i++) {
+    const x = x0 + rnd() * (x1 - x0), y = y0 + rnd() * (y1 - y0), [sx, sy] = S(x, y), r = T * (0.6 + rnd() * 1.4);
+    const gr = g.createRadialGradient(sx, sy, 0, sx, sy, r); const c = rnd() < 0.5 ? th.d1 : th.d2;
+    gr.addColorStop(0, c + '55'); gr.addColorStop(1, c + '00'); g.fillStyle = gr; g.beginPath(); g.arc(sx, sy, r, 0, TAU); g.fill();
+  }
+  const amb = MAP.id === 'tunnels' ? 'desert' : MAP.id === 'spirale' ? 'marsh' : 'meadow';
+  AMB.ponds = [];
+  // flaques du marais (seulement hors de la zone constructible)
+  if (amb === 'marsh') for (let i = 0; i < area * 0.08; i++) {
+    const x = x0 + rnd() * (x1 - x0), y = y0 + rnd() * (y1 - y0); if (nearRoad(x, y, 1.1) || (x > -0.4 && y > -0.4 && x < CFG.cols + 0.4 && y < CFG.rows + 0.4)) continue;
+    const [sx, sy] = S(x, y), rx = T * (0.35 + rnd() * 0.4), ry = rx * (0.55 + rnd() * 0.2);
+    g.fillStyle = 'rgba(20,40,35,0.5)'; g.beginPath(); g.ellipse(sx, sy + 2, rx, ry, 0, 0, TAU); g.fill();
+    g.fillStyle = '#3d7f86'; g.beginPath(); g.ellipse(sx, sy, rx, ry, 0, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(200,240,255,0.25)'; g.beginPath(); g.ellipse(sx - rx * 0.3, sy - ry * 0.35, rx * 0.4, ry * 0.25, 0, 0, TAU); g.fill();
+    (AMB.ponds || (AMB.ponds = [])).push([x, y, rx / T]);
+  }
+  // touffes d'herbe, fleurs, cailloux
+  for (let i = 0; i < area * 1.7; i++) {
+    const x = x0 + rnd() * (x1 - x0), y = y0 + rnd() * (y1 - y0), k = rnd();
+    if (nearRoad(x, y, 0.55)) continue;
+    const [sx, sy] = S(x, y), s = T * (0.08 + rnd() * 0.07);
+    if (amb === 'desert') {
+      if (k < 0.55) { g.fillStyle = rnd() < 0.5 ? '#8d6c42' : '#c9a774'; g.beginPath(); g.ellipse(sx, sy, s * 0.9, s * 0.6, 0, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,240,210,0.35)'; g.beginPath(); g.ellipse(sx - s * 0.25, sy - s * 0.2, s * 0.35, s * 0.2, 0, 0, TAU); g.fill(); }
+      else if (k < 0.8) { g.strokeStyle = 'rgba(90,65,35,0.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(sx, sy); let px = sx, py = sy; for (let j = 0; j < 3; j++) { px += (rnd() - 0.5) * s * 4; py += (rnd() - 0.5) * s * 4; g.lineTo(px, py); } g.stroke(); }
+      else { g.strokeStyle = '#7d7a3a'; g.lineWidth = 1.3; for (let j = 0; j < 5; j++) { const a = -Math.PI / 2 + (j - 2) * 0.45; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + Math.cos(a) * s * 2, sy + Math.sin(a) * s * 2); g.stroke(); } }
+    } else {
+      if (k < 0.62) { g.strokeStyle = rnd() < 0.5 ? th.d1 : th.d2; g.lineWidth = Math.max(1, T * 0.03); g.lineCap = 'round';
+        for (let j = -1; j <= 1; j++) { g.beginPath(); g.moveTo(sx + j * s * 0.5, sy); g.quadraticCurveTo(sx + j * s * 0.7, sy - s, sx + j * s * 1.3, sy - s * 1.9); g.stroke(); } }
+      else if (k < (amb === 'marsh' ? 0.75 : 0.9)) { const cols = amb === 'marsh' ? ['#d8f0c0', '#b9e0ff'] : ['#ffffff', '#ffe066', '#ff9ec7', '#c9a2ff'];
+        const c = cols[Math.floor(rnd() * cols.length)]; g.fillStyle = c;
+        for (let j = 0; j < 5; j++) { const a = j * TAU / 5; g.beginPath(); g.arc(sx + Math.cos(a) * s * 0.55, sy + Math.sin(a) * s * 0.55, s * 0.42, 0, TAU); g.fill(); }
+        g.fillStyle = '#ffcf3a'; g.beginPath(); g.arc(sx, sy, s * 0.35, 0, TAU); g.fill(); }
+      else { g.fillStyle = 'rgba(0,0,0,0.18)'; g.beginPath(); g.ellipse(sx + 1, sy + 1.5, s * 0.9, s * 0.55, 0, 0, TAU); g.fill(); g.fillStyle = '#9a958a'; g.beginPath(); g.ellipse(sx, sy, s * 0.9, s * 0.6, 0, 0, TAU); g.fill(); g.fillStyle = '#c9c4b8'; g.beginPath(); g.ellipse(sx - s * 0.2, sy - s * 0.2, s * 0.4, s * 0.25, 0, 0, TAU); g.fill(); }
+    }
+  }
+  g.restore();
+}
+// chemin plus soigné : ombre douce, bordure, reflet au centre, ornières, cailloux sur les bords
+function drawRoad(g, T) {
+  const th = MAP.theme, rnd = seeded(99);
+  g.save(); g.translate(T * 0.04, T * 0.08); strokePath(g, 0, PATH_LEN, T * 1.08, 'rgba(0,0,0,0.22)'); g.restore();
+  strokePath(g, 0, PATH_LEN, T * 0.98, th.edge);
+  strokePath(g, 0, PATH_LEN, T * 0.82, th.road);
+  strokePath(g, 0, PATH_LEN, T * 0.46, 'rgba(255,255,255,0.10)');
+  for (const o of [-0.2, 0.2]) strokeOff(g, 0, PATH_LEN, o, T * 0.07, 'rgba(0,0,0,0.10)');
+  for (let d = 0.2; d < PATH_LEN; d += 0.22 + rnd() * 0.3) {
+    const side = rnd() < 0.5 ? -1 : 1;
+    dotOff(g, d, side * (0.36 + rnd() * 0.05), T * (0.035 + rnd() * 0.03), rnd() < 0.5 ? 'rgba(80,60,40,0.55)' : 'rgba(255,245,225,0.45)');
+    if (rnd() < 0.35) dotOff(g, d + 0.1, (rnd() - 0.5) * 0.5, T * 0.025, 'rgba(60,45,30,0.35)');
+  }
+}
+/* ---------- décor dessiné (avec un léger balancement) ---------- */
+function drawDecorItem(c, kind, sx, sy, T, t, seed) {
+  const sw = Math.sin(t * 1.3 + seed) * T * 0.03;
+  c.fillStyle = 'rgba(0,0,0,0.22)'; c.beginPath(); c.ellipse(sx + T * 0.06, sy + T * 0.3, T * 0.38, T * 0.13, 0, 0, TAU); c.fill();
+  if (kind === 'pine') {
+    c.fillStyle = '#5b3a1e'; c.fillRect(sx - T * 0.05, sy + T * 0.05, T * 0.1, T * 0.26);
+    [[0.42, 0.05, '#1f5a2c', '#2e7a3b'], [0.34, -0.17, '#23652f', '#348841'], [0.25, -0.37, '#287034', '#3c964a']].forEach(([w, y, a, b], k) => {
+      const o = sw * (k + 1) * 0.6; c.fillStyle = a; c.beginPath(); c.moveTo(sx - T * w, sy + T * (y + 0.12)); c.lineTo(sx + T * w, sy + T * (y + 0.12)); c.lineTo(sx + o, sy + T * (y - 0.28)); c.closePath(); c.fill();
+      c.fillStyle = b; c.beginPath(); c.moveTo(sx - T * w, sy + T * (y + 0.12)); c.lineTo(sx - T * w * 0.1, sy + T * (y + 0.12)); c.lineTo(sx + o, sy + T * (y - 0.28)); c.closePath(); c.fill();
+    });
+  } else if (kind === 'oak') {
+    c.fillStyle = '#6b4423'; c.fillRect(sx - T * 0.06, sy, T * 0.12, T * 0.3);
+    for (const [dx, dy, r, col] of [[-0.18, -0.08, 0.26, '#2f7a34'], [0.17, -0.1, 0.25, '#2f7a34'], [0, -0.3, 0.3, '#3a8f3e'], [-0.07, -0.36, 0.15, '#58b55a']]) {
+      c.fillStyle = col; c.beginPath(); c.arc(sx + T * dx + sw * 1.2, sy + T * dy, T * r, 0, TAU); c.fill(); }
+  } else if (kind === 'rock') {
+    c.fillStyle = '#6f6a62'; c.beginPath(); c.moveTo(sx - T * 0.36, sy + T * 0.22); c.lineTo(sx - T * 0.28, sy - T * 0.12); c.lineTo(sx - T * 0.02, sy - T * 0.28); c.lineTo(sx + T * 0.27, sy - T * 0.14); c.lineTo(sx + T * 0.36, sy + T * 0.22); c.closePath(); c.fill();
+    c.fillStyle = '#a39d92'; c.beginPath(); c.moveTo(sx - T * 0.28, sy - T * 0.12); c.lineTo(sx - T * 0.02, sy - T * 0.28); c.lineTo(sx + T * 0.27, sy - T * 0.14); c.lineTo(sx + T * 0.02, sy - T * 0.02); c.closePath(); c.fill();
+    c.fillStyle = '#5a7a3a'; c.beginPath(); c.ellipse(sx - T * 0.2, sy + T * 0.16, T * 0.1, T * 0.05, 0, 0, TAU); c.fill();
+  } else if (kind === 'cactus') {
+    c.strokeStyle = '#2f7d3f'; c.lineCap = 'round'; c.lineWidth = T * 0.16;
+    c.beginPath(); c.moveTo(sx, sy + T * 0.25); c.lineTo(sx + sw * 0.3, sy - T * 0.35); c.stroke();
+    c.lineWidth = T * 0.1; c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx - T * 0.2, sy); c.lineTo(sx - T * 0.2, sy - T * 0.18); c.stroke();
+    c.beginPath(); c.moveTo(sx, sy - T * 0.1); c.lineTo(sx + T * 0.18, sy - T * 0.1); c.lineTo(sx + T * 0.18, sy - T * 0.27); c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,0.25)'; c.lineWidth = T * 0.03; c.beginPath(); c.moveTo(sx - T * 0.03, sy + T * 0.2); c.lineTo(sx - T * 0.03, sy - T * 0.3); c.stroke();
+    c.fillStyle = '#ff7ab0'; c.beginPath(); c.arc(sx + sw * 0.3, sy - T * 0.42, T * 0.06, 0, TAU); c.fill();
+  } else if (kind === 'reeds') {
+    c.lineCap = 'round';
+    for (let k = 0; k < 6; k++) { const bx = sx + (k - 2.5) * T * 0.1, h = T * (0.45 + (k % 3) * 0.12), o = Math.sin(t * 1.6 + seed + k) * T * 0.06;
+      c.strokeStyle = '#5c8a3a'; c.lineWidth = T * 0.035; c.beginPath(); c.moveTo(bx, sy + T * 0.25); c.quadraticCurveTo(bx, sy + T * 0.25 - h * 0.6, bx + o, sy + T * 0.25 - h); c.stroke();
+      if (k % 2 === 0) { c.strokeStyle = '#6b3f1f'; c.lineWidth = T * 0.07; c.beginPath(); c.moveTo(bx + o, sy + T * 0.25 - h); c.lineTo(bx + o * 1.1, sy + T * 0.25 - h - T * 0.12); c.stroke(); } }
+  } else if (kind === 'lotus') {
+    c.fillStyle = '#3d7f86'; c.beginPath(); c.ellipse(sx, sy + T * 0.08, T * 0.45, T * 0.28, 0, 0, TAU); c.fill();
+    c.fillStyle = 'rgba(200,240,255,0.3)'; c.beginPath(); c.ellipse(sx - T * 0.15, sy, T * 0.15, T * 0.06, 0, 0, TAU); c.fill();
+    c.fillStyle = '#4f9a3f'; c.beginPath(); c.arc(sx + T * 0.12, sy + T * 0.12, T * 0.16, 0.4, TAU - 0.2); c.lineTo(sx + T * 0.12, sy + T * 0.12); c.fill();
+    const by = sy - T * 0.02 + Math.sin(t * 1.5 + seed) * T * 0.02;
+    for (let k = 0; k < 6; k++) { const a = -Math.PI / 2 + (k - 2.5) * 0.45; c.fillStyle = k % 2 ? '#ff9ec7' : '#ffc2dc'; c.beginPath(); c.ellipse(sx - T * 0.08 + Math.cos(a) * T * 0.09, by + Math.sin(a) * T * 0.09, T * 0.1, T * 0.05, a, 0, TAU); c.fill(); }
+    c.fillStyle = '#ffe066'; c.beginPath(); c.arc(sx - T * 0.08, by, T * 0.04, 0, TAU); c.fill();
+  }
+}
+/* ---------- petites animations ---------- */
+const AMB = { list: [], map: null, ponds: null, clouds: null, t: 0, last: 0 };
+function ambReset() { AMB.list = []; AMB.map = MAP.id; AMB.clouds = null; }
+function drawAmbient(under) {
+  const T = L.T, now = performance.now() / 1000, dt = Math.min(0.05, now - (AMB.last || now)); AMB.last = now; const t = now;
+  const F = L.field, amb = MAP.id === 'tunnels' ? 'desert' : MAP.id === 'spirale' ? 'marsh' : 'meadow';
+  if (AMB.map !== MAP.id) ambReset();
+  ctx.save(); ctx.beginPath(); ctx.rect(F.x, F.y, F.w, F.h); ctx.clip();
+  if (under) {
+    // ronds dans l'eau du marais
+    if (AMB.ponds) for (const [x, y, r] of AMB.ponds) { const k = (((t * 0.5 + x * 7.3 + y) % 2) + 2) % 2 / 2, [sx, sy] = S(x, y); ctx.strokeStyle = 'rgba(220,250,255,' + (0.5 * (1 - k)) + ')'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(sx, sy, r * T * k * 0.8, r * T * k * 0.45, 0, 0, TAU); ctx.stroke(); }
+    // décor de la carte
+    MAP.decor.forEach(([x, y, em], i) => { const k = DECOR_KIND[em]; const [sx, sy] = S(x + 0.5, y + 0.5); if (k) drawDecorItem(ctx, k, sx, sy, T, t, i * 1.7); else { ctx.font = efont(T * 0.72); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(em, sx, sy); } });
+    ctx.restore(); return;
+  }
+  // ombres de nuages qui glissent sur la carte
+  if (!AMB.clouds) AMB.clouds = [0, 1, 2].map(i => ({ x: F.x + F.w * (i * 0.4), y: F.y + F.h * (0.2 + 0.3 * i), r: Math.max(F.w, F.h) * (0.18 + 0.05 * i) }));
+  for (const c of AMB.clouds) {
+    c.x += dt * 9; if (c.x - c.r > F.x + F.w) { c.x = F.x - c.r; c.y = F.y + Math.random() * F.h; }
+    ctx.fillStyle = 'rgba(0,10,20,0.07)'; ctx.beginPath(); ctx.ellipse(c.x, c.y, c.r, c.r * 0.55, 0, 0, TAU); ctx.ellipse(c.x + c.r * 0.6, c.y + c.r * 0.15, c.r * 0.6, c.r * 0.35, 0, 0, TAU); ctx.fill();
+  }
+  // créatures
+  const want = amb === 'meadow' ? 5 : amb === 'marsh' ? 12 : 2;
+  while (AMB.list.length < want) {
+    const [lx, ly] = toLogical(F.x + Math.random() * F.w, F.y + Math.random() * F.h);
+    AMB.list.push({ x: lx, y: ly, a: Math.random() * TAU, s: Math.random() * 10, col: pick(['#ffd84a', '#ff9ec7', '#9fd8ff', '#ffffff', '#ffa24a']), life: amb === 'desert' ? 0 : 999 });
+  }
+  for (const b of AMB.list) {
+    b.s += dt;
+    if (amb === 'meadow') { // papillons
+      b.a += (Math.sin(b.s * 0.9) * 1.2) * dt; b.x += Math.cos(b.a) * dt * 0.7; b.y += Math.sin(b.a) * dt * 0.7;
+      const [sx, sy] = S(b.x, b.y), fl = Math.abs(Math.sin(b.s * 14)), w = T * 0.13;
+      ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.beginPath(); ctx.ellipse(sx, sy + T * 0.35, w * 0.6, w * 0.2, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = b.col; for (const d of [-1, 1]) { ctx.beginPath(); ctx.ellipse(sx + d * w * 0.55 * (0.3 + fl * 0.7), sy, w * 0.55 * (0.3 + fl * 0.7), w * 0.7, 0, 0, TAU); ctx.fill(); }
+      ctx.fillStyle = '#2a2a2a'; ctx.fillRect(sx - 1, sy - w * 0.5, 2, w);
+    } else if (amb === 'marsh') { // lucioles
+      b.a += (Math.random() - 0.5) * dt * 3; b.x += Math.cos(b.a) * dt * 0.35; b.y += Math.sin(b.a) * dt * 0.35;
+      const [sx, sy] = S(b.x, b.y), gl = 0.35 + 0.65 * Math.max(0, Math.sin(b.s * 2.2));
+      if (!AMB.glow) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(230,255,120,0.7)'); gr.addColorStop(1, 'rgba(230,255,120,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); AMB.glow = c; }
+      ctx.globalAlpha = gl; ctx.drawImage(AMB.glow, sx - T * 0.25, sy - T * 0.25, T * 0.5, T * 0.5); ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(255,255,200,' + gl + ')'; ctx.beginPath(); ctx.arc(sx, sy, Math.max(1.2, T * 0.035), 0, TAU); ctx.fill();
+    } else { // virevoltants qui roulent avec le vent
+      if (!b.init) { b.init = true; b.x = -1 - Math.random() * 6; b.v = 1 + Math.random() * 0.8; }
+      b.x += dt * b.v; b.y += Math.sin(b.s * 3) * dt * 0.15;
+      if (b.x > CFG.cols + 1) { b.x = -1 - Math.random() * 8; b.y = Math.random() * CFG.rows; }
+      const [sx, sy] = S(b.x, b.y), hop = Math.abs(Math.sin(b.s * 4)) * T * 0.12, r = T * 0.2;
+      ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.beginPath(); ctx.ellipse(sx, sy + r, r, r * 0.3, 0, 0, TAU); ctx.fill();
+      ctx.save(); ctx.translate(sx, sy - hop); ctx.rotate(b.s * 3); ctx.strokeStyle = '#a07a45'; ctx.lineWidth = 1.2;
+      for (let k = 0; k < 6; k++) { ctx.beginPath(); ctx.arc(0, 0, r * (0.5 + (k % 3) * 0.2), k, k + 2.4); ctx.stroke(); }
+      ctx.restore();
+    }
+  }
+  // oiseau qui traverse de temps en temps (prairie)
+  if (amb === 'meadow') {
+    const k = (t % 22) / 22; if (k < 0.45) { const sx = F.x - 40 + (F.w + 80) * (k / 0.45), sy = F.y + F.h * (0.25 + 0.15 * Math.sin(t * 0.1)), fl = Math.sin(t * 9) * 6;
+      ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.beginPath(); ctx.ellipse(sx + 20, sy + 60, 9, 3, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#2b2b2b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx - 9, sy - fl); ctx.quadraticCurveTo(sx - 4, sy - 3, sx, sy); ctx.quadraticCurveTo(sx + 4, sy - 3, sx + 9, sy - fl); ctx.stroke(); }
+  }
+  ctx.restore();
 }
 
 /* =========================================================
@@ -2317,6 +2472,7 @@ function draw() {
   if (!mapCache) buildMapCache();
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(mapCache, 0, 0); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (!G || screen === 'title') { drawTitle(); return; }
+  drawAmbient(true);
   const Gme = G, botView = VS && VS.view === 'bot' && screen === 'play';
   if (botView) G = VS.bot;
   const T = L.T;
@@ -2389,6 +2545,7 @@ function draw() {
     else if (f.kind === 'ice') { ctx.globalAlpha = 0.6 * (1 - k * 0.5); ctx.fillStyle = '#bfefff'; rr(sx - T * 0.32, sy - T * 0.32, T * 0.64, T * 0.64, T * 0.1); ctx.fill(); }
   }
   ctx.globalAlpha = 1;
+  drawAmbient(false);
   for (const t of G.texts) {
     let sx, sy, fs;
     if (t.center) { sx = L.field.x + L.field.w / 2; sy = L.oy + L.gh * 0.55 - t.t * 12; fs = t.size; }
