@@ -400,19 +400,22 @@ function layout() {
   const land = W > H * 1.05;
   L.trans = land;
   const gc = land ? CFG.rows : CFG.cols, gr = land ? CFG.cols : CFG.rows;
+  const playing = L.dock > 0;
   let area;
   if (land) {
-    L.hud = 44; L.ctrl = { x: W - 140, y: 44, w: 140, h: H - 44, side: true };
-    area = { x: 6, y: 48, w: W - (L.dock ? L.dockW + 8 : 140) - 12, h: H - 54 };
+    L.hud = 46; L.dockW = playing ? dockWidth() : 0;
+    area = { x: 2, y: L.hud + 2, w: W - (L.dockW ? L.dockW + 6 : 0) - 4, h: H - L.hud - 4 };
+    L.field = { x: 0, y: L.hud, w: W - (L.dockW ? L.dockW + 4 : 0), h: H - L.hud };
   } else {
-    L.hud = 50; L.ctrl = { x: 0, y: H - 92, w: W, h: 92, side: false };
-    area = { x: 4, y: 54, w: W - 8, h: H - 50 - Math.max(92, L.dock || 0) - 8 };
+    L.hud = 48; L.dockW = 0;
+    const dh = playing ? L.dock : 0;
+    area = { x: 0, y: L.hud + 2, w: W, h: H - L.hud - dh - 6 };
+    L.field = { x: 0, y: L.hud, w: W, h: H - L.hud - dh - 2 };
   }
-  L.T = Math.max(8, Math.floor(Math.min(area.w / gc, area.h / gr)));
+  L.T = Math.max(8, Math.min(area.w / gc, area.h / gr));
   L.gw = gc * L.T; L.gh = gr * L.T;
   L.ox = Math.round(area.x + (area.w - L.gw) / 2);
-  L.oy = Math.round(land ? area.y + (area.h - L.gh) / 2 : area.y);
-  if (!land) { L.ctrl.y = Math.min(H - 92, L.oy + L.gh + 6); L.ctrl.h = H - L.ctrl.y; }
+  L.oy = Math.round(area.y + (area.h - L.gh) / 2);
   mapCache = null;
 }
 window.addEventListener('resize', resize);
@@ -457,7 +460,7 @@ function newGame(mapId) {
     map: MAP.id, gold: CFG.startGold, lives: CFG.lives, wave: 0, time: 0,
     towers: [], enemies: [], projs: [], fx: [], bolts: [], texts: [], pending: [], zones: [],
     waveLeft: {}, waveTotal: {}, occ: new Map(), breakT: -1, speed: 1, paused: false,
-    sel: null, buildType: null, pickBr: -1, banner: null, kills: 0, hurtFlash: 0, next: makeWave(1), best: bestOf(MAP.id),
+    sel: null, buildType: 'archer', pickBr: -1, banner: null, kills: 0, hurtFlash: 0, next: makeWave(1), best: bestOf(MAP.id),
   };
   screen = 'play';
 }
@@ -480,7 +483,7 @@ function serialize() {
   };
 }
 function saveGame() {
-  if (!G || G.over) return;
+  if (!G || G.over || G.vs) return;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(serialize())); } catch (e) { }
 }
 function loadSave() {
@@ -513,7 +516,7 @@ function continueGame() {
   if (s) restore(s); else newGame(menuMap);
 }
 function startNew(mapId) { askFullscreen(); clearSave(); newGame(mapId); }
-function quitToMenu() { saveGame(); G.sel = null; menuMap = G.map; screen = 'title'; menuConfirm = false; }
+function quitToMenu() { if (G.vs) { leaveVersus(); return; } saveGame(); G.sel = null; menuMap = G.map; screen = 'title'; menuPage = 'levels'; menuConfirm = false; }
 window.addEventListener('pagehide', () => { if (G && !G.over) saveGame(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G && !G.over) saveGame(); });
 
@@ -574,7 +577,7 @@ function startWave() {
   saveGame();
 }
 function waveCleared(w) {
-  let inc = 15 + 3 * w;
+  let inc = G.vs ? 0 : 15 + 3 * w;
   const gold0 = G.gold;
   for (const t of G.towers) if (t.type === 'mine') {
     const s = st(t);
@@ -613,6 +616,7 @@ function placeEnemy(e) {
   e.tun = !e.b.fly && inTunnel(e.d);
 }
 function enemyGone(e) {
+  if (e.sent) return;
   G.waveLeft[e.w]--;
   if (G.waveLeft[e.w] === 0) waveCleared(e.w);
 }
@@ -665,9 +669,9 @@ function kill(e) {
     }
   }
   if (e.b.split) {
-    G.waveLeft[e.w] += 2;
-    spawnEnemy(e.b.split, e.w, Math.max(0, e.d - 0.25), e.ev);
-    spawnEnemy(e.b.split, e.w, Math.min(PATH_LEN - 0.1, e.d + 0.2), e.ev);
+    if (!e.sent) G.waveLeft[e.w] += 2;
+    const a = spawnEnemy(e.b.split, e.w, Math.max(0, e.d - 0.25), e.ev), b = spawnEnemy(e.b.split, e.w, Math.min(PATH_LEN - 0.1, e.d + 0.2), e.ev);
+    if (e.sent) { a.sent = b.sent = true; a.gold = Math.round(a.gold * VSCFG.bounty); b.gold = Math.round(b.gold * VSCFG.bounty); }
   }
   enemyGone(e);
 }
@@ -1010,17 +1014,20 @@ function step(dt) {
   G.time += dt;
   while (G.pending.length && G.pending[0].t <= G.time) {
     const s = G.pending.shift();
-    spawnEnemy(s.type, s.w, 0, s.ev);
+    const e = spawnEnemy(s.type, s.w, 0, s.ev);
+    if (s.sent) { e.sent = true; e.gold = Math.round(e.gold * VSCFG.bounty); }
   }
   updateTowers(dt);
   updateProjs(dt);
   updateEnemies(dt);
   if (G.over) return;
   updateFx(dt);
+  if (G.vs) return; // en duel, les vagues suivent l'horloge commune
   if (G.wave > 0 && !G.pending.length && !G.enemies.length && G.breakT < 0) G.breakT = CFG.breakTime;
   if (G.breakT > 0) { G.breakT -= dt; if (G.breakT <= 0) startWave(); }
 }
 function gameOver() {
+  if (G.vs) { vsEnd(G); return; }
   G.over = true;
   G.newBest = G.wave > G.best;
   if (G.newBest) { G.best = G.wave; setBest(G.map, G.wave); }
@@ -1034,7 +1041,7 @@ function frame(now) {
   if (screen === 'play' && !G.paused) {
     acc += real * G.speed;
     let n = 0;
-    while (acc >= DT && n < 12 && screen === 'play') { step(DT); acc -= DT; n++; }
+    while (acc >= DT && n < 12 && screen === 'play') { if (VS) vsStep(DT); else step(DT); acc -= DT; n++; }
     if (n >= 12) acc = 0;
   }
   draw();
@@ -1154,15 +1161,19 @@ function buildMapCache() {
   const mk = () => { const c = document.createElement('canvas'); c.width = Math.round(W * DPR); c.height = Math.round(H * DPR); const g = c.getContext('2d'); g.setTransform(DPR, 0, 0, DPR, 0, 0); return [c, g]; };
   const [c, g] = mk();
   const T = L.T, rnd = seeded(1234), th = MAP.theme;
-  for (let x = 0; x < CFG.cols; x++) for (let y = 0; y < CFG.rows; y++) {
-    const [sx, sy] = S(x, y);
-    g.fillStyle = (x + y) % 2 ? th.g1 : th.g2;
-    g.fillRect(sx, sy, T, T);
+  const F = L.field, [ax, ay] = toLogical(F.x, F.y), [bx, by] = toLogical(F.x + F.w, F.y + F.h);
+  g.save(); g.beginPath(); g.rect(F.x, F.y, F.w, F.h); g.clip();
+  for (let x = Math.floor(Math.min(ax, bx)) - 1; x <= Math.ceil(Math.max(ax, bx)); x++) for (let y = Math.floor(Math.min(ay, by)) - 1; y <= Math.ceil(Math.max(ay, by)); y++) {
+    const [sx, sy] = S(x, y), out = x < 0 || y < 0 || x >= CFG.cols || y >= CFG.rows;
+    g.fillStyle = (x + y + 400) % 2 ? th.g1 : th.g2;
+    g.fillRect(sx, sy, T + 0.5, T + 0.5);
+    if (out) { g.fillStyle = 'rgba(0,0,0,0.16)'; g.fillRect(sx, sy, T + 0.5, T + 0.5); }
     for (let k = 0; k < 3; k++) {
       g.fillStyle = rnd() < 0.5 ? th.d1 : th.d2;
       g.fillRect(sx + rnd() * (T - 3), sy + rnd() * (T - 3), Math.max(1, T * 0.06), Math.max(2, T * 0.12));
     }
   }
+  g.restore();
   g.save();
   g.beginPath(); g.rect(L.ox, L.oy, L.gw, L.gh); g.clip();
   strokePath(g, 0, PATH_LEN, T * 0.96, th.edge);
@@ -1173,7 +1184,7 @@ function buildMapCache() {
     g.fillStyle = th.dot; g.beginPath(); g.arc(sx, sy, T * 0.04, 0, TAU); g.fill();
   }
   g.restore();
-  g.strokeStyle = '#0a130d'; g.lineWidth = 3; g.strokeRect(L.ox - 1.5, L.oy - 1.5, L.gw + 3, L.gh + 3);
+  g.strokeStyle = 'rgba(10,19,13,0.55)'; g.lineWidth = 2; g.strokeRect(L.ox - 1, L.oy - 1, L.gw + 2, L.gh + 2);
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff';
   for (const [x, y, em] of MAP.decor) { const [sx, sy] = S(x + 0.5, y + 0.55); g.font = efont(T * 0.72); g.fillText(em, sx, sy); }
   mapCache = c;
@@ -1811,253 +1822,269 @@ function bar(label, v, x, y, w, col) {
   }
 }
 // largeur du panneau latéral en paysage
-function dockWidth() { return Math.round(Math.min(380, Math.max(270, W * 0.4))); }
-// panneau ancré : en bas sous la carte (portrait) ou à droite (paysage) ; la carte rétrécit si besoin
-function panelPos(h) {
-  if (W > H * 1.05) { const pw = dockWidth(); return { px: W - pw - 4, py: L.hud + 4, pw }; }
-  const pw = Math.min(W - 8, 620);
-  return { px: (W - pw) / 2, py: H - h - 4, pw };
+function dockWidth() { return Math.round(Math.min(400, Math.max(280, W * 0.38))); }
+// hauteur fixe de la barre du bas en portrait (la carte ne change plus de taille)
+function dockHeight() { return H < 660 ? 168 : 184; }
+const isLand = () => W > H * 1.05;
+function panelRect() {
+  if (isLand()) { const pw = dockWidth(); return { px: W - pw - 4, py: L.hud + 4, pw, ph: H - L.hud - 8 }; }
+  const pw = Math.min(W - 8, 640), ph = L.dock - 4;
+  return { px: (W - pw) / 2, py: H - ph - 4, pw, ph };
 }
-function panelW() { return W > H * 1.05 ? dockWidth() : Math.min(W - 8, 620); }
-// hauteur voulue pour le panneau ouvert (0 si aucun)
-function panelNeed() {
-  if (!G || screen !== 'play' || !G.sel) return 0;
-  return G.sel.type ? drawTowerPanel(G.sel, true) : drawBuildPanel(true);
-}
+function panelW() { return panelRect().pw; }
 function syncDock() {
-  if (!G || G.dragging) return; // pas de changement de taille sous le doigt
-  const need = panelNeed();
-  const land = W > H * 1.05;
-  const dw = land && need ? dockWidth() : 0;
-  if (need !== (L.dock || 0) || dw !== (L.dockW || 0)) { L.dock = need; L.dockW = dw; layout(); }
+  const want = isLand() ? 1 : dockHeight();
+  if (want !== (L.dock || 0) || (isLand() && L.dockW !== dockWidth())) { L.dock = want; layout(); }
 }
 function panelBg(px, py, pw, ph) {
-  ctx.fillStyle = 'rgba(0,0,0,0.35)'; rr(px + 2, py + 4, pw, ph, 16); ctx.fill();
-  ctx.fillStyle = 'rgba(14,24,34,0.97)'; rr(px, py, pw, ph, 16); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; rr(px + 2, py + 4, pw, ph, 14); ctx.fill();
+  ctx.fillStyle = 'rgba(14,24,34,0.97)'; rr(px, py, pw, ph, 14); ctx.fill();
   ctx.strokeStyle = '#3d5d7d'; ctx.lineWidth = 2; ctx.stroke();
   block(px, py, pw, ph);
 }
-function closeBtn(px, py, pw) { button(px + pw - 46, py + 8, 38, 32, '✕', () => { G.sel = null; G.pickBr = -1; }, { bg: '#5a3340', flat: true }); }
+// découpe un texte en au plus maxLines lignes, en réduisant la police si besoin
+function fitLines(txt, maxW, maxLines, fs0, fsMin, bold) {
+  let fs = fs0, ls;
+  for (; fs >= fsMin; fs -= 0.5) { ctx.font = font(fs, bold); ls = wrap(txt, maxW); if (ls.length <= maxLines) return { fs, ls, lh: fs + 2 }; }
+  fs = fsMin; ctx.font = font(fs, bold); ls = wrap(txt, maxW);
+  if (ls.length > maxLines) { ls = ls.slice(0, maxLines); let l = ls[maxLines - 1]; while (l.length > 3 && ctx.measureText(l + '…').width > maxW) l = l.slice(0, -1); ls[maxLines - 1] = l + '…'; }
+  return { fs, ls, lh: fs + 2 };
+}
+function drawLines(f, x, y, col, bold) {
+  ctx.font = font(f.fs, bold); ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  f.ls.forEach((l, k) => ctx.fillText(l, x, y + k * f.lh));
+  return f.ls.length * f.lh;
+}
+function backBtn(x, y, w, h) { button(x, y, w, h, '✕', () => { G.sel = null; G.pickBr = -1; }, { bg: '#5a3340', flat: true, fs: 15 }); }
 
-/* ---------- Panneau de construction (compact) ---------- */
-let BP_DESC = { w: 0, n: 2 };
+/* ---------- Barre de construction (toujours visible) ---------- */
 function buildDesc(D) { return D.desc + ' Au niveau 2 : 3 voies au choix.'; }
-function drawBuildPanel(dry) {
-  const pw = panelW(), cols = pw >= 560 ? 12 : 6, nRows = Math.ceil(ORDER.length / cols);
-  const pad = 8, gap = 5, bh = 54;
-  ctx.font = font(12.5);
-  if (BP_DESC.w !== pw) { BP_DESC = { w: pw, n: Math.max(...ORDER.map(k => wrap(buildDesc(TT[k]), pw - 2 * pad - 4).length)) }; }
-  const lh = 15, infoH = 20 + BP_DESC.n * lh + 4 + 14 + 8, ph = pad + nRows * (bh + gap) + 4 + infoH + 40 + pad;
-  if (dry) return ph;
-  const { px, py } = panelPos(ph);
+function canBuildHere() { return G.sel && !G.sel.type && !G.sel.why && !G.dragging; }
+function doBuild() {
+  if (!canBuildHere() || !G.buildType || G.gold < TT[G.buildType].cost) return;
+  if (build(G.sel.c, G.sel.r, G.buildType)) G.sel = null;
+}
+function drawBuildPanel() {
+  const { px, py, pw, ph } = panelRect(), land = isLand();
   panelBg(px, py, pw, ph);
-  const bw = (pw - 2 * pad - (cols - 1) * gap) / cols;
+  const pad = 6, gap = 4, cols = pw >= 560 ? 12 : 6, nRows = Math.ceil(ORDER.length / cols);
+  const th = land ? 50 : (ph < 170 ? 40 : 44), bw = (pw - 2 * pad - (cols - 1) * gap) / cols;
   ORDER.forEach((k, i) => {
-    const D = TT[k], cx = px + pad + (i % cols) * (bw + gap), cy = py + pad + Math.floor(i / cols) * (bh + gap);
+    const D = TT[k], cx = px + pad + (i % cols) * (bw + gap), cy = py + pad + Math.floor(i / cols) * (th + gap);
     const ok = G.gold >= D.cost, selb = G.buildType === k;
-    ctx.fillStyle = selb ? '#2e5f8f' : '#1c2e44';
-    rr(cx, cy, bw, bh, 10); ctx.fill();
+    ctx.fillStyle = selb ? '#2e5f8f' : '#1c2e44'; rr(cx, cy, bw, th, 9); ctx.fill();
     if (selb) { ctx.strokeStyle = '#ffe36b'; ctx.lineWidth = 2.5; ctx.stroke(); }
-    ctx.globalAlpha = ok ? 1 : 0.4;
-    drawGlyph(ctx, k, cx + bw / 2, cy + 14, 10, G.time); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = font(10.5, true); ctx.fillStyle = '#e9f3fb'; ctx.fillText(D.name, cx + bw / 2, cy + 32, bw - 4);
-    ctx.font = font(11.5, true); ctx.fillStyle = ok ? '#ffd84a' : '#ff9a8a'; ctx.fillText('💰' + D.cost, cx + bw / 2, cy + 46, bw - 4);
+    ctx.globalAlpha = ok ? 1 : 0.42;
+    drawGlyph(ctx, k, cx + bw / 2, cy + th * 0.27, th * 0.2, G.time);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = font(10, true); ctx.fillStyle = '#e9f3fb'; ctx.fillText(D.name, cx + bw / 2, cy + th * 0.6, bw - 4);
+    ctx.font = font(10.5, true); ctx.fillStyle = ok ? '#ffd84a' : '#ff9a8a'; ctx.fillText('💰' + D.cost, cx + bw / 2, cy + th * 0.84, bw - 4);
     ctx.globalAlpha = 1;
-    ui.push({ x: cx, y: cy, w: bw, h: bh, fn: () => {
-      if (G.buildType === k && G.gold >= D.cost) build(G.sel.c, G.sel.r, k); else G.buildType = k;
-    } });
+    ui.push({ x: cx, y: cy, w: bw, h: th, fn: () => { if (G.buildType === k && canBuildHere()) doBuild(); else G.buildType = k; } });
   });
-  let iy = py + pad + nRows * (bh + gap) + 4;
-  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-  const closeX = px + pw - pad - 44, by = py + ph - pad - 40;
-  button(closeX, by, 44, 40, '✕', () => { G.sel = null; G.pickBr = -1; }, { bg: '#5a3340', flat: true });
-  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-  if (G.buildType) {
-    const D = TT[G.buildType];
-    drawGlyph(ctx, G.buildType, px + pad + 10, iy + 8, 9, G.time); ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    ctx.fillStyle = '#ffffff'; ctx.font = font(15, true); ctx.fillText(D.name, px + pad + 24, iy);
-    let cx = px + pad + 24 + ctx.measureText(D.name).width + 8;
-    for (const tg of D.tags) { ctx.font = font(12, true); if (cx + ctx.measureText(tg).width + 14 > px + pw - pad) break; cx += chip(tg, cx, iy - 2, tg.includes('✗') ? '#6a2f2f' : '#2a4a6a'); }
-    ctx.font = font(12.5); ctx.fillStyle = '#cfe3f5'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    textBlock(buildDesc(D), px + pad + 2, iy + 20, pw - 2 * pad - 4, lh, 9);
-    const yb = iy + 20 + BP_DESC.n * lh + 4, third = (pw - 2 * pad - 16) / 3;
+  const top = py + pad + nRows * (th + gap) + 2;
+  const D = G.buildType ? TT[G.buildType] : null;
+  const ok = D && G.gold >= D.cost, here = canBuildHere();
+  // bouton Construire à droite
+  const btnW = land ? pw - 2 * pad : Math.min(130, pw * 0.3), barsH = 14;
+  const btnH = land ? 46 : py + ph - pad - barsH - 4 - top;
+  const btnX = land ? px + pad : px + pw - pad - btnW, btnY = land ? py + ph - pad - btnH : top;
+  let lab, en = false;
+  if (!D) lab = 'Choisis\nune tour';
+  else if (!ok) lab = 'Pas assez\nd\'or (' + D.cost + ')';
+  else if (G.sel && !G.sel.type && G.sel.why) lab = 'Place\ninterdite';
+  else if (!here) lab = 'Touche\nl\'herbe';
+  else { lab = 'Construire\n💰' + D.cost; en = true; }
+  button(btnX, btnY, btnW, btnH, lab, doBuild, { disabled: !en, bg: '#21a35a', fs: land ? 16 : 14 });
+  // fiche de la tour choisie
+  const tx = px + pad + 2, tw = land ? pw - 2 * pad - 4 : btnX - tx - 8;
+  let y = top;
+  if (D) {
+    drawGlyph(ctx, G.buildType, tx + 8, y + 8, 8, G.time);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.font = font(14, true);
+    ctx.fillText(D.name, tx + 20, y + 8);
+    let cx = tx + 20 + ctx.measureText(D.name).width + 6;
+    for (const tg of D.tags) { ctx.font = font(12, true); if (cx + ctx.measureText(tg).width + 14 > tx + tw) break; cx += chip(tg, cx, y - 2, tg.includes('✗') ? '#6a2f2f' : '#2a4a6a'); }
+    y += 19;
+    const room = (land ? btnY - 26 : py + ph - pad - barsH - 4) - y;
+    const f = fitLines(buildDesc(D), tw, Math.max(1, Math.floor(room / 12)), 12.5, 10);
+    drawLines(f, tx, y, '#cfe3f5');
+    const yb = land ? btnY - 20 : py + ph - pad - barsH + 2, third = ((land ? pw - 2 * pad : pw - 2 * pad) - 16) / 3;
     bar3('Dégâts', D.rate[0], px + pad, yb, third, '#ff7a5a');
     bar3('Portée', D.rate[1], px + pad + third + 8, yb, third, '#5ab8ff');
     bar3('Cadence', D.rate[2], px + pad + 2 * (third + 8), yb, third, '#ffd84a');
-    const ok = G.gold >= D.cost;
-    button(px + pad, by, closeX - px - pad - 8, 40, ok ? 'Construire · 💰' + D.cost : 'Pas assez d\'or (' + D.cost + ')', () => build(G.sel.c, G.sel.r, G.buildType),
-      { disabled: !ok, bg: '#21a35a', fs: 16 });
   } else {
-    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    ctx.fillStyle = '#ffffff'; ctx.font = font(14, true);
-    ctx.fillText('Choisis une tour ci-dessus', px + pad + 2, iy);
-    ctx.fillStyle = '#cfe3f5'; ctx.font = font(12.5);
-    textBlock('Touche une tour pour voir ce qu\'elle fait et sa portée, puis touche-la une 2e fois (ou « Construire ») pour la poser.', px + pad + 2, iy + 20, pw - 2 * pad - 4, lh, BP_DESC.n + 1);
-    button(px + pad, by, closeX - px - pad - 8, 40, 'Construire', null, { disabled: true, fs: 16 });
+    const f = fitLines('Choisis une tour ci-dessus, puis touche l\'herbe sur la carte : le rond vert montre la place. Touche « Construire » pour la poser.', tw, 4, 12.5, 10);
+    drawLines(f, tx, y, '#cfe3f5');
   }
 }
-// barre de note compacte : libellé au-dessus de 5 cases
+// barre de note compacte : libellé puis 5 cases
 function bar3(label, v, x, y, w, col) {
-  ctx.font = font(11, true); ctx.fillStyle = '#9fb7cc'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  const lw = ctx.measureText(label).width + 6; ctx.fillText(label, x, y + 5);
+  ctx.font = font(10.5, true); ctx.fillStyle = '#9fb7cc'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const lw = ctx.measureText(label).width + 5; ctx.fillText(label, x, y + 5);
   const bx = x + lw, bw = w - lw;
   for (let i = 0; i < 5; i++) { ctx.fillStyle = i < v ? col : 'rgba(255,255,255,0.1)'; rr(bx + i * (bw / 5), y, bw / 5 - 2, 10, 3); ctx.fill(); }
 }
 
-/* ---------- Panneau d'une tour (compact, textes jamais coupés) ---------- */
-function drawTowerPanel(t, dry) {
-  const D = TT[t.type], s = st(t), pw = panelW(), pad = 8;
-  const choosing = t.lvl === 0;
-  ctx.font = font(12);
-  const statL = wrap(statsLine(s), pw - 2 * pad - 4);
+/* ---------- Panneau d'une tour (même place que la barre de construction) ---------- */
+function drawTowerPanel(t) {
+  const D = TT[t.type], s = st(t), { px, py, pw, ph } = panelRect(), land = isLand(), pad = 6;
+  panelBg(px, py, pw, ph);
+  const choosing = t.lvl === 0, iw = pw - 2 * pad - 4, tx = px + pad + 2;
+  // en-tête
+  glyphBubble(ctx, t.type, px + pad + 15, py + pad + 15, 14, G.time);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffffff'; ctx.font = font(14.5, true);
+  ctx.fillText(D.name + (t.lvl > 0 ? ' · ' + D.br[t.br].name : ''), px + pad + 36, py + pad + 8, pw - 2 * pad - 36 - 44);
+  ctx.font = font(11.5, true); ctx.fillStyle = '#ffd84a';
+  ctx.fillText('Niveau ' + (t.lvl + 1) + '/3  ' + '★'.repeat(t.lvl + 1) + '☆'.repeat(2 - t.lvl) + (t.bDmg > 1 || t.bRate > 1 ? '   🥁 boostée' : ''), px + pad + 36, py + pad + 23);
+  backBtn(px + pw - pad - 40, py + pad, 40, 30);
+  let y = py + pad + 34;
+  const bottomH = 36, by = py + ph - pad - bottomH;
+  const room = by - 4 - y;
+  const statTxt = statsLine(s);
   let info = t.type === 'mine' ? 'Rapporte ' + s.income + ' or à chaque fin de vague'
     : t.type === 'totem' ? 'Tours renforcées : ' + G.towers.filter(o => o !== t && o.type !== 'totem' && o.type !== 'mine' && dist(o.x, o.y, t.x, t.y) <= s.range + 0.01).length
     : 'Dégâts infligés : ' + Math.round(t.dmgDone);
-  if (t.bDmg > 1 || t.bRate > 1) info += '  ·  boostée par un Tambour';
-  const infoL = wrap(info, pw - 2 * pad - 4);
-  const lh = 15;
-  let h = pad + 44 + statL.length * lh + infoL.length * lh + 4;
-  let cards = null, nextL = null;
-  const cw = (pw - 2 * pad - 12) / 3;
   if (choosing) {
-    ctx.font = font(11);
-    const ds = D.br.map(b => wrap(b.desc, cw - 10));
-    const n = Math.max(...ds.map(d => d.length));
-    cards = { ds, ch: 24 + n * 13 + 22 };
-    h += 18 + cards.ch + 6;
-  } else if (t.lvl === 1) {
-    ctx.font = font(12);
-    nextL = wrap('Niveau 3 : ' + statsLine(statOf(t.type, 2, t.br)), pw - 2 * pad - 4);
-    h += nextL.length * lh + 4;
-  }
-  const ph = h + 46 + pad;
-  if (dry) return ph;
-  const { px, py } = panelPos(ph);
-  panelBg(px, py, pw, ph);
-  glyphBubble(ctx, t.type, px + pad + 20, py + pad + 20, 19, G.time);
-  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#ffffff'; ctx.font = font(16, true);
-  ctx.fillText(D.name + (t.lvl > 0 ? ' · ' + D.br[t.br].name : ''), px + pad + 48, py + pad + 11, pw - pad * 2 - 48 - 46);
-  ctx.font = font(12, true); ctx.fillStyle = '#ffd84a';
-  ctx.fillText('Niveau ' + (t.lvl + 1) + '/3   ' + '★'.repeat(t.lvl + 1) + '☆'.repeat(2 - t.lvl), px + pad + 48, py + pad + 30);
-  button(px + pw - pad - 40, py + pad, 40, 32, '✕', () => { G.sel = null; G.pickBr = -1; }, { bg: '#5a3340', flat: true });
-  let y = py + pad + 44;
-  ctx.textBaseline = 'top'; ctx.textAlign = 'left';
-  ctx.font = font(12); ctx.fillStyle = '#9fd0ff'; statL.forEach((l, k) => ctx.fillText(l, px + pad + 2, y + k * lh)); y += statL.length * lh;
-  ctx.fillStyle = '#cfe3f5'; infoL.forEach((l, k) => ctx.fillText(l, px + pad + 2, y + k * lh)); y += infoL.length * lh + 4;
-  if (choosing) {
-    ctx.fillStyle = '#ffe9a0'; ctx.font = font(13, true); ctx.fillText('Choisis une spécialisation (définitive) :', px + pad + 2, y, pw - 2 * pad);
-    const cy = y + 18, ch = cards.ch;
+    const brH = land ? 48 : 38;
+    const fS = fitLines(statTxt + '  ·  ' + info, iw, land ? 3 : 1, 12, 10);
+    y += drawLines(fS, tx, y, '#9fd0ff') + 3;
+    const cw = (pw - 2 * pad - 8) / 3;
     D.br.forEach((b, i) => {
-      const cx = px + pad + i * (cw + 6), selc = G.pickBr === i, ok = G.gold >= b.cost[0];
-      ctx.fillStyle = selc ? '#2e5f8f' : '#1c2e44'; rr(cx, cy, cw, ch, 10); ctx.fill();
+      const cx = px + pad + i * (cw + 4), selc = G.pickBr === i, ok = G.gold >= b.cost[0];
+      ctx.fillStyle = selc ? '#2e5f8f' : '#1c2e44'; rr(cx, y, cw, brH, 9); ctx.fill();
       ctx.strokeStyle = selc ? '#ffe36b' : '#2f4a66'; ctx.lineWidth = selc ? 2.5 : 1.5; ctx.stroke();
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = font(12, true); const nw = ctx.measureText(b.name).width;
-      ctx.font = efont(15); ctx.fillStyle = '#fff'; ctx.fillText(b.em, cx + cw / 2 - Math.min(nw, cw - 30) / 2 - 2, cy + 12);
-      ctx.font = font(12, true); ctx.fillText(b.name, cx + cw / 2 + 9, cy + 12, cw - 30);
-      ctx.font = font(11); ctx.fillStyle = '#b9cde0'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      cards.ds[i].forEach((l, k) => ctx.fillText(l, cx + 5, cy + 24 + k * 13));
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = font(12, true); ctx.fillStyle = ok ? '#ffd84a' : '#ff9a8a';
-      ctx.fillText('💰' + b.cost[0], cx + cw / 2, cy + ch - 10);
-      ui.push({ x: cx, y: cy, w: cw, h: ch, fn: () => { if (G.pickBr === i && ok) upgrade(t, i); else G.pickBr = i; } });
+      ctx.font = font(11.5, true); const nw = Math.min(ctx.measureText(b.name).width, cw - 26);
+      ctx.font = efont(13); ctx.fillStyle = '#fff'; ctx.fillText(b.em, cx + cw / 2 - nw / 2 - 2, y + brH * 0.32);
+      ctx.font = font(11.5, true); ctx.fillText(b.name, cx + cw / 2 + 8, y + brH * 0.32, cw - 26);
+      ctx.font = font(11.5, true); ctx.fillStyle = ok ? '#ffd84a' : '#ff9a8a'; ctx.fillText('💰' + b.cost[0], cx + cw / 2, y + brH * 0.74);
+      ui.push({ x: cx, y, w: cw, h: brH, fn: () => { if (G.pickBr === i && ok) upgrade(t, i); else G.pickBr = i; } });
     });
-    y = cy + ch + 6;
-  } else if (nextL) {
-    ctx.font = font(12); ctx.fillStyle = '#ffe9a0'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    nextL.forEach((l, k) => ctx.fillText(l, px + pad + 2, y + k * lh)); y += nextL.length * lh + 4;
+    y += brH + 3;
+    const dtxt = G.pickBr >= 0 ? D.br[G.pickBr].em + ' ' + D.br[G.pickBr].name + ' : ' + D.br[G.pickBr].desc : 'Choisis une spécialisation (définitive) : touche une voie pour lire ce qu\'elle fait.';
+    const f = fitLines(dtxt, iw, Math.max(1, Math.floor((by - 3 - y) / 12)), 12, 10);
+    drawLines(f, tx, y, G.pickBr >= 0 ? '#ffe9a0' : '#cfe3f5');
+  } else {
+    const nextTxt = t.lvl === 1 ? 'Niveau 3 : ' + statsLine(statOf(t.type, 2, t.br)) : '';
+    const nInfo = 1, nNext = nextTxt ? 2 : 0, nStat = Math.max(1, Math.floor(room / 13) - nInfo - nNext);
+    const fS = fitLines(statTxt, iw, nStat, 12, 10);
+    y += drawLines(fS, tx, y, '#9fd0ff');
+    y += drawLines(fitLines(info, iw, 1, 12, 10), tx, y, '#cfe3f5') + 2;
+    if (nextTxt) drawLines(fitLines(nextTxt, iw, Math.max(1, Math.floor((by - 3 - y) / 12)), 12, 10), tx, y, '#ffe9a0');
   }
-  const by = py + ph - pad - 44, hasMode = canTarget(t);
-  const n = hasMode ? 3 : 2, bw = (pw - 2 * pad - (n - 1) * 6) / n;
+  const hasMode = canTarget(t), n = hasMode ? 3 : 2, bw = (pw - 2 * pad - (n - 1) * 5) / n;
   let upLabel, upOk = false, upFn = null;
   if (t.lvl >= 2) upLabel = 'Niveau max';
   else if (choosing) {
     if (G.pickBr < 0) upLabel = 'Choisis une voie ↑';
     else { const c = upCost(t, G.pickBr); upLabel = 'Prendre ' + D.br[G.pickBr].name + '\n💰' + c; upOk = G.gold >= c; upFn = () => upgrade(t, G.pickBr); }
-  } else { const c = upCost(t); upLabel = 'Passer niveau 3\n💰' + c; upOk = G.gold >= c; upFn = () => upgrade(t); }
-  button(px + pad, by, bw, 44, upLabel, upFn, { disabled: !upOk, bg: '#21a35a', fs: 14 });
-  button(px + pad + bw + 6, by, bw, 44, 'Vendre\n+' + Math.floor(t.invested * CFG.sellRate) + ' or', () => sell(t), { bg: '#b0453a', fs: 14 });
-  if (hasMode) button(px + pad + 2 * (bw + 6), by, bw, 44, '🎯 Cible\n' + MODE_TXT[t.mode], () => {
+  } else { const c = upCost(t); upLabel = 'Niveau 3\n💰' + c; upOk = G.gold >= c; upFn = () => upgrade(t); }
+  button(px + pad, by, bw, bottomH, upLabel, upFn, { disabled: !upOk, bg: '#21a35a', fs: 13 });
+  button(px + pad + bw + 5, by, bw, bottomH, 'Vendre\n+' + Math.floor(t.invested * CFG.sellRate) + ' or', () => sell(t), { bg: '#b0453a', fs: 13 });
+  if (hasMode) button(px + pad + 2 * (bw + 5), by, bw, bottomH, '🎯 Cible\n' + MODE_TXT[t.mode], () => {
     t.mode = MODES[(MODES.indexOf(t.mode) + 1) % MODES.length]; t.tgts = [];
-  }, { bg: '#5b4bb0', fs: 14 });
+  }, { bg: '#5b4bb0', fs: 13 });
 }
 
-/* ---------- HUD & commandes ---------- */
-function waveLabel() {
-  if (G.wave === 0) return '▶ Lancer la vague 1';
-  if (G.pending.length) return 'Vague ' + G.wave + ' en cours…';
+/* ---------- HUD (haut) : vies, or, vague, vitesse, lancer, pause ---------- */
+function waveBtnLabel(short) {
+  if (G.wave === 0) return '▶ Vague 1';
+  if (G.pending.length) return 'Vague ' + G.wave;
   const b = callBonus();
-  if (G.breakT > 0) return '▶ Vague ' + (G.wave + 1) + ' dans ' + Math.ceil(G.breakT) + ' s\nmaintenant : +' + b + ' or';
-  return '⏩ Appeler la vague ' + (G.wave + 1) + '\n+' + b + ' or';
+  if (G.breakT > 0) return '▶ Vague ' + (G.wave + 1) + '\n' + Math.ceil(G.breakT) + ' s · +' + b;
+  return '⏩ Vague ' + (G.wave + 1) + '\n+' + b + ' or';
 }
 function drawPreview(x, y, w, vertical) {
   const counts = {};
   for (const s of G.next) { const k = s.type + '|' + (s.ev || 0); counts[k] = (counts[k] || 0) + 1; }
   ctx.font = font(12, true); ctx.fillStyle = isHorde(G.wave + 1) ? '#ff9a6a' : '#9fb7cc'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText((isHorde(G.wave + 1) ? 'Horde ' : 'Vague ') + (G.wave + 1) + ' :', x, y);
-  let cx = x + (vertical ? 0 : 74), cy = y + (vertical ? 22 : 0);
+  const lab = (isHorde(G.wave + 1) ? 'Horde ' : 'Vague ') + (G.wave + 1) + ' :';
+  ctx.fillText(lab, x, y);
+  let cx = x + (vertical ? 0 : ctx.measureText(lab).width + 6), cy = y + (vertical ? 22 : 0);
   for (const kk in counts) {
-    const [k, evs] = kk.split('|'), k2 = kk;
+    const [k, evs] = kk.split('|');
+    if (!vertical && cx > x + w - 44) break;
     drawEnemyShape(ET[k], cx + 8, cy, k === 'boss' ? 9 : 7, 1, 0, 0, false, +evs);
     ctx.font = font(12, true); ctx.fillStyle = '#e9f3fb'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText('×' + counts[k2], cx + 19, cy);
-    if (vertical) { cy += 20; } else { cx += 52; if (cx > x + w - 40) break; }
+    ctx.fillText('×' + counts[kk], cx + 18, cy);
+    if (vertical) cy += 20; else cx += 48;
   }
+  return cx - x;
 }
-function pill(x, y, h, icon, txt, col, bg) {
-  ctx.font = font(15, true);
-  const w = ctx.measureText(txt).width + 40;
+function pill(x, y, h, icon, txt, col, bg, fs) {
+  fs = fs || 15;
+  ctx.font = font(fs, true);
+  const w = ctx.measureText(txt).width + fs * 2 + 4;
   ctx.fillStyle = bg || 'rgba(255,255,255,0.08)'; rr(x, y, w, h, h / 2); ctx.fill();
-  ctx.font = efont(15); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(icon, x + 9, y + h / 2 + 1);
-  ctx.font = font(15, true); ctx.fillStyle = col; ctx.fillText(txt, x + 31, y + h / 2 + 1);
-  return w + 6;
+  ctx.font = efont(fs - 1); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(icon, x + 7, y + h / 2 + 1);
+  ctx.font = font(fs, true); ctx.fillStyle = col; ctx.fillText(txt, x + fs * 1.6 + 6, y + h / 2 + 1);
+  return w + 5;
 }
+function nextSpeed() { G.speed = G.speed === 1 ? 2 : G.speed === 2 ? 3 : 1; }
 function drawHud() {
-  ctx.fillStyle = 'rgba(6,12,10,0.9)'; ctx.fillRect(0, 0, W, L.hud);
-  const h = L.hud - 14, y = 7;
-  let x = 8;
-  x += pill(x, y, h, '❤️', String(Math.max(0, G.lives)), G.lives <= 5 ? '#ff6b5a' : '#ffffff', G.lives <= 5 ? 'rgba(255,60,60,0.2)' : null);
-  x += pill(x, y, h, '💰', String(G.gold), '#ffd84a');
-  x += pill(x, y, h, '🌊', W - x > 200 ? 'Vague ' + G.wave : String(G.wave), '#9fe8ff');
-  if (W - x > 150) { ctx.font = font(12, true); ctx.fillStyle = '#8fa8bf'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('🏆 ' + G.best, x + 2, L.hud / 2); }
-  button(W - 74, 6, 68, L.hud - 12, '☰ Menu', quitToMenu, { bg: '#3a5068', fs: 13, flat: true });
-}
-function drawCtrl() {
-  const c = L.ctrl;
-  ctx.fillStyle = 'rgba(6,12,10,0.9)'; ctx.fillRect(c.x, c.y, c.w, c.h);
-  const can = canCall();
-  const spdTxt = '⏩ ×' + G.speed;
-  const nextSpd = () => { G.speed = G.speed === 1 ? 2 : G.speed === 2 ? 3 : 1; };
-  const pauseFn = () => { G.paused = !G.paused; };
-  const w = G.wave, tot = G.waveTotal[w] || 0, left = G.waveLeft[w] || 0;
-  const prog = tot ? Math.max(0, Math.min(1, 1 - left / tot)) : 0;
-  const showProg = tot && G.pending.length + G.enemies.length > 0;
-  if (c.side) {
-    button(c.x + 8, c.y + 8, c.w - 16, 64, waveLabel(), callWave, { disabled: !can, bg: '#21a35a', fs: 13 });
-    if (showProg) { ctx.fillStyle = 'rgba(255,255,255,0.1)'; rr(c.x + 8, c.y + 78, c.w - 16, 6, 3); ctx.fill(); ctx.fillStyle = '#6be35a'; rr(c.x + 8, c.y + 78, Math.max(6, (c.w - 16) * prog), 6, 3); ctx.fill(); }
-    button(c.x + 8, c.y + 92, (c.w - 24) / 2, 42, spdTxt, nextSpd, { bg: G.speed > 1 ? '#c27a12' : '#3a5068', fs: 13 });
-    button(c.x + 16 + (c.w - 24) / 2, c.y + 92, (c.w - 24) / 2, 42, G.paused ? '▶' : '❚❚', pauseFn, { bg: G.paused ? '#c27a12' : '#3a5068' });
-    drawPreview(c.x + 10, c.y + 152, c.w - 20, true);
-  } else {
-    const bw = 62;
-    button(c.x + 8, c.y + 6, c.w - 16 - 2 * (bw + 6), 52, waveLabel(), callWave, { disabled: !can, bg: '#21a35a', fs: 15 });
-    button(c.x + c.w - 8 - 2 * bw - 6, c.y + 6, bw, 52, spdTxt, nextSpd, { bg: G.speed > 1 ? '#c27a12' : '#3a5068', fs: 14 });
-    button(c.x + c.w - 8 - bw, c.y + 6, bw, 52, G.paused ? '▶' : '❚❚', pauseFn, { bg: G.paused ? '#c27a12' : '#3a5068' });
-    if (showProg) {
-      ctx.fillStyle = 'rgba(255,255,255,0.1)'; rr(c.x + 8, c.y + 64, c.w - 16, 5, 2.5); ctx.fill();
-      ctx.fillStyle = '#6be35a'; rr(c.x + 8, c.y + 64, Math.max(5, (c.w - 16) * prog), 5, 2.5); ctx.fill();
+  ctx.fillStyle = 'rgba(6,12,10,0.94)'; ctx.fillRect(0, 0, W, L.hud);
+  const h = L.hud - 12, y = 6, narrow = W < 400, fs = narrow ? 13.5 : 15;
+  let x = 6;
+  x += pill(x, y, h, '❤️', String(Math.max(0, G.lives)), G.lives <= 5 ? '#ff6b5a' : '#ffffff', G.lives <= 5 ? 'rgba(255,60,60,0.2)' : null, fs);
+  x += pill(x, y, h, '💰', String(Math.floor(G.gold)), '#ffd84a', null, fs);
+  if (G.vs) x += pill(x, y, h, '📈', '+' + fmt(G.income), '#8fffb0', null, fs - 1.5);
+  else x += pill(x, y, h, '🌊', String(G.wave), '#9fe8ff', null, fs);
+  // à droite : pause, vitesse, lancer la vague
+  const bh = h + 2, by = y - 1, pw = 40, sw = 44;
+  button(W - 6 - pw, by, pw, bh, '❚❚', () => { G.paused = true; G.toast = null; }, { bg: '#3a5068', fs: 15, flat: true });
+  button(W - 6 - pw - 5 - sw, by, sw, bh, '×' + G.speed, nextSpeed, { bg: G.speed > 1 ? '#c27a12' : '#3a5068', fs: 15, flat: true });
+  const wx0 = x + 2, ww = Math.min(200, W - 6 - pw - 5 - sw - 5 - wx0), wx = W - 6 - pw - 5 - sw - 5 - ww;
+  if (G.vs && ww >= 54) {
+    const send = VS.tab === 'send';
+    button(wx, by, ww, bh, send ? '🏗 Tours' : '👹 Envoyer', () => { VS.tab = send ? 'build' : 'send'; G.sel = null; }, { bg: send ? '#2a7de1' : '#8a3fb5', fs: 14 });
+  } else if (ww >= 54) {
+    const can = canCall() && !G.vs, lab = waveBtnLabel();
+    const w = G.wave, tot = G.waveTotal[w] || 0, left = G.waveLeft[w] || 0;
+    const running = G.pending.length > 0 || (tot && left > 0 && G.enemies.length);
+    button(wx, by, ww, bh, lab, callWave, { disabled: !can, bg: '#21a35a', fs: lab.includes('\n') ? 12.5 : 14 });
+    if (running && tot) {
+      const prog = Math.max(0, Math.min(1, 1 - left / tot));
+      ctx.fillStyle = 'rgba(255,255,255,0.12)'; rr(wx + 6, by + bh - 7, ww - 12, 4, 2); ctx.fill();
+      ctx.fillStyle = '#6be35a'; rr(wx + 6, by + bh - 7, Math.max(4, (ww - 12) * prog), 4, 2); ctx.fill();
     }
-    drawPreview(c.x + 10, c.y + 82, c.w - 20, false);
   }
+}
+// aperçu de la prochaine vague, en bandeau discret en haut de la carte
+function drawNextStrip() {
+  if (G.vs) {
+    const x = L.field.x + 6, y = L.field.y + 6, h = 26, B = VS.bot;
+    const txt = '🌊 ' + G.wave + ' · prochaine dans ' + Math.max(0, Math.ceil(VS.nextT - VS.t)) + ' s   🤖 ❤️ ' + Math.max(0, B.lives);
+    ctx.font = font(12.5, true); const w = Math.min(L.field.w - 12, ctx.measureText(txt).width + 22);
+    ctx.fillStyle = 'rgba(6,12,10,0.62)'; rr(x, y, w, h, 13); ctx.fill();
+    ctx.fillStyle = '#e9f3fb'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(txt, x + 11, y + h / 2 + 1, w - 16);
+    if (VS.msg && VS.t - VS.msg.t < 3) {
+      ctx.font = font(12.5, true); const w2 = Math.min(L.field.w - 12, ctx.measureText(VS.msg.txt).width + 22);
+      ctx.fillStyle = 'rgba(90,20,90,0.8)'; rr(x, y + h + 4, w2, h, 13); ctx.fill();
+      ctx.fillStyle = '#ffd0f4'; ctx.fillText(VS.msg.txt, x + 11, y + h * 1.5 + 5, w2 - 16);
+    }
+    return;
+  }
+  if (G.pending.length) return;
+  const x = L.field.x + 6, y = L.field.y + 6, h = 26;
+  ctx.font = font(12, true);
+  const counts = new Set(G.next.map(s => s.type + '|' + (s.ev || 0))).size;
+  const w = Math.min(L.field.w - 12, 82 + counts * 48);
+  ctx.fillStyle = 'rgba(6,12,10,0.62)'; rr(x, y, w, h, 13); ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  drawPreview(x + 10, y + h / 2, w - 14, false);
+  ctx.restore();
 }
 function hint(txt) {
   const y = L.oy + L.gh * 0.36;
-  ctx.font = font(15, true);
-  const w = Math.min(W - 16, ctx.measureText(txt).width + 30);
-  ctx.fillStyle = 'rgba(0,0,0,0.72)'; rr(W / 2 - w / 2, y - 20, w, 40, 20); ctx.fill();
+  const f = fitLines(txt, Math.min(W, L.field.w) - 50, 2, 15, 12, true);
+  const w = Math.min(L.field.w - 12, Math.max(...f.ls.map(l => ctx.measureText(l).width)) + 30), hh = f.ls.length * f.lh + 18;
+  const cx = L.field.x + L.field.w / 2;
+  ctx.fillStyle = 'rgba(0,0,0,0.72)'; rr(cx - w / 2, y - hh / 2, w, hh, 18); ctx.fill();
   ctx.strokeStyle = '#ffe36b'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(txt, W / 2, y + 1, W - 30);
+  ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = font(f.fs, true);
+  f.ls.forEach((l, k) => ctx.fillText(l, cx, y - (f.ls.length - 1) * f.lh / 2 + k * f.lh + 1));
 }
 
 /* ---------- Menu d'accueil ---------- */
@@ -2071,30 +2098,88 @@ function drawMiniMap(m, x, y, w, h) {
   ctx.strokeStyle = m.theme.road; ctx.lineWidth = sc * 0.7; ctx.stroke();
   ctx.restore();
 }
-function drawTitle() {
-  ctx.fillStyle = 'rgba(5,10,8,0.84)'; ctx.fillRect(0, 0, W, H);
-  block(0, 0, W, H);
-  const land = W > H * 1.05;
-  const colW = land ? Math.min(380, W / 2 - 20) : Math.min(420, W - 24);
-  const lx = land ? W / 2 - colW - 10 : (W - colW) / 2;
-  const rx = land ? W / 2 + 10 : lx;
-  let y = land ? 20 : Math.max(18, H * 0.04);
-  const cx = lx + colW / 2;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = efont(land ? 34 : 44); ctx.fillStyle = '#fff'; ctx.fillText('🏰', cx, y + 22); y += land ? 50 : 58;
-  ctx.fillStyle = '#ffe36b'; ctx.font = font(Math.min(34, colW / 9), true); ctx.fillText('Bastion des Lacets', cx, y); y += 26;
-  ctx.fillStyle = '#b9cde0'; ctx.font = font(14);
-  ctx.fillText('Tower defense · 12 tours · 36 spécialisations', cx, y, colW); y += 28;
-  const save = G && !G.over ? { map: G.map, wave: G.wave, lives: G.lives, gold: G.gold } : loadSave();
-  if (save) {
-    const mn = (MAPS.find(m => m.id === (save.map || 'lacets')) || MAPS[0]).name;
-    button(lx, y, colW, 62, '▶ Continuer la partie\n' + mn + ' · vague ' + save.wave + ' · ❤️ ' + save.lives + ' · 💰 ' + save.gold, continueGame, { bg: '#21a35a', fs: 18 });
-    y += 74;
+/* =========================================================
+   ÉCRAN D'ACCUEIL ANIMÉ : paysage qui défile, tours qui tirent sur des monstres
+   ========================================================= */
+let menuPage = 'home';
+const HOME = { t0: performance.now(), mons: [], shots: [], last: 0, hills: null };
+function homeHills() {
+  const r = seeded(77), mk = (n, amp) => { const a = []; for (let i = 0; i < n; i++) a.push(r() * amp); return a; };
+  HOME.hills = { far: mk(16, 1), mid: mk(16, 1) };
+}
+function ridge(arr, off, period, baseY, amp, col) {
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, H);
+  const n = arr.length, seg = period / n;
+  for (let x = -seg; x <= W + seg; x += 6) {
+    const u = ((x + off) % period + period) % period / seg, i = Math.floor(u), f = u - i, s = f * f * (3 - 2 * f);
+    const v = arr[i % n] * (1 - s) + arr[(i + 1) % n] * s;
+    ctx.lineTo(x, baseY - v * amp);
   }
-  let yy = land ? 20 : y;
-  ctx.fillStyle = '#e9f3fb'; ctx.font = font(15, true); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText(save ? 'Ou une nouvelle partie sur :' : 'Choisis ta carte :', rx + 2, yy + 8); yy += 22;
-  const cardH = land ? Math.min(78, (H - 140) / 3) : 84;
+  ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+}
+const HOME_TOWERS = ['archer', 'canon', 'glace', 'eclair', 'feu', 'mortier', 'sniper', 'laser', 'poison', 'vent'];
+const HOME_MONS = ['gob', 'loup', 'golem', 'slime', 'yeti', 'chaman', 'sala', 'chauve'];
+function drawLandscape(dim) {
+  if (!HOME.hills) homeHills();
+  const now = performance.now(), t = (now - HOME.t0) / 1000, dt = Math.min(0.05, (now - (HOME.last || now)) / 1000); HOME.last = now;
+  const gy = H * (W > H * 1.05 ? 0.7 : 0.72); // haut du sol
+  const sky = ctx.createLinearGradient(0, 0, 0, gy);
+  sky.addColorStop(0, '#2a5d8f'); sky.addColorStop(0.6, '#6fb3e0'); sky.addColorStop(1, '#f6d7a0');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, gy + 2);
+  ctx.fillStyle = 'rgba(255,240,190,0.9)'; ctx.beginPath(); ctx.arc(W * 0.8, gy * 0.42, Math.min(W, H) * 0.07, 0, TAU); ctx.fill();
+  // nuages
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  for (let i = 0; i < 5; i++) {
+    const cx = ((i * 260 - t * (8 + i * 2)) % (W + 300) + W + 300) % (W + 300) - 150, cy = gy * (0.12 + 0.11 * (i % 3));
+    for (const [dx, dy, r] of [[0, 0, 22], [22, -8, 18], [42, 0, 20], [20, 6, 18]]) { ctx.beginPath(); ctx.arc(cx + dx, cy + dy, r, 0, TAU); ctx.fill(); }
+  }
+  const sp = 34; // vitesse de défilement du sol (px/s)
+  ridge(HOME.hills.far, t * sp * 0.25, 1400, gy - H * 0.05, H * 0.2, '#5d7fa3');
+  ridge(HOME.hills.mid, t * sp * 0.55, 1000, gy + 4, H * 0.11, '#4f8f4a');
+  // sol + chemin
+  ctx.fillStyle = '#5aa04a'; ctx.fillRect(0, gy, W, H - gy);
+  const py0 = gy + (H - gy) * 0.5, ph = Math.max(26, (H - gy) * 0.26);
+  ctx.fillStyle = '#7b6545'; ctx.fillRect(0, py0 - ph / 2 - 3, W, ph + 6);
+  ctx.fillStyle = '#c9b48a'; ctx.fillRect(0, py0 - ph / 2, W, ph);
+  ctx.fillStyle = 'rgba(0,0,0,0.12)';
+  const off = (t * sp) % 60; for (let x = -off; x < W; x += 60) ctx.fillRect(x, py0 - 2, 24, 4);
+  ctx.fillStyle = '#3f7d35'; const off2 = (t * sp) % 47; for (let x = -off2; x < W; x += 47) { ctx.fillRect(x + 7, gy + 8, 3, 7); ctx.fillRect(x + 25, H - 12, 3, 7); }
+  // tours le long du chemin (défilent avec le sol)
+  const tsz = Math.max(44, Math.min(80, W * 0.17, H * 0.11)), period = Math.max(170, W * 0.42), tOff = t * sp;
+  const towers = [];
+  for (let i = Math.floor(tOff / period) - 1; i * period - tOff < W + period; i++) {
+    const x = i * period - tOff + period * 0.5, type = HOME_TOWERS[((i % HOME_TOWERS.length) + HOME_TOWERS.length) % HOME_TOWERS.length];
+    towers.push({ x, y: py0 - ph / 2 - tsz * 0.28, type, lvl: ((i % 3) + 3) % 3 });
+  }
+  // monstres qui marchent vers la gauche sur le chemin
+  if (!HOME.init) { HOME.init = true; for (let i = 0; i < 5; i++) HOME.mons.push({ k: pick(HOME_MONS), x: W * (0.15 + i * 0.2), v: rand(25, 45), hp: 1, flash: 0, a: Math.random() * 9, ev: Math.floor(Math.random() * 4) }); }
+  if (HOME.mons.length < 7 && Math.random() < dt * 1.2) HOME.mons.push({ k: pick(HOME_MONS), x: W + 30, v: rand(25, 45), hp: 1, flash: 0, a: Math.random() * 9, ev: Math.floor(Math.random() * 4) });
+  for (const m of HOME.mons) { m.x -= (m.v + sp) * dt; m.a += dt; m.flash = Math.max(0, m.flash - dt); }
+  HOME.mons = HOME.mons.filter(m => m.x > -40 && m.hp > 0);
+  // tirs
+  for (const tw of towers) {
+    const k = Math.floor(tw.x * 7 + 1000) % 1;
+    const tg = HOME.mons.find(m => Math.abs(m.x - tw.x) < tsz * 2.2);
+    tw.ang = tg ? Math.atan2(py0 - tw.y, tg.x - tw.x) : null;
+    if (tg && Math.random() < dt * 1.4) HOME.shots.push({ x: tw.x, y: tw.y - tsz * 0.5, m: tg, t: 0, col: TT[tw.type].proj ? TT[tw.type].proj.col : '#fff' });
+  }
+  for (const s of HOME.shots) {
+    s.t += dt; const tx = s.m.x, ty = py0, d = Math.hypot(tx - s.x, ty - s.y), v = 420 * dt;
+    if (d < v || s.t > 1.2) { s.done = true; s.m.hp -= 0.34; s.m.flash = 0.12; continue; }
+    s.x += (tx - s.x) / d * v; s.y += (ty - s.y) / d * v;
+  }
+  HOME.shots = HOME.shots.filter(s => !s.done);
+  const items = towers.map(o => [o.y + tsz * 0.2, 1, o]).concat(HOME.mons.map(m => [py0 + 1, 0, m]));
+  items.sort((a, b) => a[0] - b[0]);
+  for (const [, k, o] of items) {
+    if (k) TOW4.draw(o.type, o.lvl, 0, o.x, o.y, tsz, o.ang, false, false, t);
+    else { const R = Math.max(10, ph * 0.38) * (o.k === 'golem' || o.k === 'yeti' ? 1.15 : 1); drawEnemyShape(ET[o.k], o.x, py0 - (ET[o.k].fly ? ph : 0), R, -1, 0, o.a, o.flash > 0, o.ev); }
+  }
+  for (const s of HOME.shots) { ctx.fillStyle = s.col; ctx.beginPath(); ctx.arc(s.x, s.y, 3, 0, TAU); ctx.fill(); }
+  if (dim) { ctx.fillStyle = 'rgba(5,10,14,' + dim + ')'; ctx.fillRect(0, 0, W, H); }
+}
+// cartes des niveaux (choix de la carte)
+function drawMapCards(rx, yy, colW, cardH) {
   for (const m of MAPS) {
     const selc = menuMap === m.id;
     ctx.fillStyle = selc ? '#1f4466' : '#15263a'; rr(rx, yy, colW, cardH - 8, 14); ctx.fill();
@@ -2106,27 +2191,94 @@ function drawTitle() {
     const dc = m.diff === 'Facile' ? '#2f7d3a' : m.diff === 'Moyen' ? '#9a6a12' : '#8a2f2f';
     const nw = ctx.measureText(m.name).width;
     chip(m.diff, tx + nw + 8, yy + 7, dc);
-    ctx.font = font(12); ctx.fillStyle = '#b9cde0'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
     const b = bestOf(m.id);
-    ctx.fillStyle = '#ffd84a'; ctx.font = font(12, true); ctx.textAlign = 'right'; ctx.fillText(b ? '🏆 Vague ' + b : '🏆 —', rx + colW - 10, yy + 10); ctx.textAlign = 'left';
+    if (menuPage === 'levels') { ctx.fillStyle = '#ffd84a'; ctx.font = font(12, true); ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.fillText(b ? '🏆 Vague ' + b : '🏆 —', rx + colW - 10, yy + 10); ctx.textAlign = 'left'; }
     { const mw = colW - (tx - rx) - 10, room = cardH - 8 - 32 - 4; let fs = 12.5, ls;
       for (; fs >= 10; fs -= 0.5) { ctx.font = font(fs); ls = wrap(m.desc, mw); if (ls.length * (fs + 2) <= room) break; }
-      ctx.fillStyle = '#b9cde0'; ls.forEach((l, k) => ctx.fillText(l, tx, yy + 32 + k * (fs + 2))); }
+      ctx.fillStyle = '#b9cde0'; ctx.textBaseline = 'top'; ls.forEach((l, k) => ctx.fillText(l, tx, yy + 32 + k * (fs + 2))); }
     ui.push({ x: rx, y: yy, w: colW, h: cardH - 8, fn: () => { menuMap = m.id; menuConfirm = false; } });
     yy += cardH;
   }
-  const mname = MAPS.find(m => m.id === menuMap).name;
-  if (save && menuConfirm) {
-    button(rx, yy + 2, colW, 54, 'Effacer la partie en cours ?\nTouche encore pour confirmer', () => { menuConfirm = false; startNew(menuMap); }, { bg: '#b0453a', fs: 15 });
-    button(rx, yy + 62, colW, 36, 'Annuler', () => { menuConfirm = false; }, { bg: '#3a5068', fs: 14, flat: true });
-  } else {
-    button(rx, yy + 2, colW, 54, '✚ Jouer sur ' + mname, () => { if (save) menuConfirm = true; else startNew(menuMap); },
-      { bg: save ? '#2a5d8f' : '#21a35a', fs: 18 });
+  return yy;
+}
+function backToHome(x, y) { button(x, y, 96, 36, '← Retour', () => { menuPage = 'home'; menuConfirm = false; }, { bg: '#2b3a4a', fs: 14, flat: true }); }
+function logo(cx, y, size) {
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = font(size, true); ctx.lineWidth = Math.max(4, size * 0.16); ctx.strokeStyle = 'rgba(20,10,0,0.75)'; ctx.lineJoin = 'round';
+  ctx.strokeText('Bastion des Lacets', cx, y, W - 24); ctx.fillStyle = '#ffe36b'; ctx.fillText('Bastion des Lacets', cx, y, W - 24);
+}
+function drawTitle() {
+  block(0, 0, W, H);
+  const land = W > H * 1.05;
+  const save = G && !G.over && !G.vs ? { map: G.map, wave: G.wave, lives: G.lives, gold: G.gold } : loadSave();
+  if (menuPage === 'home') {
+    drawLandscape(0);
+    const colW = Math.min(360, W - 40), x = (W - colW) / 2;
+    let y = land ? H * 0.1 : H * 0.19;
+    logo(W / 2, y, Math.min(40, W / 10)); y += land ? 30 : 36;
+    ctx.font = font(14, true); ctx.fillStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+    ctx.strokeText('Tower defense · 12 tours · 36 spécialisations', W / 2, y, W - 20); ctx.fillText('Tower defense · 12 tours · 36 spécialisations', W / 2, y, W - 20);
+    y += land ? 22 : H * 0.07;
+    const bh = land ? 46 : 56, g = land ? 8 : 12;
+    if (save) {
+      const mn = (MAPS.find(m => m.id === (save.map || 'lacets')) || MAPS[0]).name;
+      button(x, y, colW, bh + 6, '▶ Continuer\n' + mn + ' · vague ' + save.wave + ' · ❤️ ' + save.lives, continueGame, { bg: '#21a35a', fs: land ? 16 : 18 }); y += bh + 6 + g;
+    }
+    button(x, y, colW, bh, '🛡 Jouer solo', () => { menuPage = 'levels'; menuConfirm = false; }, { bg: save ? '#2a7de1' : '#21a35a', fs: 19 }); y += bh + g;
+    button(x, y, colW, bh, '🤖 Jouer contre un bot', () => { menuPage = 'vs'; }, { bg: '#8a3fb5', fs: 19 }); y += bh + g;
+    button(x + colW * 0.2, y, colW * 0.6, 34, isFull() ? '⤢ Quitter le plein écran' : '⛶ Plein écran', toggleFullscreen, { bg: '#2b3a4a', fs: 13, flat: true });
+    return;
   }
-  const fy = land ? H - 46 : yy + (save && menuConfirm ? 106 : 66);
-  if (fy + 36 <= H) button(land ? lx : rx, fy, colW, 36, isFull() ? '⤢ Quitter le plein écran' : '⛶ Plein écran', toggleFullscreen, { bg: '#2b3a4a', fs: 13, flat: true });
+  drawLandscape(0.78);
+  const colW = land ? Math.min(380, W / 2 - 20) : Math.min(420, W - 24);
+  const lx = land ? W / 2 - colW - 10 : (W - colW) / 2, rx = land ? W / 2 + 10 : lx;
+  let y = land ? 14 : Math.max(12, H * 0.025);
+  backToHome(lx, y);
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.font = font(land ? 20 : 22, true); ctx.fillStyle = '#ffe36b';
+  ctx.fillText(menuPage === 'vs' ? '🤖 Contre un bot' : '🛡 Solo', lx + colW, y + 18);
+  y += 50;
+  const cardH = land ? Math.min(78, (H - 120) / 3) : 84;
+  if (menuPage === 'levels') {
+    if (save && !land) {
+      const mn = (MAPS.find(m => m.id === (save.map || 'lacets')) || MAPS[0]).name;
+      button(lx, y, colW, 56, '▶ Continuer la partie\n' + mn + ' · vague ' + save.wave + ' · ❤️ ' + save.lives + ' · 💰 ' + save.gold, continueGame, { bg: '#21a35a', fs: 17 }); y += 66;
+    } else if (save) {
+      const mn = (MAPS.find(m => m.id === (save.map || 'lacets')) || MAPS[0]).name;
+      button(lx, y, colW, 62, '▶ Continuer la partie\n' + mn + ' · vague ' + save.wave + ' · ❤️ ' + save.lives + ' · 💰 ' + save.gold, continueGame, { bg: '#21a35a', fs: 17 });
+    }
+    let yy = land ? 14 : y;
+    ctx.fillStyle = '#e9f3fb'; ctx.font = font(15, true); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(save ? 'Ou une nouvelle partie sur :' : 'Choisis ta carte :', rx + 2, yy + 8); yy += 22;
+    yy = drawMapCards(rx, yy, colW, cardH);
+    const mname = MAPS.find(m => m.id === menuMap).name;
+    if (save && menuConfirm) {
+      button(rx, yy + 2, colW, 54, 'Effacer la partie en cours ?\nTouche encore pour confirmer', () => { menuConfirm = false; startNew(menuMap); }, { bg: '#b0453a', fs: 15 });
+      button(rx, yy + 62, colW, 36, 'Annuler', () => { menuConfirm = false; }, { bg: '#3a5068', fs: 14, flat: true });
+    } else button(rx, yy + 2, colW, 54, '✚ Jouer sur ' + mname, () => { if (save) menuConfirm = true; else startNew(menuMap); }, { bg: save ? '#2a5d8f' : '#21a35a', fs: 18 });
+    return;
+  }
+  // page « contre un bot » : carte + difficulté
+  let yy = land ? 14 : y;
+  if (land) {
+    const f = fitLines('Match miroir : vous jouez la même carte et les mêmes vagues. Tu gagnes de l\'or chaque seconde. Envoie des monstres chez le bot : ça coûte de l\'or mais augmente ton revenu. Le premier qui perd ses 20 vies a perdu.', colW, 8, 14, 11);
+    drawLines(f, lx, y, '#e9f3fb');
+  } else {
+    const f = fitLines('Match miroir : mêmes vagues des deux côtés, or gagné chaque seconde. Envoyer des monstres chez le bot coûte de l\'or mais augmente ton revenu. Le premier à 0 vie a perdu.', colW, 3, 13.5, 11);
+    y += drawLines(f, lx, y, '#e9f3fb') + 8; yy = y;
+  }
+  ctx.fillStyle = '#e9f3fb'; ctx.font = font(15, true); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText('Carte :', rx + 2, yy + 8); yy += 22;
+  yy = drawMapCards(rx, yy, land ? colW : colW, land ? Math.min(66, (H - 190) / 3) : 78);
+  ctx.fillStyle = '#e9f3fb'; ctx.font = font(15, true); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText('Niveau du bot :', rx + 2, yy + 8); yy += 20;
+  const ks = Object.keys(VS_DIFF), dw = (colW - 12) / 3;
+  ks.forEach((k, i) => button(rx + i * (dw + 6), yy, dw, 38, VS_DIFF[k].name, () => { vsDiff = k; }, { bg: vsDiff === k ? VS_DIFF[k].col : '#2b3a4a', fs: 15, flat: vsDiff !== k }));
+  if (VS_DIFF[vsDiff]) { ctx.strokeStyle = '#ffe36b'; ctx.lineWidth = 2.5; rr(rx + ks.indexOf(vsDiff) * (dw + 6), yy, dw, 38, 12); ctx.stroke(); }
+  yy += 46;
+  button(rx, yy, colW, 52, '⚔️ Lancer le match', () => startVersus(menuMap, vsDiff), { bg: '#8a3fb5', fs: 18 });
 }
 function drawOver() {
+  if (G.vs) { drawVsOver(); return; }
   ctx.fillStyle = 'rgba(30,6,6,0.8)'; ctx.fillRect(0, 0, W, H);
   block(0, 0, W, H);
   const cx = W / 2; let y = H * 0.24;
@@ -2136,7 +2288,7 @@ function drawOver() {
   ctx.font = font(16); ctx.fillStyle = '#cfe3f5'; ctx.fillText('Monstres vaincus : ' + G.kills, cx, y); y += 26;
   ctx.fillStyle = '#ffd84a'; ctx.fillText(G.newBest ? '🏆 Nouveau record !' : '🏆 Record : vague ' + G.best, cx, y); y += 44;
   button(cx - 120, y, 240, 54, '↻ Rejouer sur cette carte', () => startNew(G.map), { bg: '#21a35a', fs: 17 });
-  button(cx - 120, y + 64, 240, 44, '☰ Menu d\'accueil', () => { menuMap = G.map; screen = 'title'; menuConfirm = false; }, { bg: '#3a5068', fs: 16 });
+  button(cx - 120, y + 64, 240, 44, '☰ Menu d\'accueil', () => { menuMap = G.map; screen = 'title'; menuPage = 'home'; menuConfirm = false; }, { bg: '#3a5068', fs: 16 });
 }
 
 /* =========================================================
@@ -2151,6 +2303,8 @@ function draw() {
   if (!mapCache) buildMapCache();
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(mapCache, 0, 0); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (!G || screen === 'title') { drawTitle(); return; }
+  const Gme = G, botView = VS && VS.view === 'bot' && screen === 'play';
+  if (botView) G = VS.bot;
   const T = L.T;
   if (G.sel && screen === 'play') {
     if (G.sel.type) drawRange(G.sel.x, G.sel.y, rangeOf(G.sel), G.sel.type === 'totem' ? 'rgba(255,150,230,0.14)' : null);
@@ -2223,7 +2377,7 @@ function draw() {
   ctx.globalAlpha = 1;
   for (const t of G.texts) {
     let sx, sy, fs;
-    if (t.center) { sx = W / 2; sy = L.oy + L.gh * 0.55 - t.t * 12; fs = t.size; }
+    if (t.center) { sx = L.field.x + L.field.w / 2; sy = L.oy + L.gh * 0.55 - t.t * 12; fs = t.size; }
     else { [sx, sy] = S(t.x, t.y); fs = Math.max(11, t.size * T); }
     ctx.globalAlpha = Math.min(1, (1 - t.t / t.life) * 2);
     ctx.font = font(fs, true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -2239,26 +2393,265 @@ function draw() {
     if (G.banner.sub) { ctx.fillStyle = '#ffffff'; ctx.font = font(14, true); ctx.fillText(G.banner.sub, W / 2, cy + 24, W - 20); }
     ctx.globalAlpha = 1;
   }
+  G = Gme;
+  if (botView) drawBotView();
+  if (screen === 'play') drawNextStrip();
   drawHud();
-  if (!(screen === 'play' && G.sel && L.dock)) drawCtrl();
-  if (screen === 'play' && !G.sel && G.wave === 0) {
-    if (!G.towers.length) hint('① Touche l\'herbe pour construire');
-    else hint('② Prêt ? Lance la vague 1 en bas');
+  if (!isLand()) { ctx.fillStyle = '#0b1410'; ctx.fillRect(0, L.field.y + L.field.h, W, H - L.field.y - L.field.h); }
+  else { ctx.fillStyle = '#0b1410'; ctx.fillRect(L.field.w, L.hud, W - L.field.w, H - L.hud); }
+  if (screen === 'play' && !G.sel && G.wave === 0 && !G.vs) {
+    if (!G.towers.length) hint('① Choisis une tour en bas puis touche l\'herbe');
+    else hint('② Prêt ? Lance la vague 1 en haut ▲');
   }
-  if (screen === 'play' && G.sel) { if (G.sel.type) drawTowerPanel(G.sel); else if (!G.sel.why && !G.dragging) drawBuildPanel(); }
+  if (screen === 'play' || screen === 'over') { if (G.sel && G.sel.type) drawTowerPanel(G.sel); else if (VS && VS.tab === 'send') drawSendPanel(); else drawBuildPanel(); }
   if (screen === 'over') drawOver();
   if (G.paused && screen === 'play') drawPauseMenu();
 }
 // menu de pause : reprendre, ou quitter en sauvegardant la partie
 function drawPauseMenu() {
   ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, W, H); block(0, 0, W, H);
-  const pw = Math.min(320, W - 40), ph = 214, px = (W - pw) / 2, py = Math.max(10, (H - ph) / 2);
+  const n = 3, pw = Math.min(330, W - 40), ph = 92 + n * 62 + 34, px = (W - pw) / 2, py = Math.max(10, (H - ph) / 2);
   panelBg(px, py, pw, ph);
   ctx.fillStyle = '#ffe36b'; ctx.font = font(26, true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('Pause', px + pw / 2, py + 32);
-  ctx.fillStyle = '#b9c6d3'; ctx.font = font(13); ctx.fillText('Vague ' + G.wave + ' · ' + MAP.name, px + pw / 2, py + 58);
-  button(px + 20, py + 78, pw - 40, 52, '▶ Reprendre', () => { G.paused = false; }, { bg: '#2fa84f' });
-  button(px + 20, py + 142, pw - 40, 52, '💾 Quitter et sauvegarder', () => { G.paused = false; quitToMenu(); }, { bg: '#3a5068' });
+  ctx.fillStyle = '#b9c6d3'; ctx.font = font(13);
+  ctx.fillText((G.vs ? 'Contre le bot · ' : '') + 'Vague ' + G.wave + ' · ' + MAP.name, px + pw / 2, py + 58, pw - 20);
+  let y = py + 80;
+  button(px + 20, y, pw - 40, 52, '▶ Reprendre', () => { G.paused = false; }, { bg: '#2fa84f' }); y += 62;
+  if (G.vs) {
+    button(px + 20, y, pw - 40, 52, '↻ Recommencer le match', () => { const m = G.map, d = VS.diff; G.paused = false; startVersus(m, d); }, { bg: '#3a5068' }); y += 62;
+    button(px + 20, y, pw - 40, 52, '🏳 Abandonner et quitter', () => { G.paused = false; leaveVersus(); }, { bg: '#b0453a' }); y += 62;
+  } else {
+    button(px + 20, y, pw - 40, 52, '💾 Sauvegarder', () => { saveGame(); G.toast = { txt: '✔ Partie sauvegardée', t: performance.now() }; }, { bg: '#3a5068' }); y += 62;
+    button(px + 20, y, pw - 40, 52, '🚪 Sauvegarder et quitter', () => { G.paused = false; quitToMenu(); }, { bg: '#2a5d8f' }); y += 62;
+  }
+  if (G.toast && performance.now() - G.toast.t < 2500) {
+    ctx.fillStyle = '#8fffb0'; ctx.font = font(14, true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(G.toast.txt, px + pw / 2, y + 8);
+  }
+}
+
+/* =========================================================
+   MODE CONTRE UN BOT : partie miroir sur la même carte
+   - mêmes vagues des deux côtés, toutes les VSCFG.interval secondes
+   - revenu d'or chaque seconde ; envoyer un monstre chez l'adversaire coûte de l'or
+     mais augmente un peu le revenu
+   - le bot joue comme un joueur (pose, améliore, envoie) avec un temps de réaction
+   ========================================================= */
+const VSCFG = { startGold: 200, income: 3, firstWave: 20, interval: 30, lives: 20, sendGap: 0.4, bounty: 0.5 };
+// [type, coût de base, revenu ajouté par seconde, vague de déblocage]
+const SEND = [['gob', 15, 0.2, 1], ['loup', 22, 0.3, 1], ['chauve', 30, 0.4, 3], ['golem', 45, 0.6, 5], ['slime', 40, 0.5, 6],
+  ['sala', 55, 0.7, 8], ['yeti', 80, 1, 10], ['chaman', 70, 0.9, 12], ['boss', 320, 4, 15]];
+const VS_DIFF = {
+  facile: { name: 'Facile', think: 2.8, aggro: 0.2, top: 0.6, upg: 0.25, eco: 0.6, col: '#2f7d3a' },
+  normal: { name: 'Normal', think: 1.3, aggro: 0.5, top: 0.2, upg: 0.5, eco: 1, col: '#9a6a12' },
+  difficile: { name: 'Difficile', think: 0.6, aggro: 0.7, top: 0.03, upg: 0.85, eco: 1.15, col: '#8a2f2f' },
+};
+let VS = null, vsDiff = 'normal';
+// gain de revenu dégressif : plus ton revenu est haut, moins un envoi le fait monter
+const sendGain = (g, s) => Math.round(s[2] / (1 + Math.max(0, g.income - VSCFG.income) / 12) * 100) / 100;
+const sendCost = (k, w) => Math.round(SEND.find(s => s[0] === k)[1] * (1 + 0.05 * Math.max(0, w - 1)));
+function startVersus(mapId, diff) {
+  askFullscreen();
+  newGame(mapId); const bot = G;
+  newGame(mapId); const me = G;
+  for (const g of [me, bot]) Object.assign(g, { vs: true, gold: VSCFG.startGold, lives: VSCFG.lives, income: VSCFG.income, incAcc: 0, sendQ: 0, sent: 0, best: 0 });
+  bot.isBot = true; bot.buildType = null;
+  VS = { diff, me, bot, t: 0, nextT: VSCFG.firstWave, next: makeWave(1), view: 'me', tab: 'build', ai: { cd: 4, spots: null, plan: 0, def: 0, lives: VSCFG.lives, cursor: null }, msg: null };
+  me.next = bot.next = VS.next;
+  G = me; screen = 'play';
+}
+function leaveVersus() { VS = null; G = null; screen = 'title'; menuPage = 'home'; }
+function vsSend(from, to, k) {
+  const s = SEND.find(o => o[0] === k), w = Math.max(1, to.wave), cost = sendCost(k, from.wave);
+  if (!s || from.gold < cost || !sendOpen(from, s)) return false;
+  from.gold -= cost; from.income = Math.round((from.income + sendGain(from, s)) * 100) / 100; from.sent++;
+  to.sendQ = Math.max(to.time + 0.3, to.sendQ) + VSCFG.sendGap;
+  to.pending.push({ t: to.sendQ, type: k, w, ev: k === 'boss' ? 0 : evOf(w), sent: true });
+  to.pending.sort((a, b) => a.t - b.t);
+  return true;
+}
+const sendOpen = (g, s) => Math.max(1, g.wave) >= s[3];
+function vsStep(dt) {
+  VS.t += dt;
+  if (VS.t >= VS.nextT) {
+    const list = VS.next;
+    for (const g of [VS.me, VS.bot]) { G = g; g.next = list; startWave(); }
+    VS.next = makeWave(VS.me.wave + 1); VS.me.next = VS.bot.next = VS.next;
+    VS.nextT += VSCFG.interval;
+  }
+  for (const g of [VS.bot, VS.me]) {
+    G = g;
+    g.incAcc += dt;
+    while (g.incAcc >= 1) { g.incAcc -= 1; g.gold += g.income; }
+    step(dt);
+    if (screen !== 'play') break;
+  }
+  if (screen === 'play') { G = VS.bot; botThink(dt); }
+  G = VS.me;
+}
+function vsEnd(loser) {
+  const me = VS.me;
+  me.over = true; me.vsWin = loser !== me; VS.bot.over = true;
+  G = me; screen = 'over'; me.sel = null; VS.view = 'me';
+}
+/* ---------- IA du bot ---------- */
+const BOT_PLAN = ['archer', 'canon', 'archer', 'glace', 'eclair', 'canon', 'archer', 'mortier', 'feu', 'sniper', 'eclair', 'glace', 'laser', 'poison', 'canon', 'totem', 'eclair', 'laser'];
+function botSpots() {
+  const pts = [];
+  for (let d = 0; d < PATH_LEN; d += 0.3) if (!inTunnel(d)) { const p = posAt(d); pts.push([p.x, p.y]); }
+  const out = [];
+  for (let x = 0.5; x < CFG.cols; x += 0.5) for (let y = 0.5; y < CFG.rows; y += 0.5) {
+    if (placeWhy(x, y)) continue;
+    let sc = 0; for (const [px, py] of pts) { const d = dist(px, py, x, y); if (d < 2.6) sc += d < 1.6 ? 1.2 : 1; }
+    out.push({ x, y, sc });
+  }
+  return out.sort((a, b) => b.sc - a.sc);
+}
+function botBuild(type) {
+  const ai = VS.ai, P = VS_DIFF[VS.diff];
+  if (!ai.spots) ai.spots = botSpots();
+  const ok = ai.spots.filter(s => !placeWhy(s.x, s.y));
+  if (!ok.length) return false;
+  const n = Math.max(1, Math.ceil(ok.length * P.top)), s = ok[Math.floor(Math.random() * n)];
+  if (!build(s.x - 0.5, s.y - 0.5, type)) return false;
+  G.sel = null; ai.cursor = { x: s.x, y: s.y, t: G.time, txt: TT[type].name };
+  return true;
+}
+function botUpgrade() {
+  const P = VS_DIFF[VS.diff];
+  let list = G.towers.filter(t => t.lvl < 2 && t.type !== 'mine');
+  if (!list.length) return false;
+  list.sort((a, b) => b.dmgDone - a.dmgDone);
+  const t = Math.random() < P.upg ? list[0] : pick(list);
+  const br = t.lvl === 0 ? Math.floor(Math.random() * 3) : t.br;
+  if (G.gold < upCost(t, br)) return false;
+  upgrade(t, br); G.sel = null; VS.ai.cursor = { x: t.x, y: t.y, t: G.time, txt: '↑ ' + TT[t.type].name };
+  return true;
+}
+function botThink(dt) {
+  const ai = VS.ai, P = VS_DIFF[VS.diff];
+  ai.cd -= dt; if (ai.cd > 0) return;
+  ai.cd = P.think * rand(0.7, 1.3);
+  if (G.lives < ai.lives) { ai.def = Math.min(3, ai.def + 0.35 * (ai.lives - G.lives)); ai.lives = G.lives; }
+  ai.def = Math.max(0, ai.def - 0.03 * P.think);
+  const w = Math.max(1, G.wave), inv = G.towers.reduce((a, t) => a + t.invested, 0);
+  const target = (150 + 70 * w + 5 * w * w) * (1 + ai.def);
+  const next = BOT_PLAN[ai.plan % BOT_PLAN.length];
+  const defend = () => {
+    if (Math.random() < 0.35 + 0.15 * Math.min(G.towers.length, 6) / 6 && botUpgrade()) return;
+    if (G.gold >= TT[next].cost) { if (botBuild(next)) ai.plan++; else botUpgrade(); }
+  };
+  const urgent = ai.def > 0.6 || G.towers.length < 2 + Math.floor(w * 0.4) || inv < target * 0.6;
+  if (urgent || Math.random() > P.aggro) { if (urgent || inv < target) { defend(); return; } }
+  // envoyer des monstres : augmente le revenu et gêne le joueur
+  const reserve = (30 + 12 * w) * (1 + ai.def);
+  const budget = (G.gold - reserve) * P.eco;
+  const opts = SEND.filter(s => sendOpen(G, s) && sendCost(s[0], G.wave) <= budget);
+  if (opts.length) {
+    const s = Math.random() < 0.5 ? opts[opts.length - 1] : pick(opts);
+    let n = 0, spent = 0; const c = sendCost(s[0], G.wave);
+    while (n < 5 && spent + c <= budget && vsSend(G, VS.me, s[0])) { n++; spent += c; }
+    if (n && VS.me === G0()) VS.msg = { txt: '🤖 Le bot t\'envoie ' + n + ' × ' + ET[s[0]].name, t: VS.t };
+  }
+  defend();
+}
+const G0 = () => VS.me;
+/* ---------- Panneau d'envoi + mini-vue du terrain du bot ---------- */
+function drawBotThumb(x, y, w, h) {
+  const B = VS.bot, k = Math.min(w / L.gw, h / L.gh), tw = L.gw * k, th = L.gh * k, ox = x + (w - tw) / 2, oy = y + (h - th) / 2;
+  ctx.save(); rr(ox, oy, tw, th, 6); ctx.clip();
+  ctx.drawImage(mapCache, L.ox * DPR, L.oy * DPR, L.gw * DPR, L.gh * DPR, ox, oy, tw, th);
+  if (bridgeCache) ctx.drawImage(bridgeCache, L.ox * DPR, L.oy * DPR, L.gw * DPR, L.gh * DPR, ox, oy, tw, th);
+  const M = (lx, ly) => { const [sx, sy] = S(lx, ly); return [ox + (sx - L.ox) * k, oy + (sy - L.oy) * k]; };
+  for (const t of B.towers) { const [sx, sy] = M(t.x, t.y); ctx.fillStyle = TT[t.type].col || '#ccc'; ctx.strokeStyle = '#111'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(sx, sy, 2.5 + t.lvl, 0, TAU); ctx.fill(); ctx.stroke(); }
+  for (const e of B.enemies) { if (!e.alive) continue; const [sx, sy] = M(e.x, e.y); ctx.fillStyle = e.sent ? '#ff4ad8' : '#ff3b2f'; ctx.beginPath(); ctx.arc(sx, sy, e.b.boss ? 3.5 : 2, 0, TAU); ctx.fill(); }
+  const c = VS.ai.cursor;
+  if (c && B.time - c.t < 1.5) { const [sx, sy] = M(c.x, c.y); ctx.strokeStyle = '#ffe36b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx, sy, 4 + (B.time - c.t) * 6, 0, TAU); ctx.stroke(); }
+  ctx.restore();
+  ctx.strokeStyle = '#ffe36b'; ctx.lineWidth = 1.5; rr(ox, oy, tw, th, 6); ctx.stroke();
+  ctx.font = efont(13); ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillStyle = '#fff'; ctx.fillText('🔍', ox + tw - 3, oy + th - 2);
+  ui.push({ x: ox, y: oy, w: tw, h: th, fn: () => { VS.view = 'bot'; } });
+}
+function drawSendPanel() {
+  const { px, py, pw, ph } = panelRect(), land = isLand(), pad = 6, B = VS.bot;
+  panelBg(px, py, pw, ph);
+  // en-tête : état du bot
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = font(12.5, true); ctx.fillStyle = '#ffb3e6';
+  const head = '🤖 Bot ' + VS_DIFF[VS.diff].name + ' · ❤️ ' + Math.max(0, B.lives) + ' · 💰 ' + Math.floor(B.gold) + ' · +' + fmt(B.income) + '/s';
+  let thumbW, thumbH, gx, gy, gw, gh;
+  if (land) {
+    ctx.fillText(head, px + pad + 2, py + pad + 8, pw - 2 * pad);
+    thumbH = Math.min(ph * 0.42, 170); thumbW = pw - 2 * pad;
+    drawBotThumb(px + pad, py + pad + 18, thumbW, thumbH);
+    gx = px + pad; gy = py + pad + 22 + thumbH; gw = pw - 2 * pad; gh = py + ph - pad - gy;
+  } else {
+    thumbH = ph - 2 * pad; thumbW = Math.round(thumbH * (L.gw / L.gh));
+    drawBotThumb(px + pad, py + pad, thumbW, thumbH);
+    gx = px + pad + thumbW + 6; gy = py + pad + 16; gw = pw - pad - (gx - px); gh = py + ph - pad - gy;
+    ctx.fillText(head, gx, py + pad + 7, gw);
+  }
+  const cols = 3, rows = 3, gap = 4, bw = (gw - (cols - 1) * gap) / cols, bh = Math.min(60, (gh - (rows - 1) * gap) / rows);
+  SEND.forEach((s, i) => {
+    const [k, , , unl] = s, inc = sendGain(G, s), cost = sendCost(k, G.wave), open = sendOpen(G, s), ok = open && G.gold >= cost;
+    const x = gx + (i % cols) * (bw + gap), y = gy + Math.floor(i / cols) * (bh + gap);
+    ctx.fillStyle = ok ? '#3a1f4a' : '#1c2433'; rr(x, y, bw, bh, 8); ctx.fill();
+    ctx.strokeStyle = ok ? '#b05ad8' : '#2f3a4a'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.globalAlpha = open ? (ok ? 1 : 0.55) : 0.35;
+    const r = Math.min(bh * 0.2, 11) * (k === 'boss' ? 1.2 : 1);
+    drawEnemyShape(ET[k], x + r + 6, y + bh / 2, r, 1, 0, G.time * 3 + i, false, evOf(Math.max(1, VS.bot.wave)));
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    const tx = x + 2 * r + 10, tw = bw - (tx - x) - 3;
+    ctx.font = font(10.5, true); ctx.fillStyle = '#fff'; ctx.fillText(ET[k].name, tx, y + bh * 0.24, tw);
+    if (open) {
+      ctx.font = font(11, true); ctx.fillStyle = ok ? '#ffd84a' : '#ff9a8a'; ctx.fillText('💰' + cost, tx, y + bh * 0.52, tw);
+      ctx.fillStyle = '#8fffb0'; ctx.font = font(10.5, true); ctx.fillText('+' + fmt(inc) + '/s', tx, y + bh * 0.79, tw);
+    } else { ctx.font = font(10.5, true); ctx.fillStyle = '#9fb7cc'; ctx.fillText('🔒 vague ' + unl, tx, y + bh * 0.6, tw); }
+    ctx.globalAlpha = 1;
+    ui.push({ x, y, w: bw, h: bh, fn: () => {
+      if (vsSend(G, VS.bot, k)) { G.texts = G.texts.filter(t => !t.send); G.texts.push({ center: true, send: true, txt: '👹 ' + ET[k].name + ' envoyé · revenu +' + fmt(inc) + '/s', col: '#ff9af0', t: 0, life: 1.4, size: 14 }); }
+    } });
+  });
+  if (land) {
+    const yy = gy + 3 * (bh + gap) + 4;
+    if (yy + 30 < py + ph) { const f = fitLines('Chaque monstre envoyé coûte de l\'or mais augmente ton revenu par seconde. Touche la mini-carte pour voir le terrain du bot.', gw, 4, 11.5, 10); drawLines(f, gx, yy, '#9fb7cc'); }
+  }
+}
+
+
+// bandeau quand on regarde le terrain du bot
+function drawBotView() {
+  const c = VS.ai.cursor, B = VS.bot;
+  if (c && B.time - c.t < 1.6) {
+    const [sx, sy] = S(c.x, c.y), k = (B.time - c.t) / 1.6;
+    ctx.strokeStyle = 'rgba(255,227,107,' + (1 - k) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sx, sy, L.T * (0.4 + k * 0.6), 0, TAU); ctx.stroke();
+    ctx.font = efont(L.T * 0.6); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('👆', sx + L.T * 0.35, sy + L.T * 0.45);
+    ctx.font = font(12, true); ctx.fillStyle = '#ffe36b'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.strokeText(c.txt, sx, sy - L.T * 0.75); ctx.fillText(c.txt, sx, sy - L.T * 0.75);
+  }
+  const y = L.field.y + L.field.h - 40, txt = '👁 Terrain du bot · ❤️ ' + Math.max(0, B.lives) + ' · 💰 ' + Math.floor(B.gold) + ' — touche pour revenir';
+  ctx.font = font(13, true); const w = Math.min(L.field.w - 12, ctx.measureText(txt).width + 26), x = L.field.x + (L.field.w - w) / 2;
+  ctx.fillStyle = 'rgba(70,20,90,0.85)'; rr(x, y, w, 32, 16); ctx.fill(); ctx.strokeStyle = '#ff9af0'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, x + w / 2, y + 17, w - 14);
+  ctx.strokeStyle = 'rgba(255,154,240,0.8)'; ctx.lineWidth = 4; ctx.strokeRect(L.field.x + 2, L.field.y + 2, L.field.w - 4, L.field.h - 4);
+}
+function drawVsOver() {
+  const win = G.vsWin, B = VS.bot;
+  ctx.fillStyle = win ? 'rgba(6,30,12,0.82)' : 'rgba(30,6,6,0.82)'; ctx.fillRect(0, 0, W, H);
+  block(0, 0, W, H);
+  const cx = W / 2; let y = H * 0.22;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = win ? '#8fffb0' : '#ff8a7a'; ctx.font = font(Math.min(34, W / 11), true); ctx.fillText(win ? '🏆 Victoire !' : 'Défaite…', cx, y); y += 42;
+  ctx.fillStyle = '#ffffff'; ctx.font = font(17, true); ctx.fillText((win ? 'Le bastion du bot est tombé' : 'Ton bastion est tombé') + ' · vague ' + G.wave, cx, y, W - 20); y += 34;
+  ctx.font = font(15); ctx.fillStyle = '#cfe3f5';
+  const rows = [['', 'Toi', 'Bot ' + VS_DIFF[VS.diff].name], ['Vies', Math.max(0, G.lives), Math.max(0, B.lives)], ['Monstres envoyés', G.sent, B.sent], ['Revenu', '+' + fmt(G.income) + '/s', '+' + fmt(B.income) + '/s'], ['Tours', G.towers.length, B.towers.length], ['Monstres vaincus', G.kills, B.kills]];
+  for (const r of rows) {
+    ctx.textAlign = 'left'; ctx.fillStyle = '#9fb7cc'; ctx.fillText(r[0], cx - 150, y);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = font(15, !r[0]); ctx.fillText(String(r[1]), cx + 45, y); ctx.fillText(String(r[2]), cx + 120, y); ctx.font = font(15);
+    y += 24;
+  }
+  y += 16;
+  button(cx - 120, y, 240, 52, '↻ Revanche', () => startVersus(G.map, VS.diff), { bg: '#8a3fb5', fs: 17 });
+  button(cx - 120, y + 62, 240, 44, '☰ Menu d\'accueil', () => { menuMap = G.map; leaveVersus(); }, { bg: '#3a5068', fs: 16 });
 }
 
 /* =========================================================
@@ -2270,13 +2663,15 @@ function tap(x, y) {
     if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) { b.fn(); return; }
   }
   if (screen !== 'play') return;
+  if (VS && VS.view === 'bot') { VS.view = 'me'; return; }
   const [lx, ly] = toLogical(x, y);
   if (lx < 0 || ly < 0 || lx > CFG.cols || ly > CFG.rows) { G.sel = null; return; }
   let t = towerAt(lx, ly);
   if (!t) for (const k of [0.45, 0.85]) { const [ax, ay] = toLogical(x, y + k * L.T); const o = towerAt(ax, ay); if (o) { t = o; break; } }
   if (t) { G.sel = G.sel === t ? null : t; G.pickBr = -1; return; }
-  if (G.sel && !G.sel.type && dist(G.sel.x, G.sel.y, lx, ly) < 0.35) { G.sel = null; return; }
+  if (G.sel && !G.sel.type && dist(G.sel.x, G.sel.y, lx, ly) < 0.35) { if (!G.sel.why && G.buildType && G.gold >= TT[G.buildType].cost) { G.dragging = false; doBuild(); } else G.sel = null; return; }
   G.sel = spotAt(lx, ly); G.dragging = true;
+  if (VS) VS.tab = 'build';
 }
 // on peut faire glisser le doigt pour ajuster l'emplacement (aperçu vert ou rouge)
 function dragTo(x, y) {
@@ -2296,16 +2691,16 @@ cv.addEventListener('click', () => { if (fsWanted) doFullscreen(); });
 cv.addEventListener('contextmenu', ev => ev.preventDefault());
 document.addEventListener('fullscreenchange', () => setTimeout(resize, 60));
 window.addEventListener('keydown', ev => {
-  if (screen !== 'play') { if (ev.key === 'Enter' || ev.key === ' ') continueGame(); return; }
+  if (screen !== 'play') { if ((ev.key === 'Enter' || ev.key === ' ') && menuPage === 'home' && !VS) continueGame(); return; }
   if (ev.key === ' ') { ev.preventDefault(); callWave(); }
   else if (ev.key === 'p' || ev.key === 'P') G.paused = !G.paused;
   else if (ev.key === 'f' || ev.key === 'F') G.speed = G.speed === 3 ? 1 : G.speed + 1;
-  else if (ev.key === 'Escape') { if (G.sel) G.sel = null; else quitToMenu(); }
+  else if (ev.key === 'Escape') { if (G.sel) G.sel = null; else G.paused = !G.paused; }
 });
 
 // accès pour les tests automatiques
-window.TD = { get G() { return G; }, release, dragTo, placeWhy, newGame, startNew, saveGame, loadSave, restore, quitToMenu, continueGame, tap, build, upgrade, sell, callWave, step, spawnEnemy, draw,
-  setMap, posAt, TT, ET, CFG, MAPS, get PATH_LEN() { return PATH_LEN; }, get BLOCK() { return BLOCK; }, get BRIDGES() { return BRIDGES; }, get screen() { return screen; } };
+window.TD = { get G() { return G; }, set G(v) { G = v; }, get VS() { return VS; }, startVersus, vsSend, vsStep, botThink, leaveVersus, set menuPage(v) { menuPage = v; }, get menuPage() { return menuPage; }, set vsDiff(v) { vsDiff = v; }, release, dragTo, placeWhy, newGame, startNew, saveGame, loadSave, restore, quitToMenu, continueGame, tap, build, upgrade, sell, callWave, step, spawnEnemy, draw,
+  setMap, posAt, TT, ET, CFG, MAPS, get PATH_LEN() { return PATH_LEN; }, get BLOCK() { return BLOCK; }, get BRIDGES() { return BRIDGES; }, get screen() { return screen; }, L, S };
 
 try { const s = loadSave(); if (s && s.map) menuMap = s.map; } catch (e) { }
 setMap(menuMap);
