@@ -2000,10 +2000,6 @@ function draw() {
   }
   drawHud();
   drawCtrl();
-  if (G.paused && screen === 'play') {
-    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(L.ox, L.oy, L.gw, L.gh);
-    ctx.fillStyle = '#fff'; ctx.font = font(26, true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('PAUSE', L.ox + L.gw / 2, L.oy + 30);
-  }
   if (screen === 'play' && !G.sel && G.wave === 0) {
     if (!G.towers.length) hint('① Touche une case d\'herbe pour construire');
     else hint('② Prêt ? Lance la vague 1 en bas');
@@ -2014,6 +2010,18 @@ function draw() {
   }
   if (screen === 'play' && G.sel) { if (G.sel.type) drawTowerPanel(G.sel); else drawBuildPanel(); }
   if (screen === 'over') drawOver();
+  if (G.paused && screen === 'play') drawPauseMenu();
+}
+// menu de pause : reprendre, ou quitter en sauvegardant la partie
+function drawPauseMenu() {
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, W, H); block(0, 0, W, H);
+  const pw = Math.min(320, W - 40), ph = 214, px = (W - pw) / 2, py = Math.max(10, (H - ph) / 2);
+  panelBg(px, py, pw, ph);
+  ctx.fillStyle = '#ffe36b'; ctx.font = font(26, true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('Pause', px + pw / 2, py + 32);
+  ctx.fillStyle = '#b9c6d3'; ctx.font = font(13); ctx.fillText('Vague ' + G.wave + ' · ' + MAP.name, px + pw / 2, py + 58);
+  button(px + 20, py + 78, pw - 40, 52, '▶ Reprendre', () => { G.paused = false; }, { bg: '#2fa84f' });
+  button(px + 20, py + 142, pw - 40, 52, '💾 Quitter et sauvegarder', () => { G.paused = false; quitToMenu(); }, { bg: '#3a5068' });
 }
 
 /* =========================================================
