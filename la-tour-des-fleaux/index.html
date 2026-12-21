@@ -2412,7 +2412,7 @@ M2.gob = function (c, R, p, v, o = {}) {
   const hand = side ? arm(0, R * 0.2) : null;
   if (!side) { arm(0, -R * 0.42); }
   const h2 = side ? hand : arm(0.5, R * 0.42);
-  if (v !== 'back') { const [hx2, hy2] = h2; c.save(); c.translate(hx2 + R * 0.04, hy2); c.rotate(Math.PI / 4); c.translate(-hx2 - R * 0.04, -hy2); // lame à 45° vers l'avant (demande de Tristan)
+  if (v !== 'back') { const [hx2, hy2] = h2; c.save(); c.translate(hx2 + R * 0.04, hy2); c.rotate(side ? Math.PI / 4 : 0); c.translate(-hx2 - R * 0.04, -hy2); // lame à 45° de profil seulement (demande de Tristan)
     cel(c, P.poly(c, [[hx2 - R * 0.05, hy2 - R * 0.05], [hx2 + R * 0.1, hy2 - R * 0.62], [hx2 + R * 0.12, hy2 - R * 0.05]]), '#dfe6ee', '#9aa5b3', '#fff', { s: 1, hi: () => c.fillRect(hx2 + R * 0.03, hy2 - R * 0.5, R * 0.03, R * 0.4) });
     cel(c, P.poly(c, [[hx2 - R * 0.12, hy2 - R * 0.06], [hx2 + R * 0.2, hy2 - R * 0.06], [hx2 + R * 0.2, hy2 + R * 0.02], [hx2 - R * 0.12, hy2 + R * 0.02]]), '#7a4a22', '#4b2c10', null, { s: 1 });
     c.restore();
