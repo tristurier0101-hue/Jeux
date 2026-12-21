@@ -488,7 +488,10 @@ const ET = {
             info: 'insensible au froid et au ralentissement' },
   chaman: { name: 'Chaman', hp: 65, spd: 0.9, gold: 8, r: 0.27, col: '#d9a441', dark: '#6b4a10', life: 1, heal: true, shape: 'hat',
             info: 'soigne jusqu\'à 5 monstres autour de lui (5 % des PV)' },
-  boss:   { name: 'Colosse d\'obsidienne', hp: 700, spd: 0.5, gold: 120, r: 0.5, col: '#ff7a2f', dark: '#151017', life: 10, armor: 6, boss: true, shape: 'boss' },
+  boss:   { name: 'Seigneur des Lacets', hp: 700, spd: 0.5, gold: 120, r: 0.48, col: '#c0392b', dark: '#5a120a', life: 10, armor: 6, boss: true, shape: 'boss' },
+  boss3:  { name: 'Reine araignée', art: 'La', hp: 620, spd: 0.62, gold: 120, r: 0.5, col: '#9a5cc0', dark: '#1a0822', life: 10, armor: 5, boss: true, shape: 'boss', info: 'plus rapide, un peu moins solide' },
+  boss4:  { name: 'Spectre de givre', hp: 760, spd: 0.45, gold: 120, r: 0.48, col: '#9fdcff', dark: '#1d3a5c', life: 10, armor: 6, boss: true, slowImm: true, shape: 'boss', info: 'insensible au ralentissement' },
+  boss2:  { name: 'Colosse d\'obsidienne', hp: 700, spd: 0.5, gold: 120, r: 0.5, col: '#ff7a2f', dark: '#151017', life: 10, armor: 6, boss: true, shape: 'boss' },
 };
 for (const k in ET) ET[k].key = k;
 // ÉVOLUTION : toutes les 10 vagues, les monstres changent de génération (11 : casqués, 21 : en armure, 31+ : d'élite)
@@ -641,6 +644,9 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && G &
 /* =========================================================
    VAGUES
    ========================================================= */
+// un boss différent à chaque fois : ils alternent toutes les 5 vagues (demande de Tristan)
+const BOSSES = ['boss2', 'boss', 'boss3', 'boss4']; // vagues 5, 10, 15, 20, puis on recommence
+const bossOf = w => BOSSES[(Math.floor(w / 5) - 1) % BOSSES.length];
 function makeWave(w) {
   const av = UNLOCK.filter(u => w >= u[1]).map(u => u[0]);
   const fresh = UNLOCK.find(u => u[1] === w);
@@ -657,7 +663,7 @@ function makeWave(w) {
     out.push({ t, type: ty, ev });
     t += gap * (ty === 'loup' ? 0.6 : (ty === 'golem' || ty === 'yeti') ? 1.5 : 1) * rand(0.8, 1.2);
   }
-  if (boss) out.push({ t: t + 1.5, type: 'boss', ev: 0 });
+  if (boss) out.push({ t: t + 1.5, type: bossOf(w), ev: 0 });
   return out;
 }
 function canCall() { return screen === 'play' && !G.over && G.pending.length === 0; }
@@ -690,7 +696,7 @@ function startWave() {
     if (fresh) sub += ' · nouveau : ' + ET[fresh[0]].name;
   }
   if (isHorde(w)) sub = 'Horde ! Une foule de monstres de l\'ancienne génération';
-  if (w % 5 === 0) sub = 'Le ' + ET.boss.name + ' arrive !';
+  if (w % 5 === 0) sub = (ET[bossOf(w)].art || 'Le') + ' ' + ET[bossOf(w)].name + ' arrive !';
   G.banner = { txt: 'Vague ' + w, sub, t: 3 };
   saveGame();
 }
@@ -2145,7 +2151,7 @@ const PAL = {
   gob: ['#6cbf4a', '#b4f08c', '#2f6b1f'], loup: ['#a3acb6', '#e3e8ee', '#4a525c'], chauve: ['#8a5cb5', '#c9a2ee', '#3b2050'],
   golem: ['#8d7b68', '#c9b8a3', '#4b3f33'], slime: ['#4fd1c5', '#bdfcf5', '#1d7a72'], mini: ['#8ff3ea', '#e6fffc', '#1d7a72'],
   sala: ['#ff7a2f', '#ffc08a', '#8a2e08'], yeti: ['#eef5ff', '#ffffff', '#8aa3bd'], chaman: ['#d9a441', '#f5d28a', '#6b4a10'],
-  boss: ['#3a3140', '#6d6178', '#151017'],
+  boss: ['#c0392b', '#ff8a7a', '#5a120a'], boss2: ['#3a3140', '#6d6178', '#151017'], boss3: ['#4a1f63', '#9a5cc0', '#1a0822'], boss4: ['#5d8fbf', '#d6f0ff', '#1d3a5c'],
 };
 
 /* ============ STYLE A : cartoon détaillé (de face, regard dans le sens de marche) ============ */
@@ -2261,7 +2267,57 @@ function drawA(c, k, x, y, R, dx, dy, t) {
     c.fillStyle = '#8b5a2b'; c.beginPath(); c.moveTo(x - R * 0.45, y - R * 0.75); c.lineTo(x + R * 0.45, y - R * 0.75); c.lineTo(x + R * 0.38, y - R * 0.05); c.lineTo(x, y + R * 0.2); c.lineTo(x - R * 0.38, y - R * 0.05); c.closePath(); c.fill(); c.stroke();
     c.fillStyle = '#f2e3c0'; c.fillRect(x - R * 0.42, y - R * 0.45, R * 0.84, R * 0.06);
     eye(c, x - R * 0.18, y - R * 0.3, R * 0.1, 0, 0, '#ffe36b', true); eye(c, x + R * 0.18, y - R * 0.3, R * 0.1, 0, 0, '#ffe36b', true);
-  } else if (k === 'boss') { // Colosse d'obsidienne : trapu, fissures de lave, œil unique, gros poings
+  } else if (k === 'boss') {
+    // cape
+    c.fillStyle = '#2a0d33'; c.beginPath(); c.moveTo(x - R * 0.6, y - R * 0.5); c.quadraticCurveTo(x - R * 1.3, y + R * 0.5, x - R * 1.05 + Math.sin(t * 4.7124) * R * 0.08, y + R * 1.05); c.lineTo(x + R * 1.05 + Math.sin(t * 4.7124 + 1) * R * 0.08, y + R * 1.05); c.quadraticCurveTo(x + R * 1.3, y + R * 0.5, x + R * 0.6, y - R * 0.5); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = shade(c, x, y, R, base, li, dk); ell(c, x, y + R * 0.05, R * 0.82, R * 0.9); c.fill(); c.stroke();
+    // armure
+    c.fillStyle = '#3c3f46'; c.beginPath(); c.moveTo(x - R * 0.7, y + R * 0.15); c.quadraticCurveTo(x, y + R * 0.0, x + R * 0.7, y + R * 0.15); c.lineTo(x + R * 0.55, y + R * 0.8); c.quadraticCurveTo(x, y + R * 0.98, x - R * 0.55, y + R * 0.8); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#ffcf3a'; circ(c, x, y + R * 0.45, R * 0.13); c.fill(); c.stroke();
+    for (const s of [-1, 1]) { c.fillStyle = '#5b5f68'; ell(c, x + s * R * 0.75, y + R * 0.05, R * 0.28, R * 0.2); c.fill(); c.stroke(); c.fillStyle = '#ddd'; c.beginPath(); c.moveTo(x + s * R * 0.75, y - R * 0.15); c.lineTo(x + s * R * 0.85, y - R * 0.35); c.lineTo(x + s * R * 0.92, y - R * 0.1); c.fill(); }
+    // cornes
+    for (const s of [-1, 1]) { c.fillStyle = '#efe2c4'; c.beginPath(); c.moveTo(x + s * R * 0.35, y - R * 0.6); c.quadraticCurveTo(x + s * R * 1.1, y - R * 0.8, x + s * R * 0.95, y - R * 1.45); c.quadraticCurveTo(x + s * R * 0.75, y - R * 0.95, x + s * R * 0.15, y - R * 0.8); c.fill(); c.stroke(); }
+    // couronne
+    c.fillStyle = '#ffcf3a'; c.beginPath(); c.moveTo(x - R * 0.4, y - R * 0.72); c.lineTo(x - R * 0.42, y - R * 1.15); c.lineTo(x - R * 0.2, y - R * 0.95); c.lineTo(x, y - R * 1.25); c.lineTo(x + R * 0.2, y - R * 0.95); c.lineTo(x + R * 0.42, y - R * 1.15); c.lineTo(x + R * 0.4, y - R * 0.72); c.closePath(); c.fill(); c.strokeStyle = '#8a5a00'; c.stroke(); c.strokeStyle = dk;
+    c.fillStyle = '#3fa7ff'; circ(c, x, y - R * 0.88, R * 0.07); c.fill();
+    eye(c, x - R * 0.28 + fx * R * 0.06, y - R * 0.35, R * 0.15, 0, 0, '#ffdf3a', true); eye(c, x + R * 0.28 + fx * R * 0.06, y - R * 0.35, R * 0.15, 0, 0, '#ffdf3a', true);
+    c.strokeStyle = '#2a0505'; c.beginPath(); c.moveTo(x - R * 0.5, y - R * 0.55); c.lineTo(x - R * 0.12, y - R * 0.42); c.moveTo(x + R * 0.5, y - R * 0.55); c.lineTo(x + R * 0.12, y - R * 0.42); c.stroke();
+    c.fillStyle = '#2a0505'; c.beginPath(); c.moveTo(x - R * 0.3, y - R * 0.12); c.quadraticCurveTo(x, y + R * 0.05, x + R * 0.3, y - R * 0.12); c.quadraticCurveTo(x, y - R * 0.02, x - R * 0.3, y - R * 0.12); c.fill();
+  } else if (k === 'boss3') { // Reine araignée : abdomen bombé, 8 pattes articulées, couronne d'yeux
+    c.strokeStyle = '#1a0d22';
+    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { // pattes
+      const ph = Math.sin(t * 9.4248 + i * 1.6 + (s > 0 ? Math.PI : 0)) * R * 0.1, ay = y + R * (-0.05 + i * 0.16);
+      const kx = x + s * R * (0.85 + 0.1 * (i % 2)), ky = ay - R * (0.55 - i * 0.12) + ph, fxx = x + s * R * (1.25 - i * 0.08), fy = y + R * (0.75 + i * 0.06);
+      c.lineWidth = lw * 2.2; c.strokeStyle = '#1a0d22'; c.beginPath(); c.moveTo(x + s * R * 0.3, ay); c.lineTo(kx, ky); c.lineTo(fxx, fy); c.stroke();
+      c.lineWidth = lw * 1.1; c.strokeStyle = '#6a3a8a'; c.beginPath(); c.moveTo(x + s * R * 0.3, ay); c.lineTo(kx, ky); c.lineTo(fxx, fy); c.stroke();
+    }
+    c.lineWidth = lw; c.strokeStyle = '#1a0d22';
+    c.fillStyle = shade(c, x, y + R * 0.35, R * 0.85, '#4a1f63', '#9a5cc0', '#1a0822'); ell(c, x, y + R * 0.38, R * 0.78, R * 0.58); c.fill(); c.stroke(); // abdomen
+    c.fillStyle = '#c8ff4a'; c.beginPath(); c.moveTo(x, y + R * 0.12); c.lineTo(x + R * 0.18, y + R * 0.38); c.lineTo(x, y + R * 0.62); c.lineTo(x - R * 0.18, y + R * 0.38); c.closePath(); c.fill(); // sablier
+    c.fillStyle = shade(c, x, y - R * 0.3, R * 0.5, '#5a2a78', '#b07ad6', '#22102e'); ell(c, x, y - R * 0.32, R * 0.48, R * 0.42); c.fill(); c.stroke(); // tête
+    for (const [ex, ey, er] of [[-0.2, -0.38, 0.1], [0.2, -0.38, 0.1], [-0.08, -0.5, 0.065], [0.08, -0.5, 0.065], [-0.32, -0.26, 0.06], [0.32, -0.26, 0.06]]) eye(c, x + (ex + fx * 0.04) * R, y + ey * R, er * R, 0, 0, '#ff3b5c', true);
+    for (const s of [-1, 1]) { c.fillStyle = '#e8e0d0'; c.beginPath(); c.moveTo(x + s * R * 0.08, y - R * 0.05); c.quadraticCurveTo(x + s * R * 0.2, y + R * 0.08, x + s * R * 0.06, y + R * 0.15); c.lineTo(x + s * R * 0.02, y - R * 0.05); c.fill(); c.stroke(); } // crochets
+    c.fillStyle = '#c8ff4a'; c.strokeStyle = '#3d5a00'; c.beginPath(); c.moveTo(x - R * 0.3, y - R * 0.62); for (let i = 0; i <= 4; i++) c.lineTo(x - R * 0.3 + i * R * 0.15, y - R * (i % 2 ? 0.66 : 0.92)); c.lineTo(x + R * 0.3, y - R * 0.62); c.closePath(); c.fill(); c.stroke();
+  } else if (k === 'boss4') { // Spectre de givre : flotte, traîne déchirée, capuche, lame de glace
+    const fl = Math.sin(t * 4.7124) * R * 0.08; y += fl - R * 0.1;
+    c.strokeStyle = '#1b3c5a';
+    c.fillStyle = 'rgba(150,220,255,0.25)'; ell(c, x, y + R * 1.0 - fl, R * 0.7, R * 0.16); c.fill(); // halo au sol
+    // robe en lambeaux
+    c.fillStyle = shade(c, x, y, R, '#5d8fbf', '#d6f0ff', '#1d3a5c'); c.beginPath(); c.moveTo(x - R * 0.45, y - R * 0.55);
+    c.quadraticCurveTo(x - R * 0.95, y + R * 0.2, x - R * 0.8, y + R * 0.95);
+    for (let i = 0; i < 6; i++) { const px = x - R * 0.8 + (i + 0.5) * R * 1.6 / 6, w2 = Math.sin(t * 6 + i) * R * 0.06; c.lineTo(px + w2, y + R * (i % 2 ? 0.75 : 1.05)); }
+    c.lineTo(x + R * 0.8, y + R * 0.95); c.quadraticCurveTo(x + R * 0.95, y + R * 0.2, x + R * 0.45, y - R * 0.55); c.closePath(); c.fill(); c.stroke();
+    // capuche
+    c.fillStyle = shade(c, x, y - R * 0.5, R * 0.6, '#3f6f9f', '#b8e2ff', '#132a44'); c.beginPath(); c.moveTo(x - R * 0.5, y - R * 0.2); c.quadraticCurveTo(x - R * 0.55, y - R * 0.95, x + fx * R * 0.1, y - R * 1.2); c.quadraticCurveTo(x + R * 0.55, y - R * 0.95, x + R * 0.5, y - R * 0.2); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#0a1420'; ell(c, x + fx * R * 0.04, y - R * 0.55, R * 0.3, R * 0.3); c.fill();
+    eye(c, x - R * 0.11 + fx * R * 0.06, y - R * 0.58, R * 0.08, 0, 0, '#7ff6ff', true); eye(c, x + R * 0.11 + fx * R * 0.06, y - R * 0.58, R * 0.08, 0, 0, '#7ff6ff', true);
+    // mains et lame de glace
+    c.save(); c.translate(x + fx * R * 0.75, y + R * 0.05); c.rotate(fx * 0.35);
+    c.fillStyle = '#bff2ff'; c.strokeStyle = '#2a6b8a'; c.beginPath(); c.moveTo(0, R * 0.2); c.lineTo(-R * 0.09, -R * 0.75); c.lineTo(0, -R * 0.98); c.lineTo(R * 0.09, -R * 0.75); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#5d8fbf'; c.fillRect(-R * 0.17, R * 0.12, R * 0.34, R * 0.08); c.restore();
+    // éclats de glace qui tournent
+    for (let i = 0; i < 3; i++) { const a = t * 3 + i * 2.094, px = x + Math.cos(a) * R * 0.95, py = y - R * 0.2 + Math.sin(a) * R * 0.35; c.fillStyle = '#e6fbff'; c.strokeStyle = '#2a6b8a'; c.beginPath(); c.moveTo(px, py - R * 0.14); c.lineTo(px + R * 0.07, py); c.lineTo(px, py + R * 0.14); c.lineTo(px - R * 0.07, py); c.closePath(); c.fill(); c.stroke(); }
+  } else if (k === 'boss2') { // Colosse d'obsidienne : trapu, fissures de lave, œil unique, gros poings
     const pulse = 0.55 + 0.45 * Math.sin(t * 4.7124), lava = 'rgba(255,' + (120 + 80 * pulse | 0) + ',30,1)';
     const rock = (pts, col) => { c.fillStyle = col; c.beginPath(); pts.forEach(([px, py], i) => i ? c.lineTo(x + px * R, y + py * R) : c.moveTo(x + px * R, y + py * R)); c.closePath(); c.fill(); c.stroke(); };
     c.strokeStyle = '#120a10';
@@ -2634,7 +2690,7 @@ function drawPreview(x, y, w, vertical) {
   for (const kk in counts) {
     const [k, evs] = kk.split('|');
     if (!vertical && cx > x + w - 44) break;
-    drawEnemyShape(ET[k], cx + 8, cy, k === 'boss' ? 9 : 7, 1, 0, 0, false, +evs);
+    drawEnemyShape(ET[k], cx + 8, cy, ET[k].boss ? 9 : 7, 1, 0, 0, false, +evs);
     ctx.font = font(12, true); ctx.fillStyle = '#e9f3fb'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillText('×' + counts[kk], cx + 18, cy);
     if (vertical) cy += 20; else cx += 48;
@@ -3111,7 +3167,7 @@ function vsSend(from, to, k) {
   if (!s || from.gold < cost || !sendOpen(from, s)) return false;
   from.gold -= cost; from.income = Math.round((from.income + sendGain(from, s)) * 100) / 100; from.sent++;
   to.sendQ = Math.max(to.time + 0.3, to.sendQ) + VSCFG.sendGap;
-  to.pending.push({ t: to.sendQ, type: k, w, ev: k === 'boss' ? 0 : evOf(w), sent: true });
+  to.pending.push({ t: to.sendQ, type: k, w, ev: ET[k].boss ? 0 : evOf(w), sent: true });
   to.pending.sort((a, b) => a.t - b.t);
   return true;
 }
@@ -3242,7 +3298,7 @@ function drawSendPanel() {
     ctx.fillStyle = ok ? '#3a1f4a' : '#1c2433'; rr(x, y, bw, bh, 8); ctx.fill();
     ctx.strokeStyle = ok ? '#b05ad8' : '#2f3a4a'; ctx.lineWidth = 1.5; ctx.stroke();
     ctx.globalAlpha = open ? (ok ? 1 : 0.55) : 0.35;
-    const r = Math.min(bh * 0.2, 11) * (k === 'boss' ? 1.2 : 1);
+    const r = Math.min(bh * 0.2, 11) * (ET[k] && ET[k].boss ? 1.2 : 1);
     drawEnemyShape(ET[k], x + r + 6, y + bh / 2, r, 1, 0, G.time * 3 + i, false, evOf(Math.max(1, VS.bot.wave)));
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     const tx = x + 2 * r + 10, tw = bw - (tx - x) - 3;
