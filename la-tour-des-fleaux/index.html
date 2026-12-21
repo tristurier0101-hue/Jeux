@@ -774,6 +774,7 @@ function setLang(l) { SET.lang = l; saveSet(); TRC.clear(); document.title = tr(
   const nm = n => NM[n] !== undefined ? NM[n] : tr(n);
   const X = Object.assign({}, NM, {
     // accueil et menus
+    'La Tour des Fléaux': 'Scourge Tower', 'La Tour des Fléaux – Tower defense': 'Scourge Tower – Tower defense',
     'Tower defense · 12 tours · 36 spécialisations': 'Tower defense · 12 towers · 36 specializations',
     '🛡 Jouer solo': '🛡 Play solo', '🤖 Jouer contre un bot': '🤖 Play vs a bot', '📖 Bestiaire': '📖 Bestiary', '🏰 Les tours': '🏰 Towers',
     '⛶ Plein écran': '⛶ Fullscreen', '⤢ Quitter le plein écran': '⤢ Exit fullscreen', '⚙️ Paramètres': '⚙️ Settings', '← Retour': '← Back',
