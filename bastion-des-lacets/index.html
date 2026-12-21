@@ -391,7 +391,7 @@ let W = 0, H = 0, DPR = 1;
 const L = {};
 let mapCache = null, bridgeCache = null;
 function resize() {
-  DPR = Math.min(2, window.devicePixelRatio || 1);
+  DPR = Math.min(3, window.devicePixelRatio || 1); // pleine résolution de l'écran (net sur les téléphones à ~2,8)
   W = window.innerWidth; H = window.innerHeight;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   layout();
