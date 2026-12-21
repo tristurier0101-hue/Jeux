@@ -66,7 +66,20 @@ const MAPS = [
     theme: { g1: '#2f5f52', g2: '#336657', d1: '#4a8a6f', d2: '#244a40', edge: '#4a3520', road: '#8a6a40', dot: 'rgba(50,30,10,0.35)' } },
 ];
 const PSTEP = 0.05;            // pas d'échantillonnage du chemin (en cases)
-let MAP = MAPS[0], P = [], PATH_LEN = 0, TUN = [], BRIDGES = [], BLOCK = new Set();
+let MAP = MAPS[0], P = [], PATH_LEN = 0, TUN = [], BRIDGES = [], BLOCK = new Set(), CBLOCK = new Set();
+// placement libre : une tour (rayon ~0,35 case) se pose n'importe où, sauf sur le chemin, une autre tour, le décor ou le château
+const PLACE = { road: 0.8, tower: 0.86, decor: 0.75, portal: 1.0, margin: 0.42 };
+function placeWhy(x, y, ignore) {
+  if (x < PLACE.margin || y < PLACE.margin || x > CFG.cols - PLACE.margin || y > CFG.rows - PLACE.margin) return 'Trop près du bord';
+  for (let i = 0; i < P.length; i += 2) if (Math.abs(P[i].x - x) < PLACE.road && Math.abs(P[i].y - y) < PLACE.road && dist(P[i].x, P[i].y, x, y) < PLACE.road) return 'Trop près du chemin';
+  if (dist(P[0].x, P[0].y, x, y) < PLACE.portal) return 'Trop près du portail';
+  for (const [k, l] of [[0, 0], [0.3, 0.3], [-0.3, 0.3], [0.3, -0.3], [-0.3, -0.3]]) if (CBLOCK.has(Math.floor(x + k) + ',' + Math.floor(y + l))) return 'Trop près du château';
+  for (const d of MAP.decor) if (dist(d[0] + 0.5, d[1] + 0.5, x, y) < PLACE.decor) return 'Le décor gêne';
+  if (G) for (const t of G.towers) if (t !== ignore && dist(t.x, t.y, x, y) < PLACE.tower) return 'Trop près d\'une tour';
+  return '';
+}
+function towerAt(x, y) { let best = null, bd = 0.5; for (const t of G.towers) { const d = dist(t.x, t.y, x, y); if (d < bd) { bd = d; best = t; } } return best; }
+function spotAt(x, y) { return { c: x - 0.5, r: y - 0.5, x, y, why: placeWhy(x, y) }; }
 
 function catmull(pts) { // courbe lisse qui passe par les points
   const out = [];
@@ -143,10 +156,11 @@ function setMap(id) {
     }
   }
   MAP.decor.forEach(d => BLOCK.add(d[0] + ',' + d[1]));
+  CBLOCK = new Set();
   { const [cx, cy, k] = MAP.castle; // cases sous le château
     for (let c = 0; c < CFG.cols; c++) for (let r = 0; r < CFG.rows; r++) {
       const dx = c + 0.5 - cx, dy = r + 0.5 - cy;
-      if ((Math.abs(dx) < 1.3 && Math.abs(dy) < 1.3) || (dx + dy > -3.2 && dx + dy < 0 && Math.abs(dx - dy) < 1.6)) BLOCK.add(c + ',' + r);
+      if ((Math.abs(dx) < 1.3 && Math.abs(dy) < 1.3) || (dx + dy > -3.2 && dx + dy < 0 && Math.abs(dx - dy) < 1.6)) { BLOCK.add(c + ',' + r); CBLOCK.add(c + ',' + r); }
     } }
   mapCache = null;
 }
@@ -691,7 +705,7 @@ function mkTower(type, c, r) {
 }
 function build(c, r, type) {
   const T = TT[type];
-  if (G.gold < T.cost || G.occ.has(c + ',' + r) || BLOCK.has(c + ',' + r)) return false;
+  if (G.gold < T.cost || G.occ.has(c + ',' + r) || placeWhy(c + 0.5, r + 0.5)) return false;
   G.gold -= T.cost;
   const t = mkTower(type, c, r);
   G.towers.push(t); G.occ.set(c + ',' + r, t);
@@ -1921,10 +1935,9 @@ function draw() {
   if (G.sel && screen === 'play') {
     if (G.sel.type) drawRange(G.sel.x, G.sel.y, rangeOf(G.sel), G.sel.type === 'totem' ? 'rgba(255,150,230,0.14)' : null);
     else {
-      const p = [S(G.sel.c, G.sel.r), S(G.sel.c + 1, G.sel.r), S(G.sel.c + 1, G.sel.r + 1), S(G.sel.c, G.sel.r + 1)];
-      ctx.fillStyle = 'rgba(255,227,107,0.25)'; ctx.strokeStyle = '#ffe36b'; ctx.lineWidth = 2.5;
-      ctx.beginPath(); p.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill(); ctx.stroke();
-      if (G.buildType) { const s0 = TT[G.buildType].base; if (s0.range) drawRange(G.sel.c + 0.5, G.sel.r + 0.5, s0.range); }
+      ISO.ellipseG(ctx, G.sel.x, G.sel.y, 0.36); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.fillStyle = G.sel.why ? 'rgba(255,70,60,0.45)' : 'rgba(90,230,110,0.45)'; ctx.strokeStyle = G.sel.why ? '#ff5a4a' : '#7dff8a'; ctx.lineWidth = 2.5; ctx.fill(); ctx.stroke();
+      if (G.buildType && !G.sel.why) { const s0 = TT[G.buildType].base; if (s0.range) drawRange(G.sel.x, G.sel.y, s0.range); }
     }
   }
   for (const z of G.zones) {
@@ -2008,7 +2021,7 @@ function draw() {
     ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.font = font(14, true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('📱↻ Tourne ton téléphone pour une carte plus grande', W / 2, Math.min(H - 24, L.ctrl.y + 130));
   }
-  if (screen === 'play' && G.sel) { if (G.sel.type) drawTowerPanel(G.sel); else drawBuildPanel(); }
+  if (screen === 'play' && G.sel) { if (G.sel.type) drawTowerPanel(G.sel); else if (!G.sel.why && !G.dragging) drawBuildPanel(); }
   if (screen === 'over') drawOver();
   if (G.paused && screen === 'play') drawPauseMenu();
 }
@@ -2037,17 +2050,27 @@ function tap(x, y) {
   let hitT = null;
   for (const tw of G.towers) { const [sx, sy] = S(tw.x, tw.y); if (Math.abs(x - sx) < L.T * 0.4 && y < sy + L.T * 0.2 && y > sy - L.T * 0.95 && (!hitT || tw.x + tw.y > hitT.x + hitT.y)) hitT = tw; }
   if (hitT) { G.sel = G.sel === hitT ? null : hitT; G.pickBr = -1; return; }
-  const [lx, ly] = toLogical(x, y), c = Math.floor(lx), r = Math.floor(ly);
-  if (c < 0 || r < 0 || c >= CFG.cols || r >= CFG.rows) { G.sel = null; return; }
-  const t = G.occ.get(c + ',' + r);
+  const [lx, ly] = toLogical(x, y);
+  if (lx < 0 || ly < 0 || lx > CFG.cols || ly > CFG.rows) { G.sel = null; return; }
+  const t = towerAt(lx, ly);
   if (t) { G.sel = G.sel === t ? null : t; G.pickBr = -1; return; }
-  if (BLOCK.has(c + ',' + r)) { G.sel = null; return; }
-  if (G.sel && !G.sel.type && G.sel.c === c && G.sel.r === r) { G.sel = null; return; }
-  G.sel = { c, r };
+  if (G.sel && !G.sel.type && dist(G.sel.x, G.sel.y, lx, ly) < 0.35) { G.sel = null; return; }
+  G.sel = spotAt(lx, ly); G.dragging = true;
+}
+// on peut faire glisser le doigt pour ajuster l'emplacement (aperçu vert ou rouge)
+function dragTo(x, y) {
+  if (!G || !G.dragging || !G.sel || G.sel.type) return;
+  const [lx, ly] = toLogical(x, y); G.sel = spotAt(Math.max(0, Math.min(CFG.cols, lx)), Math.max(0, Math.min(CFG.rows, ly)));
+}
+function release() {
+  if (!G || !G.dragging) return; G.dragging = false;
+  if (G.sel && !G.sel.type && G.sel.why) { addText(G.sel.x, G.sel.y - 0.3, G.sel.why, '#ff7a6a', 1.4, 0.36); G.sel = null; }
 }
 cv.addEventListener('pointerdown', ev => { ev.preventDefault(); tap(ev.clientX, ev.clientY); });
 // le plein écran doit être demandé quand le doigt se lève (règle des navigateurs)
-cv.addEventListener('pointerup', () => { if (fsWanted) doFullscreen(); });
+cv.addEventListener('pointerup', () => { release(); if (fsWanted) doFullscreen(); });
+cv.addEventListener('pointermove', ev => { if (G && G.dragging) dragTo(ev.clientX, ev.clientY); });
+cv.addEventListener('pointercancel', () => release());
 cv.addEventListener('click', () => { if (fsWanted) doFullscreen(); });
 cv.addEventListener('contextmenu', ev => ev.preventDefault());
 document.addEventListener('fullscreenchange', () => setTimeout(resize, 60));
@@ -2060,7 +2083,7 @@ window.addEventListener('keydown', ev => {
 });
 
 // accès pour les tests automatiques
-window.TD = { get G() { return G; }, newGame, startNew, saveGame, loadSave, restore, quitToMenu, continueGame, tap, build, upgrade, sell, callWave, step,
+window.TD = { get G() { return G; }, release, dragTo, placeWhy, newGame, startNew, saveGame, loadSave, restore, quitToMenu, continueGame, tap, build, upgrade, sell, callWave, step,
   setMap, posAt, TT, ET, CFG, MAPS, get PATH_LEN() { return PATH_LEN; }, get BLOCK() { return BLOCK; }, get BRIDGES() { return BRIDGES; }, get screen() { return screen; } };
 
 try { const s = loadSave(); if (s && s.map) menuMap = s.map; } catch (e) { }
