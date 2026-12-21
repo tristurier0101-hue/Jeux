@@ -487,8 +487,8 @@ const ET = {
   yeti:   { name: 'Yéti', hp: 110, spd: 0.8, gold: 7, r: 0.33, col: '#eef5ff', dark: '#6f8aa6', life: 2, slowImm: true, armor: 2, shape: 'round',
             info: 'insensible au froid et au ralentissement' },
   chaman: { name: 'Chaman', hp: 65, spd: 0.9, gold: 8, r: 0.27, col: '#d9a441', dark: '#6b4a10', life: 1, heal: true, shape: 'hat',
-            info: 'soigne les monstres autour de lui' },
-  boss:   { name: 'Seigneur des Lacets', hp: 700, spd: 0.5, gold: 120, r: 0.48, col: '#c0392b', dark: '#5a120a', life: 10, armor: 6, boss: true, shape: 'boss' },
+            info: 'soigne jusqu\'à 5 monstres autour de lui (5 % des PV)' },
+  boss:   { name: 'Colosse d\'obsidienne', hp: 700, spd: 0.5, gold: 120, r: 0.5, col: '#ff7a2f', dark: '#151017', life: 10, armor: 6, boss: true, shape: 'boss' },
 };
 for (const k in ET) ET[k].key = k;
 // ÉVOLUTION : toutes les 10 vagues, les monstres changent de génération (11 : casqués, 21 : en armure, 31+ : d'élite)
@@ -645,7 +645,7 @@ function makeWave(w) {
   const av = UNLOCK.filter(u => w >= u[1]).map(u => u[0]);
   const fresh = UNLOCK.find(u => u[1] === w);
   const main = fresh ? fresh[0] : pick(av);
-  const boss = w % 10 === 0, horde = isHorde(w);
+  const boss = w % 5 === 0, horde = isHorde(w); // boss toutes les 5 vagues (demande de Tristan)
   let n = 6 + Math.floor(w * 1.4);
   if (boss) n = Math.floor(n * 0.6);
   if (horde) n = Math.floor(n * 2.2);
@@ -690,7 +690,7 @@ function startWave() {
     if (fresh) sub += ' · nouveau : ' + ET[fresh[0]].name;
   }
   if (isHorde(w)) sub = 'Horde ! Une foule de monstres de l\'ancienne génération';
-  if (w % 10 === 0) sub = 'Le ' + ET.boss.name + ' arrive !';
+  if (w % 5 === 0) sub = 'Le ' + ET.boss.name + ' arrive !';
   G.banner = { txt: 'Vague ' + w, sub, t: 3 };
   saveGame();
 }
@@ -715,12 +715,13 @@ function spawnEnemy(type, w, d, ev, r) {
   const b = ET[type];
   if (ev == null) ev = b.boss ? 0 : evOf(w);
   const em = (1 + 0.2 * ev) * (isHorde(w) && !b.boss ? 0.6 : 1); // horde : nombreux mais plus fragiles
-  const m = hpMul(w) * (MAP.hp || 1) * (b.boss ? 1 + 0.5 * (w / 10 - 1) : 1) * em;
+  const bf = w % 10 === 5 ? 0.6 : 1; // boss des vagues 5, 15, 25… : version plus légère
+  const m = hpMul(w) * (MAP.hp || 1) * (b.boss ? (1 + 0.5 * (w / 10 - 1)) * bf : 1) * em;
   const e = {
     type, b, w, d: d || 0, hp: b.hp * m, maxHp: b.hp * m,
     spd: b.spd * (1 + Math.min(0.3, w * 0.004)),
-    armor: (b.armor ? b.armor + Math.floor(w / 8) : 0) + ev, ev, arrowImm: type === 'golem' && ev >= 1,
-    gold: Math.round(b.gold * (1 + CFG.goldGrowth * (w - 1)) * em),
+    armor: (b.boss ? Math.min(b.armor, 2 + Math.floor(w / 5)) + Math.floor(w / 8) : b.armor ? b.armor + Math.floor(w / 8) : 0) + ev, life: b.boss && w % 10 === 5 ? 6 : b.life, ev, arrowImm: type === 'golem' && ev >= 1,
+    gold: Math.round(b.gold * (1 + CFG.goldGrowth * (w - 1)) * em * (b.boss && w % 10 === 5 ? 0.6 : 1)),
     slowAmt: 0, slowT: 0, stunT: 0, burn: 0, burnT: 0, burnSrc: null, burnHoly: false, poison: [],
     brittle: 0, mark: 0, markT: 0, pvuln: 0,
     flash: 0, healCd: 2.5, immT: 0, anim: Math.random() * 10, alive: true, x: 0, y: 0, dx: 1, dy: 0, tun: false,
@@ -813,13 +814,14 @@ function updateEnemies(dt) {
       e.healCd -= dt;
       if (e.healCd <= 0) {
         e.healCd = 2.5;
-        for (const o of G.enemies) if (o.alive && o !== e && dist(o.x, o.y, e.x, e.y) < 1.6) o.hp = Math.min(o.maxHp, o.hp + o.maxHp * 0.08);
+        G.enemies.filter(o => o.alive && o !== e && o.hp < o.maxHp && dist(o.x, o.y, e.x, e.y) < 1.6).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp).slice(0, 5)
+          .forEach(o => { o.hp = Math.min(o.maxHp, o.hp + o.maxHp * 0.05); }); // 5 % des PV, 5 ennemis au plus (les plus blessés)
         G.fx.push({ kind: 'ring', x: e.x, y: e.y, r0: 0.2, r1: 1.6, t: 0, life: 0.5, col: '#9dff8a' });
       }
     }
     if (e.d >= routeLen(e)) {
       e.alive = false;
-      G.lives -= e.b.life; G.hurtFlash = 0.4;
+      G.lives -= e.life || e.b.life; G.hurtFlash = 0.4;
       enemyGone(e);
       if (G.lives <= 0) { gameOver(); return; }
       continue;
@@ -2145,7 +2147,7 @@ const PAL = {
   gob: ['#6cbf4a', '#b4f08c', '#2f6b1f'], loup: ['#a3acb6', '#e3e8ee', '#4a525c'], chauve: ['#8a5cb5', '#c9a2ee', '#3b2050'],
   golem: ['#8d7b68', '#c9b8a3', '#4b3f33'], slime: ['#4fd1c5', '#bdfcf5', '#1d7a72'], mini: ['#8ff3ea', '#e6fffc', '#1d7a72'],
   sala: ['#ff7a2f', '#ffc08a', '#8a2e08'], yeti: ['#eef5ff', '#ffffff', '#8aa3bd'], chaman: ['#d9a441', '#f5d28a', '#6b4a10'],
-  boss: ['#c0392b', '#ff8a7a', '#5a120a'],
+  boss: ['#3a3140', '#6d6178', '#151017'],
 };
 
 /* ============ STYLE A : cartoon détaillé (de face, regard dans le sens de marche) ============ */
@@ -2261,22 +2263,41 @@ function drawA(c, k, x, y, R, dx, dy, t) {
     c.fillStyle = '#8b5a2b'; c.beginPath(); c.moveTo(x - R * 0.45, y - R * 0.75); c.lineTo(x + R * 0.45, y - R * 0.75); c.lineTo(x + R * 0.38, y - R * 0.05); c.lineTo(x, y + R * 0.2); c.lineTo(x - R * 0.38, y - R * 0.05); c.closePath(); c.fill(); c.stroke();
     c.fillStyle = '#f2e3c0'; c.fillRect(x - R * 0.42, y - R * 0.45, R * 0.84, R * 0.06);
     eye(c, x - R * 0.18, y - R * 0.3, R * 0.1, 0, 0, '#ffe36b', true); eye(c, x + R * 0.18, y - R * 0.3, R * 0.1, 0, 0, '#ffe36b', true);
-  } else if (k === 'boss') {
-    // cape
-    c.fillStyle = '#2a0d33'; c.beginPath(); c.moveTo(x - R * 0.6, y - R * 0.5); c.quadraticCurveTo(x - R * 1.3, y + R * 0.5, x - R * 1.05 + Math.sin(t * 4.7124) * R * 0.08, y + R * 1.05); c.lineTo(x + R * 1.05 + Math.sin(t * 4.7124 + 1) * R * 0.08, y + R * 1.05); c.quadraticCurveTo(x + R * 1.3, y + R * 0.5, x + R * 0.6, y - R * 0.5); c.closePath(); c.fill(); c.stroke();
-    c.fillStyle = shade(c, x, y, R, base, li, dk); ell(c, x, y + R * 0.05, R * 0.82, R * 0.9); c.fill(); c.stroke();
-    // armure
-    c.fillStyle = '#3c3f46'; c.beginPath(); c.moveTo(x - R * 0.7, y + R * 0.15); c.quadraticCurveTo(x, y + R * 0.0, x + R * 0.7, y + R * 0.15); c.lineTo(x + R * 0.55, y + R * 0.8); c.quadraticCurveTo(x, y + R * 0.98, x - R * 0.55, y + R * 0.8); c.closePath(); c.fill(); c.stroke();
-    c.fillStyle = '#ffcf3a'; circ(c, x, y + R * 0.45, R * 0.13); c.fill(); c.stroke();
-    for (const s of [-1, 1]) { c.fillStyle = '#5b5f68'; ell(c, x + s * R * 0.75, y + R * 0.05, R * 0.28, R * 0.2); c.fill(); c.stroke(); c.fillStyle = '#ddd'; c.beginPath(); c.moveTo(x + s * R * 0.75, y - R * 0.15); c.lineTo(x + s * R * 0.85, y - R * 0.35); c.lineTo(x + s * R * 0.92, y - R * 0.1); c.fill(); }
-    // cornes
-    for (const s of [-1, 1]) { c.fillStyle = '#efe2c4'; c.beginPath(); c.moveTo(x + s * R * 0.35, y - R * 0.6); c.quadraticCurveTo(x + s * R * 1.1, y - R * 0.8, x + s * R * 0.95, y - R * 1.45); c.quadraticCurveTo(x + s * R * 0.75, y - R * 0.95, x + s * R * 0.15, y - R * 0.8); c.fill(); c.stroke(); }
-    // couronne
-    c.fillStyle = '#ffcf3a'; c.beginPath(); c.moveTo(x - R * 0.4, y - R * 0.72); c.lineTo(x - R * 0.42, y - R * 1.15); c.lineTo(x - R * 0.2, y - R * 0.95); c.lineTo(x, y - R * 1.25); c.lineTo(x + R * 0.2, y - R * 0.95); c.lineTo(x + R * 0.42, y - R * 1.15); c.lineTo(x + R * 0.4, y - R * 0.72); c.closePath(); c.fill(); c.strokeStyle = '#8a5a00'; c.stroke(); c.strokeStyle = dk;
-    c.fillStyle = '#3fa7ff'; circ(c, x, y - R * 0.88, R * 0.07); c.fill();
-    eye(c, x - R * 0.28 + fx * R * 0.06, y - R * 0.35, R * 0.15, 0, 0, '#ffdf3a', true); eye(c, x + R * 0.28 + fx * R * 0.06, y - R * 0.35, R * 0.15, 0, 0, '#ffdf3a', true);
-    c.strokeStyle = '#2a0505'; c.beginPath(); c.moveTo(x - R * 0.5, y - R * 0.55); c.lineTo(x - R * 0.12, y - R * 0.42); c.moveTo(x + R * 0.5, y - R * 0.55); c.lineTo(x + R * 0.12, y - R * 0.42); c.stroke();
-    c.fillStyle = '#2a0505'; c.beginPath(); c.moveTo(x - R * 0.3, y - R * 0.12); c.quadraticCurveTo(x, y + R * 0.05, x + R * 0.3, y - R * 0.12); c.quadraticCurveTo(x, y - R * 0.02, x - R * 0.3, y - R * 0.12); c.fill();
+  } else if (k === 'boss') { // Colosse d'obsidienne : trapu, fissures de lave, œil unique, gros poings
+    const pulse = 0.55 + 0.45 * Math.sin(t * 4.7124), lava = 'rgba(255,' + (120 + 80 * pulse | 0) + ',30,1)';
+    const rock = (pts, col) => { c.fillStyle = col; c.beginPath(); pts.forEach(([px, py], i) => i ? c.lineTo(x + px * R, y + py * R) : c.moveTo(x + px * R, y + py * R)); c.closePath(); c.fill(); c.stroke(); };
+    c.strokeStyle = '#120a10';
+    // jambes trapues
+    for (const s of [-1, 1]) { const up = s * step > 0 ? -0.08 : 0; rock([[s * 0.25, 0.55], [s * 0.62, 0.55], [s * 0.66, 0.98 + up], [s * 0.2, 0.98 + up]], '#2b2430'); }
+    // pics de cristal dans le dos
+    for (const [px, h, col] of [[-0.7, 0.75, '#6a3fb5'], [-0.35, 1.05, '#8a5cdc'], [0.35, 1.05, '#8a5cdc'], [0.7, 0.75, '#6a3fb5']]) rock([[px - 0.14, -0.45], [px + 0.05 * Math.sign(px), -0.45 - h], [px + 0.14, -0.45]], col);
+    // corps : gros bloc de roche noire
+    const body = [[-0.95, -0.45], [-0.55, -0.75], [0.55, -0.75], [0.95, -0.45], [0.8, 0.62], [-0.8, 0.62]];
+    c.fillStyle = shade(c, x, y, R * 1.1, '#3a3140', '#6d6178', '#151017'); c.beginPath(); body.forEach(([px, py], i) => i ? c.lineTo(x + px * R, y + py * R) : c.moveTo(x + px * R, y + py * R)); c.closePath(); c.fill(); c.stroke();
+    // facettes
+    c.fillStyle = 'rgba(255,255,255,0.08)'; c.beginPath(); c.moveTo(x - R * 0.55, y - R * 0.75); c.lineTo(x - R * 0.1, y - R * 0.75); c.lineTo(x - R * 0.35, y - R * 0.2); c.lineTo(x - R * 0.85, y - R * 0.4); c.closePath(); c.fill();
+    // fissures de lave
+    c.save(); c.shadowColor = '#ff6a1a'; c.shadowBlur = R * 0.35 * pulse; c.strokeStyle = lava; c.lineWidth = lw * 1.3;
+    c.beginPath(); c.moveTo(x - R * 0.7, y - R * 0.3); c.lineTo(x - R * 0.45, y - R * 0.05); c.lineTo(x - R * 0.55, y + R * 0.3); c.lineTo(x - R * 0.3, y + R * 0.55);
+    c.moveTo(x + R * 0.75, y - R * 0.2); c.lineTo(x + R * 0.5, y + R * 0.1); c.lineTo(x + R * 0.6, y + R * 0.45);
+    c.moveTo(x - R * 0.15, y + R * 0.2); c.lineTo(x + R * 0.1, y + R * 0.35); c.lineTo(x - R * 0.05, y + R * 0.6); c.stroke();
+    // cœur de lave
+    c.fillStyle = lava; c.beginPath(); c.moveTo(x, y + R * 0.02); c.lineTo(x + R * 0.16, y + R * 0.18); c.lineTo(x, y + R * 0.36); c.lineTo(x - R * 0.16, y + R * 0.18); c.closePath(); c.fill(); c.restore();
+    // tête enfoncée entre les épaules, un seul œil
+    rock([[-0.32, -0.62], [-0.22, -0.98], [0.22, -0.98], [0.32, -0.62]], '#2b2430');
+    for (const s of [-1, 1]) rock([[s * 0.2, -0.95], [s * 0.42, -1.25], [s * 0.3, -0.9]], '#d8cfe6'); // petites cornes
+    c.fillStyle = '#120a10'; ell(c, x + fx * R * 0.04, y - R * 0.8, R * 0.17, R * 0.12); c.fill();
+    eye(c, x + fx * R * 0.04, y - R * 0.8, R * 0.13, 0, 0, '#ffe04a', true);
+    // épaulières et gros poings qui se balancent
+    for (const s of [-1, 1]) {
+      rock([[s * 0.6, -0.78], [s * 1.12, -0.62], [s * 1.18, -0.3], [s * 0.82, -0.28]], '#4a3f52');
+      const sw = s * step * R * 0.08, fxp = x + s * R * 1.08, fyp = y + R * 0.38 + sw;
+      c.fillStyle = '#2b2430'; c.fillRect(fxp - R * 0.12, y - R * 0.3, R * 0.24, fyp - (y - R * 0.3)); c.strokeRect(fxp - R * 0.12, y - R * 0.3, R * 0.24, fyp - (y - R * 0.3));
+      c.fillStyle = shade(c, fxp, fyp, R * 0.3, '#3a3140', '#6d6178', '#151017'); ell(c, fxp, fyp, R * 0.3, R * 0.26); c.fill(); c.stroke();
+      c.save(); c.shadowColor = '#ff6a1a'; c.shadowBlur = R * 0.2; c.strokeStyle = lava; c.lineWidth = lw; c.beginPath(); c.moveTo(fxp - R * 0.15, fyp - R * 0.05); c.lineTo(fxp + R * 0.12, fyp + R * 0.08); c.stroke(); c.restore();
+    }
+    // couronne de pierre sur la tête
+    c.fillStyle = '#ffcf3a'; c.strokeStyle = '#8a5a00'; c.beginPath(); c.moveTo(x - R * 0.2, y - R * 0.97); c.lineTo(x - R * 0.14, y - R * 1.18); c.lineTo(x - R * 0.05, y - R * 1.04); c.lineTo(x, y - R * 1.24); c.lineTo(x + R * 0.05, y - R * 1.04); c.lineTo(x + R * 0.14, y - R * 1.18); c.lineTo(x + R * 0.2, y - R * 0.97); c.closePath(); c.fill(); c.stroke();
   }
 }
 
