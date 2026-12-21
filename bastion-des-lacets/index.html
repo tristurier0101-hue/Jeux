@@ -373,6 +373,12 @@ const ET = {
   boss:   { name: 'Seigneur des Lacets', hp: 700, spd: 0.5, gold: 120, r: 0.48, col: '#c0392b', dark: '#5a120a', life: 10, armor: 6, boss: true, shape: 'boss' },
 };
 for (const k in ET) ET[k].key = k;
+// ÉVOLUTION : toutes les 10 vagues, les monstres changent de génération (11 : casqués, 21 : en armure, 31+ : d'élite)
+const EV_NAME = ['', 'casqué', 'en armure', "d'élite"];
+const EV_MAX = 3;
+const evOf = w => Math.min(EV_MAX, Math.floor((w - 1) / 10));
+const isHorde = w => w >= 17 && w % 10 === 7; // vagues 17, 27, 37… : horde de la génération précédente
+const evName = (k, ev) => ET[k].name + (ev ? ' ' + EV_NAME[ev] : '');
 const UNLOCK = [['gob', 1], ['loup', 3], ['chauve', 5], ['golem', 6], ['slime', 8], ['sala', 11], ['yeti', 13], ['chaman', 15]];
 const hpMul = w => Math.pow(CFG.hpGrowth, w - 1) * (1 + CFG.hpLinear * (w - 1));
 
@@ -466,7 +472,7 @@ function serialize() {
     waveLeft: G.waveLeft, waveTotal: G.waveTotal, pending: G.pending, next: G.next,
     towers: G.towers.map(t => ({ type: t.type, c: t.c, r: t.r, lvl: t.lvl, br: t.br, invested: t.invested, mode: t.mode, dmgDone: t.dmgDone, cd: t.cd })),
     enemies: G.enemies.filter(e => e.alive).map(e => ({
-      type: e.type, w: e.w, d: e.d, hp: e.hp, maxHp: e.maxHp, spd: e.spd, armor: e.armor, gold: e.gold,
+      type: e.type, w: e.w, ev: e.ev, d: e.d, hp: e.hp, maxHp: e.maxHp, spd: e.spd, armor: e.armor, gold: e.gold,
       slowAmt: e.slowAmt, slowT: e.slowT, stunT: e.stunT, burn: e.burn, burnT: e.burnT, burnSrc: idx(e.burnSrc), burnHoly: !!e.burnHoly, healCd: e.healCd,
       brittle: e.brittle, mark: e.mark, markT: e.markT, pvuln: e.pvuln,
       poison: e.poison.map(p => ({ dps: p.dps, t: p.t, src: idx(p.src) })),
@@ -494,7 +500,7 @@ function restore(s) {
   }
   const tw = i => G.towers[i] || null;
   for (const o of s.enemies) {
-    const e = spawnEnemy(o.type, o.w, o.d);
+    const e = spawnEnemy(o.type, o.w, o.d, o.ev);
     Object.assign(e, { hp: o.hp, maxHp: o.maxHp, spd: o.spd, armor: o.armor, gold: o.gold, slowAmt: o.slowAmt, slowT: o.slowT, stunT: o.stunT || 0,
                        burn: o.burn, burnT: o.burnT, burnSrc: tw(o.burnSrc), burnHoly: !!o.burnHoly, healCd: o.healCd, brittle: o.brittle || 0, mark: o.mark || 0,
                        markT: o.markT || 0, pvuln: o.pvuln || 0, poison: o.poison.map(p => ({ dps: p.dps, t: p.t, src: tw(p.src) })) });
@@ -518,17 +524,19 @@ function makeWave(w) {
   const av = UNLOCK.filter(u => w >= u[1]).map(u => u[0]);
   const fresh = UNLOCK.find(u => u[1] === w);
   const main = fresh ? fresh[0] : pick(av);
-  const boss = w % 10 === 0;
+  const boss = w % 10 === 0, horde = isHorde(w);
   let n = 6 + Math.floor(w * 1.4);
   if (boss) n = Math.floor(n * 0.6);
-  const gap = Math.max(0.28, 0.85 - w * 0.01);
+  if (horde) n = Math.floor(n * 2.2);
+  const gap = Math.max(0.28, 0.85 - w * 0.01) * (horde ? 0.55 : 1);
+  const ev = horde ? Math.max(0, evOf(w) - 1) : evOf(w);
   const out = []; let t = 0;
   for (let i = 0; i < n; i++) {
-    const ty = Math.random() < 0.55 ? main : pick(av);
-    out.push({ t, type: ty });
+    const ty = Math.random() < (horde ? 0.7 : 0.55) ? main : pick(av);
+    out.push({ t, type: ty, ev });
     t += gap * (ty === 'loup' ? 0.6 : (ty === 'golem' || ty === 'yeti') ? 1.5 : 1) * rand(0.8, 1.2);
   }
-  if (boss) out.push({ t: t + 1.5, type: 'boss' });
+  if (boss) out.push({ t: t + 1.5, type: 'boss', ev: 0 });
   return out;
 }
 function canCall() { return screen === 'play' && !G.over && G.pending.length === 0; }
@@ -547,7 +555,7 @@ function startWave() {
   const w = ++G.wave;
   const list = G.next;
   const t0 = G.time + 0.4;
-  for (const s of list) G.pending.push({ t: t0 + s.t, type: s.type, w });
+  for (const s of list) G.pending.push({ t: t0 + s.t, type: s.type, w, ev: s.ev });
   G.pending.sort((a, b) => a.t - b.t);
   G.waveLeft[w] = list.length; G.waveTotal[w] = list.length;
   G.breakT = -1;
@@ -555,6 +563,12 @@ function startWave() {
   const fresh = UNLOCK.find(u => u[1] === w);
   let sub = '';
   if (fresh) sub = 'Nouveau : ' + ET[fresh[0]].name + (ET[fresh[0]].info ? ' (' + ET[fresh[0]].info + ')' : '');
+  if (w > 10 && w % 10 === 1 && evOf(w) > evOf(w - 1)) {
+    sub = 'Évolution ! Les monstres sont ' + (evOf(w) === 1 ? 'casqués' : EV_NAME[evOf(w)]) + ' (plus solides)';
+    if (evOf(w) === 1) sub += ' · golems insensibles aux flèches';
+    if (fresh) sub += ' · nouveau : ' + ET[fresh[0]].name;
+  }
+  if (isHorde(w)) sub = 'Horde ! Une foule de monstres de l\'ancienne génération';
   if (w % 10 === 0) sub = 'Le ' + ET.boss.name + ' arrive !';
   G.banner = { txt: 'Vague ' + w, sub, t: 3 };
   saveGame();
@@ -576,14 +590,16 @@ function floatCenter(txt, col) { G.texts.push({ center: true, txt, col, t: 0, li
 /* =========================================================
    ENNEMIS
    ========================================================= */
-function spawnEnemy(type, w, d) {
+function spawnEnemy(type, w, d, ev) {
   const b = ET[type];
-  const m = hpMul(w) * (MAP.hp || 1) * (b.boss ? 1 + 0.5 * (w / 10 - 1) : 1);
+  if (ev == null) ev = b.boss ? 0 : evOf(w);
+  const em = (1 + 0.2 * ev) * (isHorde(w) && !b.boss ? 0.6 : 1); // horde : nombreux mais plus fragiles
+  const m = hpMul(w) * (MAP.hp || 1) * (b.boss ? 1 + 0.5 * (w / 10 - 1) : 1) * em;
   const e = {
     type, b, w, d: d || 0, hp: b.hp * m, maxHp: b.hp * m,
     spd: b.spd * (1 + Math.min(0.3, w * 0.004)),
-    armor: b.armor ? b.armor + Math.floor(w / 8) : 0,
-    gold: Math.round(b.gold * (1 + CFG.goldGrowth * (w - 1))),
+    armor: (b.armor ? b.armor + Math.floor(w / 8) : 0) + ev, ev, arrowImm: type === 'golem' && ev >= 1,
+    gold: Math.round(b.gold * (1 + CFG.goldGrowth * (w - 1)) * em),
     slowAmt: 0, slowT: 0, stunT: 0, burn: 0, burnT: 0, burnSrc: null, burnHoly: false, poison: [],
     brittle: 0, mark: 0, markT: 0, pvuln: 0,
     flash: 0, healCd: 2.5, immT: 0, anim: Math.random() * 10, alive: true, x: 0, y: 0, dx: 1, dy: 0, tun: false,
@@ -610,6 +626,7 @@ function vulnMul(e) {
 function hurt(e, amt, kind, src, ap, holy) {
   if (!e.alive || amt <= 0) return 0;
   if (kind === 'fire' && e.b.fireImm && !holy) { immune(e); return 0; }
+  if (e.arrowImm && src && src.type === 'archer') { immune(e); return 0; }
   if (kind === 'phys' && e.armor > 0) {
     const a = Math.max(0, e.armor - (ap || 0));
     amt = Math.max(amt * 0.3, amt - a);
@@ -649,8 +666,8 @@ function kill(e) {
   }
   if (e.b.split) {
     G.waveLeft[e.w] += 2;
-    spawnEnemy(e.b.split, e.w, Math.max(0, e.d - 0.25));
-    spawnEnemy(e.b.split, e.w, Math.min(PATH_LEN - 0.1, e.d + 0.2));
+    spawnEnemy(e.b.split, e.w, Math.max(0, e.d - 0.25), e.ev);
+    spawnEnemy(e.b.split, e.w, Math.min(PATH_LEN - 0.1, e.d + 0.2), e.ev);
   }
   enemyGone(e);
 }
@@ -993,7 +1010,7 @@ function step(dt) {
   G.time += dt;
   while (G.pending.length && G.pending[0].t <= G.time) {
     const s = G.pending.shift();
-    spawnEnemy(s.type, s.w, 0);
+    spawnEnemy(s.type, s.w, 0, s.ev);
   }
   updateTowers(dt);
   updateProjs(dt);
@@ -1370,23 +1387,64 @@ function drawA(c, k, x, y, R, dx, dy, t) {
 
 
   const FR = 16, PER = 4 / 3, cache = new Map();
-  function sprite(k, R, fx, f, flash) {
-    const Rd = Math.max(3, Math.round(R * DPR * 2) / 2), key = k + '|' + Rd + '|' + fx + '|' + f + '|' + (flash ? 1 : 0);
+  // ancrage de la tête (unités de R) : x (vers l'avant), y, demi-largeur du casque
+  const HEAD = { gob: [0.1, -0.62, 0.62], loup: [0.55, -0.6, 0.4], chauve: [0, -0.52, 0.5], golem: [0.05, -0.82, 0.62], slime: [0.05, -0.72, 0.55],
+    mini: [0.05, -0.72, 0.55], sala: [0.7, -0.3, 0.36], yeti: [0.08, -0.62, 0.48], chaman: [0, -0.72, 0.46] };
+  const ARM = { gob: [[0.68, 0.38, 0.27, 0.2, 's']], golem: [[0.98, -0.25, 0.34, 0.24, 's']], yeti: [[0.9, -0.02, 0.3, 0.22, 's']],
+    chaman: [[0.48, -0.02, 0.22, 0.16, 's']], loup: [[-0.1, 0.0, 0.5, 0.28, 'b']], sala: [[-0.05, -0.15, 0.45, 0.25, 'b']], chauve: [[0, 0.32, 0.3, 0.2, 'b']] };
+  function gear(c, k, x, y, R, fx, ev, t) {
+    const h = HEAD[k]; if (!h || !ev) return;
+    const hx = x + h[0] * R * fx, hy = y + h[1] * R, hw = h[2] * R, lw = Math.max(1, R * 0.09);
+    const gold = ev >= 3, steel = gold ? ['#fff3b0', '#e0a92a', '#7a5208'] : ['#f1f5f9', '#9aa6b2', '#3c4652'];
+    c.lineJoin = 'round'; c.lineWidth = lw; c.strokeStyle = steel[2];
+    if (ev >= 2) { // plaques d'armure (épaulières ou plastron selon le monstre)
+      const P = ARM[k] || [];
+      for (const [dx, dy, rx, ry, kind] of P) {
+        const list = kind === 's' ? [-1, 1] : [fx];
+        for (const s of list) {
+          const sx = x + s * dx * R, sy = y + dy * R;
+          c.fillStyle = shade(c, sx, sy, rx * R, steel[1], steel[0], steel[2]);
+          c.beginPath(); c.ellipse(sx, sy, rx * R, ry * R, kind === 's' ? s * 0.35 : 0, Math.PI, TAU); c.closePath(); c.fill(); c.stroke();
+          c.fillStyle = steel[2]; for (const o of [-0.45, 0, 0.45]) { circ(c, sx + o * rx * R, sy - ry * R * 0.35, R * 0.035); c.fill(); }
+        }
+      }
+    }
+    // casque : dôme + bandeau + nasal
+    const g = c.createLinearGradient(hx, hy - hw, hx, hy + hw * 0.2); g.addColorStop(0, steel[0]); g.addColorStop(0.5, steel[1]); g.addColorStop(1, steel[2]);
+    c.fillStyle = g; c.beginPath(); c.ellipse(hx, hy, hw, hw * 0.78, 0, Math.PI, TAU); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = steel[1]; c.beginPath(); c.roundRect(hx - hw * 1.05, hy - hw * 0.12, hw * 2.1, hw * 0.28, hw * 0.1); c.fill(); c.stroke();
+    c.fillStyle = steel[2]; for (const s of [-0.7, -0.25, 0.25, 0.7]) { circ(c, hx + s * hw, hy + hw * 0.02, hw * 0.05); c.fill(); }
+    c.fillStyle = steel[1]; c.beginPath(); c.roundRect(hx + fx * hw * 0.25 - hw * 0.08, hy + hw * 0.1, hw * 0.16, hw * 0.45, hw * 0.05); c.fill(); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,0.55)'; c.beginPath(); c.ellipse(hx - hw * 0.35, hy - hw * 0.45, hw * 0.22, hw * 0.1, -0.5, 0, TAU); c.fill();
+    if (ev >= 2) { // panache
+      const wv = Math.sin(t * 9.4248) * hw * 0.12;
+      c.fillStyle = gold ? '#3fa7ff' : '#d63b3b'; c.strokeStyle = gold ? '#1d4f8a' : '#7a1515';
+      c.beginPath(); c.moveTo(hx - fx * hw * 0.1, hy - hw * 0.75); c.quadraticCurveTo(hx - fx * hw * 0.9 + wv, hy - hw * 1.55, hx - fx * hw * 1.5 + wv, hy - hw * 0.95);
+      c.quadraticCurveTo(hx - fx * hw * 0.8, hy - hw * 1.05, hx + fx * hw * 0.2, hy - hw * 0.7); c.closePath(); c.fill(); c.stroke();
+    }
+    if (gold) { c.fillStyle = '#e74c3c'; c.strokeStyle = '#7a1515'; c.beginPath(); c.moveTo(hx, hy - hw * 0.5); c.lineTo(hx + hw * 0.14, hy - hw * 0.3); c.lineTo(hx, hy - hw * 0.1); c.lineTo(hx - hw * 0.14, hy - hw * 0.3); c.closePath(); c.fill(); c.stroke(); }
+  }
+  function sprite(k, R, fx, f, flash, ev) {
+    ev = ev || 0;
+    const Rd = Math.max(3, Math.round(R * DPR * 2) / 2), key = k + '|' + Rd + '|' + fx + '|' + f + '|' + (flash ? 1 : 0) + '|' + ev;
     let s = cache.get(key); if (s) return s;
     if (cache.size > 900) cache.clear();
     const S = Math.ceil(Rd * 2.3) * 2, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
-    drawA(g, k, S / 2, S / 2, Rd, fx, 0, f / FR * PER);
+    const tt = f / FR * PER;
+    if (ev >= 3) { const a = g.createRadialGradient(S / 2, S / 2, Rd * 0.3, S / 2, S / 2, Rd * 1.25); a.addColorStop(0, 'rgba(255,215,80,0.55)'); a.addColorStop(1, 'rgba(255,215,80,0)'); g.fillStyle = a; g.fillRect(0, 0, S, S); }
+    drawA(g, k, S / 2, S / 2, Rd, fx, 0, tt);
+    gear(g, k, S / 2, S / 2 - (Math.abs(Math.sin(tt * 9.4248)) * Rd * 0.06), Rd, fx, ev, tt);
     if (flash) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillRect(0, 0, S, S); }
     s = { c, S }; cache.set(key, s); return s;
   }
-  function draw(k, x, y, R, fx, anim, flash) {
-    const f = Math.floor(((anim % PER) + PER) % PER / PER * FR) % FR, s = sprite(k, R, fx, f, flash), d = s.S / DPR;
+  function draw(k, x, y, R, fx, anim, flash, ev) {
+    const f = Math.floor(((anim % PER) + PER) % PER / PER * FR) % FR, s = sprite(k, R, fx, f, flash, ev), d = s.S / DPR;
     ctx.drawImage(s.c, x - d / 2, y - d / 2, d, d);
   }
   return { draw, clear: () => cache.clear() };
 })();
-function drawEnemyShape(b, sx, sy, R, dirx, diry, anim, flash) {
-  MON.draw(b.key, sx, sy, R, dirx < 0 ? -1 : 1, anim, flash);
+function drawEnemyShape(b, sx, sy, R, dirx, diry, anim, flash, ev) {
+  MON.draw(b.key, sx, sy, R, dirx < 0 ? -1 : 1, anim, flash, ev);
 }
 function drawEnemy(e) {
   const T = L.T, [sx, sy0] = S(e.x, e.y), R = e.b.r * T;
@@ -1396,7 +1454,7 @@ function drawEnemy(e) {
   ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(sx, sy0 + R * 0.7, R * 0.9, R * 0.35, 0, 0, TAU); ctx.fill();
   const [dx, dy] = L.trans ? [e.dy, e.dx] : [e.dx, e.dy];
   if (dx > 0.2) e.face = 1; else if (dx < -0.2) e.face = -1; else if (!e.face) e.face = 1;
-  drawEnemyShape(e.b, sx, sy, R, e.face, 0, e.anim, e.flash > 0);
+  drawEnemyShape(e.b, sx, sy, R, e.face, 0, e.anim, e.flash > 0, e.ev);
   if (e.stunT > 0) { ctx.fillStyle = '#ffe36b'; for (let k = 0; k < 3; k++) { const a = e.anim * 6 + k * 2.1; ctx.beginPath(); ctx.arc(sx + Math.cos(a) * R * 0.8, sy - R * 1.1 + Math.sin(a) * R * 0.25, R * 0.12, 0, TAU); ctx.fill(); } }
   if (e.slowT > 0 && !e.b.slowImm) { ctx.strokeStyle = 'rgba(170,230,255,0.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx, sy, R + 3, 0, TAU); ctx.stroke(); }
   if (e.markT > 0) { ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx, sy, R + 5, 0, TAU); ctx.moveTo(sx - R - 8, sy); ctx.lineTo(sx - R + 1, sy); ctx.moveTo(sx + R + 8, sy); ctx.lineTo(sx + R - 1, sy); ctx.stroke(); }
@@ -1645,14 +1703,15 @@ function waveLabel() {
 }
 function drawPreview(x, y, w, vertical) {
   const counts = {};
-  for (const s of G.next) counts[s.type] = (counts[s.type] || 0) + 1;
-  ctx.font = font(12, true); ctx.fillStyle = '#9fb7cc'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText('Vague ' + (G.wave + 1) + ' :', x, y);
+  for (const s of G.next) { const k = s.type + '|' + (s.ev || 0); counts[k] = (counts[k] || 0) + 1; }
+  ctx.font = font(12, true); ctx.fillStyle = isHorde(G.wave + 1) ? '#ff9a6a' : '#9fb7cc'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText((isHorde(G.wave + 1) ? 'Horde ' : 'Vague ') + (G.wave + 1) + ' :', x, y);
   let cx = x + (vertical ? 0 : 74), cy = y + (vertical ? 22 : 0);
-  for (const k in counts) {
-    drawEnemyShape(ET[k], cx + 8, cy, k === 'boss' ? 9 : 7, 1, 0, 0, false);
+  for (const kk in counts) {
+    const [k, evs] = kk.split('|'), k2 = kk;
+    drawEnemyShape(ET[k], cx + 8, cy, k === 'boss' ? 9 : 7, 1, 0, 0, false, +evs);
     ctx.font = font(12, true); ctx.fillStyle = '#e9f3fb'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText('×' + counts[k], cx + 19, cy);
+    ctx.fillText('×' + counts[k2], cx + 19, cy);
     if (vertical) { cy += 20; } else { cx += 52; if (cx > x + w - 40) break; }
   }
 }
