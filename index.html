@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0f1a28">
 <title>Mes jeux</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="claude:search" content="Page d'accueil qui regroupe cinq petits jeux pour téléphone : un tower defense (en 2D et en vue isométrique), un jeu de plateforme, un labyrinthe à bille piloté par l'inclinaison et un jeu de survie contre des virus. Chaque carte permet de lancer le jeu ou de copier son lien.">
 <style>
   :root{color-scheme:dark}
@@ -36,13 +39,14 @@
   <p class="sub">Touche « Jouer » pour lancer un jeu, ou « Copier le lien » pour le coller dans Chrome.</p>
   <div id="list"></div>
   <section class="help">
-    <h2>Garder cette page sur ton téléphone</h2>
+    <h2>Installer « Mes jeux » comme une appli</h2>
+    <p><button id="install" class="play" type="button" hidden>📲 Installer l'appli</button></p>
     <ol>
-      <li>Ouvre cette page dans Chrome (ou Brave).</li>
+      <li>Ouvre cette page dans Chrome.</li>
       <li>Touche le menu ⋮ en haut à droite.</li>
-      <li>Choisis « Ajouter à l'écran d'accueil », puis « Ajouter ».</li>
+      <li>Choisis « Installer l'application » (ou « Ajouter à l'écran d'accueil »).</li>
     </ol>
-    <p>Une icône « Mes jeux » apparaît alors à côté de tes applis.</p>
+    <p>L'appli se met à jour toute seule : elle charge toujours la dernière version des jeux.</p>
   </section>
 </main>
 <script>
@@ -55,6 +59,12 @@
     { name: 'Bille Gyro', desc: 'Labyrinthe à bille : incline ton téléphone pour la guider.', url: BASE + 'bille-gyro/', art: 'https://claude.ai/artifact/KfP1HkXdhTFCihpAAGwKiG' },
     { name: 'Sentier des Brumes', desc: 'Aventure en plateforme : sauts, monstres et checkpoints.', url: BASE + 'sentier-des-brumes/', art: 'https://claude.ai/artifact/SfD6xLRFzS2zAN4Y4maS1y' },
   ];
+  // Appli installable : service worker + bouton d'installation
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  let deferred = null; const ib = document.getElementById('install');
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; ib.hidden = false; });
+  ib.addEventListener('click', async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; ib.hidden = true; });
+  addEventListener('appinstalled', () => { ib.hidden = true; });
   const list = document.getElementById('list');
   GAMES.forEach((g, i) => {
     const c = document.createElement('section'); c.className = 'card';
