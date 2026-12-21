@@ -107,7 +107,7 @@ const PLACE = { road: 0.8, tower: 0.86, decor: 0.75, portal: 1.0, margin: 0.12, 
 // cases rondes prédéfinies (demande de Tristan) : nid d'abeille le plus serré possible, calculé pour chaque carte
 let SLOTS = [], SLOT_CALC = false;
 function computeSlots() {
-  SLOT_CALC = true; const sp = 0.88, dy = sp * 0.866; let best = [];
+  SLOT_CALC = true; const sp = 0.46, dy = sp * 0.866; let best = []; // cases serrées qui se chevauchent
   const okAt = (x, y) => { if (placeWhy(x, y)) return false;
     const [cx, cy, k] = MAP.castle, dx = x - cx, ddy = y - cy; if (Math.abs(dx) < 1.8 * k && ddy > -2.1 * k && ddy < 1.1 * k) return false; // pas sur le château
     for (const z of ZONES) if (z.t === 'plateau' && dist(x, y, z.c[0], z.c[1]) < z.c[2] + 0.45) return false; return true; };
@@ -120,7 +120,7 @@ function computeSlots() {
   for (const z of ZONES) if (z.t === 'plateau') best.push({ x: z.c[0], y: z.c[1], plat: true }); // un socle au centre de chaque plateau
   SLOT_CALC = false; SLOTS = best;
 }
-const slotFree = q => !G || !G.towers.some(t => dist(t.x, t.y, q.x, q.y) < 0.6);
+const slotFree = q => !G || !G.towers.some(t => dist(t.x, t.y, q.x, q.y) < PLACE.tower - 0.05); // une tour posée efface les cases qui la croisent
 function nearestSlot(x, y, r) { let b = null, bd = r; for (const q of SLOTS) { const d = dist(q.x, q.y, x, y); if (d < bd && slotFree(q)) { bd = d; b = q; } } return b; }
 function placeWhy(x, y, ignore) {
   if (!SLOT_CALC && SLOTS.length && !SLOTS.some(q => Math.abs(q.x - x) < 0.02 && Math.abs(q.y - y) < 0.02)) return 'Pose la tour sur une case ronde';
@@ -1596,15 +1596,12 @@ function drawAmbient(under) {
 
 /* ---------- socles ronds, visibles seulement pendant le placement d'une tour ---------- */
 function drawSlots(T) {
-  if (!SLOTS.length) return; const r = T * 0.36;
-  for (const q of SLOTS) { if (!slotFree(q)) continue; const [sx, sy] = S(q.x, q.y);
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(sx + 1, sy + 3, r, r * 0.9, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#8e887c'; ctx.beginPath(); ctx.arc(sx, sy, r, 0, TAU); ctx.fill();
-    ctx.fillStyle = q.plat ? '#d9c98a' : '#b9b2a4'; ctx.beginPath(); ctx.arc(sx, sy - 1, r * 0.82, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(90,84,74,0.6)'; ctx.lineWidth = 1; ctx.beginPath();
-    for (let k = 0; k < 6; k++) { const a = k * TAU / 6; ctx.moveTo(sx + Math.cos(a) * r * 0.45, sy - 1 + Math.sin(a) * r * 0.45); ctx.lineTo(sx + Math.cos(a) * r * 0.82, sy - 1 + Math.sin(a) * r * 0.82); }
-    ctx.moveTo(sx + r * 0.45, sy - 1); ctx.arc(sx, sy - 1, r * 0.45, 0, TAU); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.arc(sx - r * 0.25, sy - r * 0.3, r * 0.25, 0, TAU); ctx.fill(); }
+  if (!SLOTS.length) return; const r = T * 0.36, free = SLOTS.filter(slotFree);
+  ctx.beginPath(); for (const q of free) { const [sx, sy] = S(q.x, q.y); ctx.moveTo(sx + r, sy); ctx.arc(sx, sy, r, 0, TAU); }
+  ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.beginPath(); for (const q of free) { const [sx, sy] = S(q.x, q.y); ctx.moveTo(sx + 2, sy); ctx.arc(sx, sy, 2, 0, TAU); }
+  ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fill();
+  for (const q of free) if (q.plat) { const [sx, sy] = S(q.x, q.y); ctx.strokeStyle = '#ffe36b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx, sy, r, 0, TAU); ctx.stroke(); }
 }
 /* ---------- petites bêtes rares : 1 ou 2 passages par vague ---------- */
 // sauterelle (prairie), lézard (désert), grenouille (marais), poisson (eau), aigle (montagne), poisson de lave (volcan)
