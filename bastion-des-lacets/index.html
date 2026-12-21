@@ -104,19 +104,38 @@ const PSTEP = 0.05;            // pas d'échantillonnage du chemin (en cases)
 let MAP = MAPS[0], P = [], PATH_LEN = 0, TUN = [], BRIDGES = [], BLOCK = new Set(), CBLOCK = new Set();
 // placement libre : une tour (rayon ~0,35 case) se pose n'importe où, sauf sur le chemin, une autre tour, le décor ou le château
 const PLACE = { road: 0.8, tower: 0.86, decor: 0.75, portal: 1.0, margin: 0.12, top: 0.45 }; // bord haut de l'écran : marge plus grande (le haut de la tour passerait sous la barre)
+// cases rondes prédéfinies (demande de Tristan) : nid d'abeille le plus serré possible, calculé pour chaque carte
+let SLOTS = [], SLOT_CALC = false;
+function computeSlots() {
+  SLOT_CALC = true; const sp = 0.88, dy = sp * 0.866; let best = [];
+  const okAt = (x, y) => { if (placeWhy(x, y)) return false;
+    const [cx, cy, k] = MAP.castle, dx = x - cx, ddy = y - cy; if (Math.abs(dx) < 1.8 * k && ddy > -2.1 * k && ddy < 1.1 * k) return false; // pas sur le château
+    for (const z of ZONES) if (z.t === 'plateau' && dist(x, y, z.c[0], z.c[1]) < z.c[2] + 0.45) return false; return true; };
+  for (const ox of [0, 0.15, 0.3, 0.45]) for (const oy of [0, 0.2, 0.4, 0.6]) for (const rot of [0, 1]) {
+    const out = [];
+    if (!rot) { for (let r = 0; r * dy < 16.5; r++) for (let x = ox + (r % 2 ? sp / 2 : 0); x < 11; x += sp) { const y = oy + r * dy; if (okAt(x, y)) out.push({ x, y }); } }
+    else { for (let c = 0; c * dy < 11.5; c++) for (let y = oy + (c % 2 ? sp / 2 : 0); y < 16; y += sp) { const x = ox + c * dy; if (okAt(x, y)) out.push({ x, y }); } }
+    if (out.length > best.length) best = out;
+  }
+  for (const z of ZONES) if (z.t === 'plateau') best.push({ x: z.c[0], y: z.c[1], plat: true }); // un socle au centre de chaque plateau
+  SLOT_CALC = false; SLOTS = best;
+}
+const slotFree = q => !G || !G.towers.some(t => dist(t.x, t.y, q.x, q.y) < 0.6);
+function nearestSlot(x, y, r) { let b = null, bd = r; for (const q of SLOTS) { const d = dist(q.x, q.y, x, y); if (d < bd && slotFree(q)) { bd = d; b = q; } } return b; }
 function placeWhy(x, y, ignore) {
-  const mx = L.trans ? PLACE.top : PLACE.margin, my = L.trans ? PLACE.margin : PLACE.top;
+  if (!SLOT_CALC && SLOTS.length && !SLOTS.some(q => Math.abs(q.x - x) < 0.02 && Math.abs(q.y - y) < 0.02)) return 'Pose la tour sur une case ronde';
+  const mx = SLOT_CALC ? PLACE.top : L.trans ? PLACE.top : PLACE.margin, my = SLOT_CALC ? PLACE.top : L.trans ? PLACE.margin : PLACE.top;
   if (x < mx || y < my || x > CFG.cols - PLACE.margin || y > CFG.rows - PLACE.margin) return 'Trop près du bord';
   for (const Q of (PIECES.length ? PIECES : [P])) if (nearPiece(Q, x, y, PLACE.road)) return 'Trop près du chemin';
   for (const R of (ROUTES.length ? ROUTES : [{ P }])) if (dist(R.P[0].x, R.P[0].y, x, y) < PLACE.portal) return 'Trop près du portail';
   { const z = zoneAt(x, y, 0.2); if (z && ZONE_WHY[z.t]) return ZONE_WHY[z.t]; }
   for (const [k, l] of [[0, 0], [0.3, 0.3], [-0.3, 0.3], [0.3, -0.3], [-0.3, -0.3]]) if (CBLOCK.has(Math.floor(x + k) + ',' + Math.floor(y + l))) return 'Trop près du château';
   for (const d of MAP.decor) if (dist(d[0] + 0.5, d[1] + 0.5, x, y) < PLACE.decor) return 'Le décor gêne';
-  if (G) for (const t of G.towers) if (t !== ignore && dist(t.x, t.y, x, y) < PLACE.tower) return 'Trop près d\'une tour';
+  if (G && !SLOT_CALC) for (const t of G.towers) if (t !== ignore && dist(t.x, t.y, x, y) < PLACE.tower - 0.05) return 'Case déjà prise';
   return '';
 }
 function towerAt(x, y) { let best = null, bd = 0.5; for (const t of G.towers) { const d = dist(t.x, t.y, x, y); if (d < bd) { bd = d; best = t; } } return best; }
-function spotAt(x, y) { return { c: x - 0.5, r: y - 0.5, x, y, why: placeWhy(x, y) }; }
+function spotAt(x, y) { const q = SLOTS.length ? nearestSlot(x, y, 0.8) : null; if (q) { x = q.x; y = q.y; } else if (SLOTS.length) return { c: x - 0.5, r: y - 0.5, x, y, why: 'Touche une case ronde' }; return { c: x - 0.5, r: y - 0.5, x, y, why: placeWhy(x, y) }; }
 
 function catmull(pts) { // courbe lisse qui passe par les points
   const out = [];
@@ -234,6 +253,7 @@ function setMap(id) {
   for (let k = 1; k < ROUTES.length; k++) ROUTES[k].TUN = new Array(ROUTES[k].P.length).fill(false);
   for (const r of ROUTES) { const k = Math.max(0, r.P.findIndex(q => q.x >= 0.5 && q.y >= 0.5 && q.x <= CFG.cols - 0.5 && q.y <= CFG.rows - 0.5)); r.sd = k * PSTEP; }
   SPAWN_D = ROUTES[0].sd;
+  SLOTS = [];
   // cases bloquées par le chemin et le décor
   BLOCK = new Set();
   for (const Q of PIECES) for (const p of Q) {
@@ -250,6 +270,7 @@ function setMap(id) {
       const dx = c + 0.5 - cx, dy = r + 0.5 - cy;
       if (Math.abs(dx) < 1.2 * k && dy > -1.6 * k && dy < 0.8 * k) { BLOCK.add(c + ',' + r); CBLOCK.add(c + ',' + r); }
     } }
+  computeSlots();
   mapCache = null;
 }
 // itinéraire d'un monstre : au hasard sur une fourche ; 2e portail pour les envois (et 1 vague sur 5 en solo)
@@ -1573,6 +1594,18 @@ function drawAmbient(under) {
   ctx.restore();
 }
 
+/* ---------- socles ronds, visibles seulement pendant le placement d'une tour ---------- */
+function drawSlots(T) {
+  if (!SLOTS.length) return; const r = T * 0.36;
+  for (const q of SLOTS) { if (!slotFree(q)) continue; const [sx, sy] = S(q.x, q.y);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(sx + 1, sy + 3, r, r * 0.9, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#8e887c'; ctx.beginPath(); ctx.arc(sx, sy, r, 0, TAU); ctx.fill();
+    ctx.fillStyle = q.plat ? '#d9c98a' : '#b9b2a4'; ctx.beginPath(); ctx.arc(sx, sy - 1, r * 0.82, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(90,84,74,0.6)'; ctx.lineWidth = 1; ctx.beginPath();
+    for (let k = 0; k < 6; k++) { const a = k * TAU / 6; ctx.moveTo(sx + Math.cos(a) * r * 0.45, sy - 1 + Math.sin(a) * r * 0.45); ctx.lineTo(sx + Math.cos(a) * r * 0.82, sy - 1 + Math.sin(a) * r * 0.82); }
+    ctx.moveTo(sx + r * 0.45, sy - 1); ctx.arc(sx, sy - 1, r * 0.45, 0, TAU); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.arc(sx - r * 0.25, sy - r * 0.3, r * 0.25, 0, TAU); ctx.fill(); }
+}
 /* ---------- petites bêtes rares : 1 ou 2 passages par vague ---------- */
 // sauterelle (prairie), lézard (désert), grenouille (marais), poisson (eau), aigle (montagne), poisson de lave (volcan)
 const CRIT_OF = { meadow: 'hopper', desert: 'lizard', marsh: 'frog', lake: 'fish', snow: 'eagle', ash: 'lavafish' };
@@ -2441,7 +2474,7 @@ function buildDesc(D) { return D.desc + ' Au niveau 2 : 3 voies au choix.'; }
 function canBuildHere() { return G.sel && !G.sel.type && !G.sel.why && !G.dragging; }
 function doBuild() {
   if (!canBuildHere() || !G.buildType || G.gold < TT[G.buildType].cost) return;
-  if (build(G.sel.c, G.sel.r, G.buildType)) G.sel = null;
+  build(G.sel.c, G.sel.r, G.buildType); // build() sélectionne la nouvelle tour : le panneau montre ses améliorations
 }
 function drawBuildPanel() {
   const { px, py, pw, ph } = panelRect(), land = isLand();
@@ -2472,7 +2505,7 @@ function drawBuildPanel() {
   if (!D) lab = 'Choisis\nune tour';
   else if (!ok) lab = 'Pas assez\nd\'or (' + D.cost + ')';
   else if (G.sel && !G.sel.type && G.sel.why) lab = 'Place\ninterdite';
-  else if (!here) lab = 'Touche\nl\'herbe';
+  else if (!here) lab = 'Touche\nune case';
   else { lab = 'Construire\n💰' + D.cost; en = true; }
   button(btnX, btnY, btnW, btnH, lab, doBuild, { disabled: !en, bg: '#21a35a', fs: land ? 16 : 14 });
   // fiche de la tour choisie
@@ -2493,7 +2526,7 @@ function drawBuildPanel() {
     bar3('Portée', D.rate[1], px + pad + third + 8, yb, third, '#5ab8ff');
     bar3('Cadence', D.rate[2], px + pad + 2 * (third + 8), yb, third, '#ffd84a');
   } else {
-    const f = fitLines('Choisis une tour ci-dessus, puis touche l\'herbe sur la carte : le rond vert montre la place. Touche « Construire » pour la poser.', tw, 4, 12.5, 10);
+    const f = fitLines('Choisis une tour ci-dessus, puis touche une case ronde sur la carte : le rond vert montre la place. Touche « Construire » pour la poser.', tw, 4, 12.5, 10);
     drawLines(f, tx, y, '#cfe3f5');
   }
 }
@@ -2903,6 +2936,7 @@ function draw() {
   if (G.sel && screen === 'play') {
     if (G.sel.type) drawRange(G.sel.x, G.sel.y, rangeOf(G.sel), G.sel.type === 'totem' ? 'rgba(255,150,230,0.14)' : null);
     else {
+      drawSlots(T);
       const [sx, sy] = S(G.sel.x, G.sel.y);
       ctx.fillStyle = G.sel.why ? 'rgba(255,70,60,0.45)' : 'rgba(90,230,110,0.45)'; ctx.strokeStyle = G.sel.why ? '#ff5a4a' : '#7dff8a'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(sx, sy, T * 0.38, 0, TAU); ctx.fill(); ctx.stroke();
@@ -3095,7 +3129,7 @@ function botSpots() {
   const pts = [];
   ROUTES.forEach((R, r) => { for (let d = 0; d < R.LEN; d += 0.3) if (!inTunnel(d, r)) { const p = posAt(d, r); pts.push([p.x, p.y]); } });
   const out = [];
-  for (let x = 0.5; x < CFG.cols; x += 0.5) for (let y = 0.5; y < CFG.rows; y += 0.5) {
+  for (const { x, y } of (SLOTS.length ? SLOTS : [])) {
     if (placeWhy(x, y)) continue;
     let sc = 0; for (const [px, py] of pts) { const d = dist(px, py, x, y); if (d < 2.6) sc += d < 1.6 ? 1.2 : 1; }
     out.push({ x, y, sc });
