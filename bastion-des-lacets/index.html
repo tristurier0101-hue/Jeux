@@ -1597,13 +1597,11 @@ function drawAmbient(under) {
 }
 
 /* ---------- socles ronds, visibles seulement pendant le placement d'une tour ---------- */
-function drawSlots(T) {
-  if (!SLOTS.length) return; const r = T * 0.36, free = SLOTS.filter(slotFree);
-  ctx.beginPath(); for (const q of free) { const [sx, sy] = S(q.x, q.y); ctx.moveTo(sx + r, sy); ctx.arc(sx, sy, r, 0, TAU); }
-  ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1.2; ctx.stroke();
-  ctx.beginPath(); for (const q of free) { const [sx, sy] = S(q.x, q.y); ctx.moveTo(sx + 2, sy); ctx.arc(sx, sy, 2, 0, TAU); }
-  ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fill();
-  for (const q of free) if (q.plat) { const [sx, sy] = S(q.x, q.y); ctx.strokeStyle = '#ffe36b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx, sy, r, 0, TAU); ctx.stroke(); }
+function drawSlots(T) { // seulement les points blancs (demande de Tristan), jaune sur un plateau
+  if (!SLOTS.length) return; const free = SLOTS.filter(slotFree), r = Math.max(2, T * 0.05);
+  ctx.beginPath(); for (const q of free) if (!q.plat) { const [sx, sy] = S(q.x, q.y); ctx.moveTo(sx + r, sy); ctx.arc(sx, sy, r, 0, TAU); }
+  ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1; ctx.stroke();
+  for (const q of free) if (q.plat) { const [sx, sy] = S(q.x, q.y); ctx.fillStyle = '#ffe36b'; ctx.beginPath(); ctx.arc(sx, sy, r * 1.6, 0, TAU); ctx.fill(); ctx.stroke(); }
 }
 /* ---------- petites bêtes rares : 1 ou 2 passages par vague ---------- */
 // sauterelle (prairie), lézard (désert), grenouille (marais), poisson (eau), aigle (montagne), poisson de lave (volcan)
