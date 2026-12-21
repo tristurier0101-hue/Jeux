@@ -1790,7 +1790,18 @@ function button(x, y, w, h, label, fn, opt) {
   if (on && !opt.flat) { ctx.fillStyle = 'rgba(255,255,255,0.12)'; rr(x + 2, y + 2, w - 4, h * 0.42, Math.min(10, r)); ctx.fill(); }
   ctx.fillStyle = on ? '#ffffff' : '#8c9aa8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const lines = String(label).split('\n'), fs = opt.fs || 16;
-  lines.forEach((ln, i) => { ctx.font = font(i ? fs * 0.82 : fs, i === 0); ctx.fillText(ln, x + w / 2, y + h / 2 + (i - (lines.length - 1) / 2) * fs * 1.12, w - 8); });
+  lines.forEach((ln, i) => {
+    const f = i ? fs * 0.82 : fs, ly = y + h / 2 + (i - (lines.length - 1) / 2) * fs * 1.12;
+    ctx.font = font(f, i === 0);
+    if (!ln.includes('💲')) { ctx.fillText(ln, x + w / 2, ly, w - 8); return; }
+    // signe $ dessiné : vert vif avec contour noir (lisible sur un bouton vert)
+    const t = ln.replace('💲', ''), tw = ctx.measureText(t).width; ctx.font = font(f * 1.15, true); const dw = ctx.measureText('$').width + 2;
+    const x0 = x + w / 2 - (tw + dw) / 2;
+    ctx.font = font(f, i === 0); ctx.textAlign = 'left'; ctx.fillText(t, x0, ly);
+    ctx.font = font(f * 1.15, true); ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText('$', x0 + tw + 2, ly);
+    ctx.fillStyle = on ? '#8dff6a' : '#8c9aa8'; ctx.fillText('$', x0 + tw + 2, ly);
+    ctx.fillStyle = on ? '#ffffff' : '#8c9aa8'; ctx.textAlign = 'center';
+  });
   ui.push({ x, y, w, h, fn: on && fn ? fn : () => { } });
 }
 function block(x, y, w, h) { ui.push({ x, y, w, h, fn: () => { } }); }
