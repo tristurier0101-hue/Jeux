@@ -68,9 +68,10 @@ const MAPS = [
 const PSTEP = 0.05;            // pas d'échantillonnage du chemin (en cases)
 let MAP = MAPS[0], P = [], PATH_LEN = 0, TUN = [], BRIDGES = [], BLOCK = new Set(), CBLOCK = new Set();
 // placement libre : une tour (rayon ~0,35 case) se pose n'importe où, sauf sur le chemin, une autre tour, le décor ou le château
-const PLACE = { road: 0.8, tower: 0.86, decor: 0.75, portal: 1.0, margin: 0.42 };
+const PLACE = { road: 0.8, tower: 0.86, decor: 0.75, portal: 1.0, margin: 0.12, top: 0.45 }; // bord haut de l'écran : marge plus grande (le haut de la tour passerait sous la barre)
 function placeWhy(x, y, ignore) {
-  if (x < PLACE.margin || y < PLACE.margin || x > CFG.cols - PLACE.margin || y > CFG.rows - PLACE.margin) return 'Trop près du bord';
+  const mx = L.trans ? PLACE.top : PLACE.margin, my = L.trans ? PLACE.margin : PLACE.top;
+  if (x < mx || y < my || x > CFG.cols - PLACE.margin || y > CFG.rows - PLACE.margin) return 'Trop près du bord';
   for (let i = 0; i < P.length; i += 2) if (Math.abs(P[i].x - x) < PLACE.road && Math.abs(P[i].y - y) < PLACE.road && dist(P[i].x, P[i].y, x, y) < PLACE.road) return 'Trop près du chemin';
   if (dist(P[0].x, P[0].y, x, y) < PLACE.portal) return 'Trop près du portail';
   for (const [k, l] of [[0, 0], [0.3, 0.3], [-0.3, 0.3], [0.3, -0.3], [-0.3, -0.3]]) if (CBLOCK.has(Math.floor(x + k) + ',' + Math.floor(y + l))) return 'Trop près du château';
@@ -2046,7 +2047,7 @@ function drawHud() {
   else x += pill(x, y, h, '🌊', String(G.wave), '#9fe8ff', null, fs);
   // à droite : pause, vitesse, lancer la vague
   const bh = h + 2, by = y - 1, pw = 40, sw = 44;
-  button(W - 6 - pw, by, pw, bh, '❚❚', () => { G.paused = true; G.toast = null; }, { bg: '#3a5068', fs: 15, flat: true });
+  button(W - 6 - pw, by, pw, bh, '❚❚', () => { G.paused = true; G.toast = null; G.restartAsk = false; }, { bg: '#3a5068', fs: 15, flat: true });
   button(W - 6 - pw - 5 - sw, by, sw, bh, '×' + G.speed, nextSpeed, { bg: G.speed > 1 ? '#c27a12' : '#3a5068', fs: 15, flat: true });
   const wx0 = x + 2, ww = Math.min(200, W - 6 - pw - 5 - sw - 5 - wx0), wx = W - 6 - pw - 5 - sw - 5 - ww;
   if (G.vs && ww >= 54) {
@@ -2423,19 +2424,22 @@ function draw() {
 // menu de pause : reprendre, ou quitter en sauvegardant la partie
 function drawPauseMenu() {
   ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, W, H); block(0, 0, W, H);
-  const n = 3, pw = Math.min(330, W - 40), ph = 92 + n * 62 + 34, px = (W - pw) / 2, py = Math.max(10, (H - ph) / 2);
+  const n = G.vs ? 3 : 4, pw = Math.min(330, W - 40), ph = 92 + n * 62 + 34, px = (W - pw) / 2, py = Math.max(10, (H - ph) / 2);
   panelBg(px, py, pw, ph);
   ctx.fillStyle = '#ffe36b'; ctx.font = font(26, true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('Pause', px + pw / 2, py + 32);
   ctx.fillStyle = '#b9c6d3'; ctx.font = font(13);
   ctx.fillText((G.vs ? 'Contre le bot · ' : '') + 'Vague ' + G.wave + ' · ' + MAP.name, px + pw / 2, py + 58, pw - 20);
   let y = py + 80;
-  button(px + 20, y, pw - 40, 52, '▶ Reprendre', () => { G.paused = false; }, { bg: '#2fa84f' }); y += 62;
+  button(px + 20, y, pw - 40, 52, '▶ Reprendre', () => { G.paused = false; G.restartAsk = false; }, { bg: '#2fa84f' }); y += 62;
   if (G.vs) {
     button(px + 20, y, pw - 40, 52, '↻ Recommencer le match', () => { const m = G.map, d = VS.diff; G.paused = false; startVersus(m, d); }, { bg: '#3a5068' }); y += 62;
     button(px + 20, y, pw - 40, 52, '🏳 Abandonner et quitter', () => { G.paused = false; leaveVersus(); }, { bg: '#b0453a' }); y += 62;
   } else {
     button(px + 20, y, pw - 40, 52, '💾 Sauvegarder', () => { saveGame(); G.toast = { txt: '✔ Partie sauvegardée', t: performance.now() }; }, { bg: '#3a5068' }); y += 62;
+    if (G.restartAsk) button(px + 20, y, pw - 40, 52, 'Recommencer ? Tout sera perdu\nTouche encore pour confirmer', () => { const m = G.map; G.paused = false; startNew(m); }, { bg: '#b0453a', fs: 14 });
+    else button(px + 20, y, pw - 40, 52, '↻ Recommencer la partie', () => { G.restartAsk = true; }, { bg: '#8a5a1e' });
+    y += 62;
     button(px + 20, y, pw - 40, 52, '🚪 Sauvegarder et quitter', () => { G.paused = false; quitToMenu(); }, { bg: '#2a5d8f' }); y += 62;
   }
   if (G.toast && performance.now() - G.toast.t < 2500) {
