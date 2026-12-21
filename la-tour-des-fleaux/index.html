@@ -2350,9 +2350,10 @@ M2.chauve = function (c, R, p, v, o = {}) {
   cel(c, P.e(c, hx, hy, R * 0.5, R * 0.46), fur[0], fur[1], fur[2], { hi: hiE(c, hx - R * 0.2, hy - R * 0.25, R * 0.16, R * 0.09, -0.5) }); HK(c, hx, hy - R * 0.42, R * 0.48); SH(c, [0], R * 0.12, R * 0.24);
   if (side) ear(hx + R * 0.18, 1, 1.05, true);
   if (v === 'back') { c.restore(); return; }
-  const ex = side ? [hx + R * 0.06, hx + R * 0.36] : [hx - R * 0.2, hx + R * 0.2], er = side ? [R * 0.17, R * 0.2] : [R * 0.2, R * 0.2];
-  for (let i = 0; i < 2; i++) o.dead ? eyeX(c, ex[i], hy - R * 0.04, er[i]) : eyeG(c, ex[i], hy - R * 0.04, er[i], '#ffd23a', '#b35d00', side ? 0.5 : 0, 0.2);
-  const nx = side ? hx + R * 0.33 : hx; cel(c, P.e(c, nx, hy + R * 0.2, R * 0.08, R * 0.055), '#ff7ccf', '#c94f9c', null, { s: 1 });
+  // de profil (3/4) : l'œil proche est grand et vers le centre, l'œil lointain est plus petit et aplati près du bord
+  const ex = side ? [hx + R * 0.02, hx + R * 0.34] : [hx - R * 0.2, hx + R * 0.2], er = side ? [R * 0.2, R * 0.15] : [R * 0.2, R * 0.2];
+  for (let i = side ? 1 : 0; side ? i >= 0 : i < 2; side ? i-- : i++) o.dead ? eyeX(c, ex[i], hy - R * 0.04, er[i]) : eyeG(c, ex[i], hy - R * 0.04 - (side && i ? R * 0.01 : 0), er[i], '#ffd23a', '#b35d00', side ? 0.55 : 0, 0.2, side && i ? { sx: 0.62 } : {});
+  const nx = side ? hx + R * 0.4 : hx; cel(c, P.e(c, nx, hy + R * 0.2, R * 0.08, R * 0.055), '#ff7ccf', '#c94f9c', null, { s: 1 });
   // bouche + crocs
   c.fillStyle = '#fff'; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(nx + s * R * 0.09, hy + R * 0.3); c.lineTo(nx + s * R * 0.06, hy + R * 0.42); c.lineTo(nx + s * R * 0.03, hy + R * 0.3); c.closePath(); c.fill(); c.lineWidth = LW * 0.5; c.stroke(); }
   c.lineWidth = LW * 0.7; c.beginPath(); c.moveTo(nx - R * 0.13, hy + R * 0.29); c.quadraticCurveTo(nx, hy + R * 0.34, nx + R * 0.13, hy + R * 0.29); c.stroke();
@@ -2395,10 +2396,11 @@ M2.gob = function (c, R, p, v, o = {}) {
   else {
     const fx = side ? R * 0.12 : 0;
     // sourcils
-    c.strokeStyle = OL; c.lineWidth = LW * 1.2; c.lineCap = 'round'; c.beginPath(); const bx = side ? R * 0.08 : 0; c.moveTo(hx + bx - R * 0.36, hy - R * 0.22); c.lineTo(hx + bx - R * 0.08, hy - R * 0.1); c.moveTo(hx + bx + R * 0.36, hy - R * 0.22); c.lineTo(hx + bx + R * 0.08, hy - R * 0.1); c.stroke();
-    const ea = side ? [hx - R * 0.06, hx + R * 0.22] : [hx - R * 0.2, hx + R * 0.2];
-    eyeG(c, ea[0], hy + R * 0.02, R * (side ? 0.12 : 0.14), '#ffd23a', '#b36a00', side ? 0.6 : 0, 0, { slit: true });
-    eyeG(c, ea[1], hy + R * 0.02, R * 0.14, '#ffd23a', '#b36a00', side ? 0.6 : 0, 0, { slit: true });
+    c.strokeStyle = OL; c.lineWidth = LW * 1.2; c.lineCap = 'round'; c.beginPath(); if (side) { c.moveTo(hx - R * 0.17, hy - R * 0.2); c.lineTo(hx + R * 0.13, hy - R * 0.1); c.moveTo(hx + R * 0.38, hy - R * 0.17); c.lineTo(hx + R * 0.24, hy - R * 0.1); } else { c.moveTo(hx - R * 0.36, hy - R * 0.22); c.lineTo(hx - R * 0.08, hy - R * 0.1); c.moveTo(hx + R * 0.36, hy - R * 0.22); c.lineTo(hx + R * 0.08, hy - R * 0.1); } c.stroke();
+    if (side) { // 3/4 : œil lointain petit et aplati près du nez, œil proche plus grand
+      eyeG(c, hx + R * 0.3, hy + R * 0.01, R * 0.11, '#ffd23a', '#b36a00', 0.6, 0, { slit: true, sx: 0.62 });
+      eyeG(c, hx - R * 0.01, hy + R * 0.02, R * 0.15, '#ffd23a', '#b36a00', 0.6, 0, { slit: true });
+    } else { eyeG(c, hx - R * 0.2, hy + R * 0.02, R * 0.14, '#ffd23a', '#b36a00', 0, 0, { slit: true }); eyeG(c, hx + R * 0.2, hy + R * 0.02, R * 0.14, '#ffd23a', '#b36a00', 0, 0, { slit: true }); }
     // nez long
     const nx = side ? hx + R * 0.36 : hx;
     cel(c, () => { c.beginPath(); c.moveTo(nx - R * 0.06, hy + R * 0.05); c.quadraticCurveTo(nx + (side ? R * 0.35 : R * 0.08), hy + R * 0.12, nx + (side ? R * 0.3 : 0), hy + R * 0.24); c.quadraticCurveTo(nx, hy + R * 0.26, nx - (side ? 0 : R * 0.08), hy + R * 0.2); c.closePath(); }, skin[0], skin[1], null, { s: LW * 0.8 });
