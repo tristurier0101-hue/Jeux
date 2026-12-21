@@ -576,6 +576,401 @@ const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenE
    ========================================================= */
 let screen = 'title';
 let G = null;
+/* =========================================================
+   PARAMÈTRES (langue, bruitages, musique), gardés d'une partie à l'autre
+   ========================================================= */
+const SET = (() => {
+  const d = { lang: /^fr/i.test(navigator.language || 'fr') ? 'fr' : 'en', sfx: true, sfxVol: 0.8, mus: true, musVol: 0.5 };
+  try { Object.assign(d, JSON.parse(localStorage.getItem('tdf_settings') || '{}')); } catch (e) { }
+  return d;
+})();
+function saveSet() { try { localStorage.setItem('tdf_settings', JSON.stringify(SET)); } catch (e) { } SND.apply(); }
+
+/* =========================================================
+   SON : bruitages et musique ORIGINALE, tout est généré dans le code (Web Audio).
+   Aucun fichier externe, donc aucun droit d'auteur à gérer.
+   Le navigateur n'autorise le son qu'après un premier toucher : init() est appelé à chaque toucher.
+   ========================================================= */
+const SND = (() => {
+  let ac = null, master, sfxBus, musBus, noiseBuf, unlocked = false;
+  const last = {}; let busy = [];
+  const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+  function init() {
+    if (ac) { if (ac.state === 'suspended' && !document.hidden) ac.resume().catch(() => { }); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    try { ac = new AC(); } catch (e) { return; }
+    const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 10; comp.ratio.value = 5; comp.connect(ac.destination);
+    master = ac.createGain(); master.gain.value = 0.9; master.connect(comp);
+    sfxBus = ac.createGain(); sfxBus.connect(master);
+    musBus = ac.createGain(); musBus.connect(master);
+    const n = ac.sampleRate; noiseBuf = ac.createBuffer(1, n, n); const d = noiseBuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    apply(); unlocked = true; MUS.start();
+  }
+  function apply() {
+    if (!ac) return; const t = ac.currentTime;
+    sfxBus.gain.setTargetAtTime(SET.sfx ? SET.sfxVol * SET.sfxVol : 0, t, 0.05);
+    musBus.gain.setTargetAtTime(SET.mus ? SET.musVol * SET.musVol * 1.5 : 0, t, 0.15);
+  }
+  // briques de base
+  function env(g, t, a, d, v) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, v), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
+  function osc(type, f0, f1, t, a, d, v, dest, o) {
+    o = o || {}; const s = ac.createOscillator(), g = ac.createGain(); s.type = type;
+    s.frequency.setValueAtTime(f0, t); if (f1 !== f0) s.frequency.exponentialRampToValueAtTime(f1, t + a + d * (o.glide || 1)); if (o.det) s.detune.value = o.det;
+    env(g, t, a, d, v); let out = s;
+    if (o.lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; f.Q.value = o.q || 0.7; s.connect(f); out = f; }
+    out.connect(g); g.connect(dest || sfxBus); s.start(t); s.stop(t + a + d + 0.05);
+  }
+  function nz(t, a, d, v, ft, f0, f1, q, dest) {
+    const s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+    const f = ac.createBiquadFilter(); f.type = ft; f.frequency.setValueAtTime(f0, t); if (f1 !== f0) f.frequency.exponentialRampToValueAtTime(f1, t + a + d); f.Q.value = q || 0.8;
+    const g = ac.createGain(); env(g, t, a, d, v); s.connect(f); f.connect(g); g.connect(dest || sfxBus);
+    s.start(t, Math.random() * 0.8); s.stop(t + a + d + 0.05);
+  }
+  const R = (a, b) => a + Math.random() * (b - a);
+  // [écart minimal entre deux sons identiques (ms), prioritaire ?, durée, fonction]
+  const FX = {
+    click: [40, 1, 0.06, t => osc('sine', 1100, 650, t, 0.002, 0.05, 0.22)],
+    tab: [40, 1, 0.06, t => osc('triangle', 800, 800, t, 0.002, 0.05, 0.18)],
+    build: [80, 1, 0.35, t => { nz(t, 0.002, 0.12, 0.45, 'lowpass', 900, 200); osc('triangle', 392, 392, t + 0.05, 0.005, 0.12, 0.22); osc('triangle', 587, 587, t + 0.13, 0.005, 0.2, 0.22); }],
+    upgrade: [80, 1, 0.45, t => [523, 659, 784, 1047].forEach((f, i) => osc('triangle', f, f, t + i * 0.06, 0.004, 0.16, 0.2))],
+    sell: [80, 1, 0.3, t => { osc('sine', 1319, 1319, t, 0.002, 0.08, 0.2); osc('sine', 1760, 1760, t + 0.07, 0.002, 0.18, 0.2); }],
+    deny: [150, 1, 0.2, t => { osc('square', 165, 130, t, 0.004, 0.14, 0.07); osc('square', 175, 138, t, 0.004, 0.14, 0.05); }],
+    arrow: [55, 0, 0.1, t => { nz(t, 0.003, 0.07, 0.2, 'bandpass', R(2300, 2900), 1100, 2); osc('triangle', 720, 360, t, 0.002, 0.05, 0.06); }],
+    cannon: [90, 0, 0.3, t => { osc('sine', 150, 42, t, 0.003, 0.22, 0.3); nz(t, 0.002, 0.16, 0.22, 'lowpass', 1400, 160); }],
+    boom: [70, 0, 0.4, t => { nz(t, 0.003, 0.32, 0.3, 'lowpass', 1800, 90); osc('sine', 95, 34, t, 0.003, 0.28, 0.24); }],
+    pop: [35, 0, 0.12, t => { osc('sine', R(380, 480), 110, t, 0.002, 0.08, 0.15); nz(t, 0.001, 0.05, 0.07, 'bandpass', 1300, 700, 1.5); }],
+    frost: [70, 0, 0.18, t => { osc('triangle', 1700, 2600, t, 0.003, 0.11, 0.08); osc('sine', 2700, 3300, t + 0.03, 0.003, 0.1, 0.05); nz(t, 0.002, 0.07, 0.04, 'highpass', 6000, 6000); }],
+    poison: [70, 0, 0.18, t => { osc('sine', 540, 220, t, 0.004, 0.11, 0.15); osc('sine', 760, 320, t + 0.04, 0.004, 0.09, 0.07); }],
+    fireball: [90, 0, 0.35, t => nz(t, 0.03, 0.26, 0.45, 'bandpass', 800, 260, 0.9)],
+    burn: [700, 0, 0.4, t => nz(t, 0.06, 0.3, 0.22, 'bandpass', 450, 950, 0.7)],
+    zap: [80, 0, 0.18, t => { for (let i = 0; i < 4; i++) osc('sawtooth', R(700, 2200), R(180, 400), t + i * 0.022, 0.001, 0.035, 0.06); nz(t, 0.001, 0.12, 0.14, 'highpass', 3200, 2000); }],
+    thunder: [200, 0, 0.6, t => { for (let i = 0; i < 6; i++) osc('sawtooth', R(500, 2400), R(120, 300), t + i * 0.02, 0.001, 0.04, 0.07); nz(t + 0.03, 0.005, 0.45, 0.4, 'lowpass', 1200, 70); }],
+    snipe: [90, 0, 0.3, t => { nz(t, 0.001, 0.08, 0.28, 'highpass', 1800, 700); osc('square', 1300, 180, t, 0.001, 0.05, 0.06); nz(t + 0.02, 0.01, 0.22, 0.1, 'lowpass', 700, 200); }],
+    mortar: [110, 0, 0.3, t => { osc('sine', 120, 55, t, 0.004, 0.2, 0.28); nz(t, 0.003, 0.12, 0.16, 'lowpass', 500, 150); }],
+    wind: [250, 0, 0.55, t => nz(t, 0.08, 0.42, 0.6, 'bandpass', 300, 1300, 1.6)],
+    blizzard: [250, 0, 0.5, t => { nz(t, 0.05, 0.38, 0.12, 'highpass', 2600, 4800); osc('sine', 2093, 2637, t, 0.01, 0.3, 0.04); }],
+    laser: [160, 0, 0.18, t => { osc('sine', 1550, 1250, t, 0.01, 0.12, 0.07); osc('square', 110, 110, t, 0.01, 0.12, 0.02, null, { lp: 900 }); }],
+    squish: [90, 0, 0.2, t => { osc('sine', 260, 720, t, 0.004, 0.1, 0.15); osc('sine', 180, 90, t + 0.06, 0.004, 0.1, 0.1); }],
+    leak: [180, 1, 0.45, t => { osc('triangle', 330, 110, t, 0.005, 0.32, 0.28); osc('sine', 90, 45, t, 0.004, 0.28, 0.35); }],
+    coin: [140, 1, 0.3, t => { osc('sine', 1568, 1568, t, 0.002, 0.08, 0.16); osc('sine', 2093, 2093, t + 0.08, 0.002, 0.2, 0.16); }],
+    steal: [300, 1, 0.45, t => [1760, 1319, 988, 740].forEach((f, i) => osc('sine', f, f, t + i * 0.07, 0.002, 0.1, 0.15))],
+    stone: [300, 1, 0.4, t => { nz(t, 0.002, 0.25, 0.3, 'bandpass', 500, 200, 1.2); osc('square', 90, 60, t, 0.003, 0.2, 0.06, null, { lp: 500 }); }],
+    shield: [250, 0, 0.3, t => { osc('sine', 600, 950, t, 0.02, 0.22, 0.08); osc('sine', 900, 1400, t + 0.04, 0.02, 0.2, 0.05); }],
+    tp: [150, 0, 0.18, t => osc('sine', 380, 1700, t, 0.005, 0.12, 0.08)],
+    bossDie: [300, 1, 1.4, t => { nz(t, 0.004, 0.9, 0.55, 'lowpass', 2000, 50); osc('sine', 80, 24, t, 0.005, 1.1, 0.5); osc('sawtooth', 220, 55, t, 0.01, 0.6, 0.08, null, { lp: 700 }); }],
+    wave: [600, 1, 1, t => { [[220, 0, 0.22], [330, 0.24, 0.55]].forEach(([f, dt, d]) => { osc('sawtooth', f, f, t + dt, 0.04, d, 0.11, null, { lp: 1300 }); osc('sawtooth', f, f, t + dt, 0.04, d, 0.08, null, { lp: 1300, det: 9 }); }); }],
+    boss: [900, 1, 1.8, t => { osc('sawtooth', 58, 44, t, 0.15, 1.3, 0.22, null, { lp: 420, q: 4 }); osc('sawtooth', 87, 66, t + 0.05, 0.15, 1.2, 0.12, null, { lp: 500 }); nz(t, 0.2, 1.1, 0.22, 'lowpass', 500, 120); osc('sawtooth', 110, 110, t + 0.9, 0.05, 0.7, 0.1, null, { lp: 900, det: -8 }); }],
+    news: [600, 1, 0.6, t => [784, 988, 1175].forEach((f, i) => osc('triangle', f, f, t + i * 0.09, 0.004, 0.3, 0.13))],
+    win: [0, 1, 1.6, t => { [523, 659, 784, 1047].forEach((f, i) => osc('triangle', f, f, t + i * 0.12, 0.005, 0.25, 0.2)); [523, 659, 784].forEach(f => osc('triangle', f, f, t + 0.55, 0.01, 0.9, 0.12)); }],
+    lose: [0, 1, 1.8, t => { [392, 349, 311, 262].forEach((f, i) => osc('triangle', f, f, t + i * 0.22, 0.01, 0.35, 0.2)); osc('sine', 65, 45, t + 0.9, 0.02, 0.9, 0.3); }],
+  };
+  function play(name, k) {
+    if (!ac || !unlocked || !SET.sfx || SET.sfxVol <= 0 || ac.state !== 'running') return;
+    if (typeof G !== 'undefined' && G && G.isBot) return; // en duel, on n'entend que son propre terrain
+    const f = FX[name]; if (!f) return;
+    const now = performance.now();
+    if (last[name] && now - last[name] < f[0] * (typeof G !== 'undefined' && G && G.speed > 1 ? 1.4 : 1)) return;
+    const t = ac.currentTime; busy = busy.filter(e => e > t);
+    if (!f[1] && busy.length >= 14) return; // pas plus de 14 bruitages en même temps
+    last[name] = now; busy.push(t + f[2]);
+    try { f[3](t + 0.005, k); } catch (e) { }
+  }
+  document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) ac.suspend().catch(() => { }); else ac.resume().catch(() => { }); });
+
+  /* ---------- musique originale (composée pour le jeu, générée en direct) ---------- */
+  const CH = { Am: [57, 60, 64], F: [53, 57, 60], C: [55, 60, 64], G: [55, 59, 62], E: [56, 59, 64], Dm: [57, 62, 65], Bb: [58, 62, 65] };
+  const PROG = { menu: ['Am', 'F', 'C', 'G', 'Am', 'F', 'G', 'E'], play: ['Am', 'F', 'C', 'G', 'Am', 'F', 'G', 'E'], boss: ['Am', 'Bb', 'Am', 'E', 'Dm', 'Bb', 'E', 'E'] };
+  const MEL = [[69, 0, 72, 71, 69, 0, 64, 0], [65, 0, 69, 0, 72, 0, 71, 69], [67, 0, 64, 0, 67, 72, 0, 0], [71, 0, 74, 0, 71, 67, 0, 0],
+    [69, 72, 76, 0, 74, 72, 71, 0], [72, 0, 69, 0, 65, 0, 69, 0], [67, 71, 74, 0, 72, 71, 67, 0], [68, 0, 71, 0, 76, 0, 0, 0]];
+  const MUS = { mode: 'menu', want: 'menu', step: 0, next: 0, timer: null, loop: 0 };
+  MUS.start = () => { if (MUS.timer || !ac) return; MUS.next = ac.currentTime + 0.1; MUS.timer = setInterval(sched, 60); };
+  function bpm() { return MUS.mode === 'boss' ? 112 : MUS.mode === 'play' ? 100 : 84; }
+  function sched() {
+    if (!ac || ac.state !== 'running') { if (ac) MUS.next = ac.currentTime + 0.1; return; }
+    if (!SET.mus || SET.musVol <= 0) { MUS.next = ac.currentTime + 0.1; return; }
+    while (MUS.next < ac.currentTime + 0.3) { tick(MUS.step, MUS.next); MUS.next += 60 / bpm() / 4; MUS.step++;
+      if (MUS.step % 16 === 0 && MUS.want !== MUS.mode) { MUS.mode = MUS.want; MUS.step = 0; } // on change de morceau au début d'une mesure
+      if (MUS.step >= 128) { MUS.step = 0; MUS.loop++; } }
+  }
+  function tick(s, t) {
+    const bar = s >> 4, b16 = s & 15, m = MUS.mode, ch = CH[PROG[m][bar]], sp = 60 / bpm() / 4, B = musBus;
+    if (b16 === 0) ch.forEach((n, i) => { osc('triangle', mtof(n - 12), mtof(n - 12), t, 0.35, sp * 15, m === 'menu' ? 0.05 : 0.04, B, { lp: 900, det: i * 4 - 4 }); }); // nappe
+    // basse
+    if (m === 'boss') { if (b16 % 2 === 0) osc('triangle', mtof(ch[0] - 24), mtof(ch[0] - 24), t, 0.005, sp * 1.6, 0.16, B, { lp: 600 }); }
+    else if (b16 === 0 || b16 === 8 || (m === 'play' && b16 === 14)) osc('triangle', mtof(ch[0] - 24), mtof(ch[0] - 24), t, 0.01, sp * (b16 === 14 ? 1.5 : 6), 0.17, B, { lp: 700 });
+    // arpège pincé
+    if (m !== 'boss' && b16 % 2 === 0 && !(m === 'menu' && b16 % 4)) { const n = ch[[0, 1, 2, 1][(b16 >> 1) % 4]] + 12; osc('triangle', mtof(n), mtof(n), t, 0.004, sp * 2.2, m === 'menu' ? 0.05 : 0.035, B); }
+    // mélodie (1 tour sur 2 en jeu, toujours au menu mais plus douce)
+    if (m !== 'boss' && b16 % 2 === 0 && (m === 'menu' || MUS.loop % 2 === 1)) { const n = MEL[bar][b16 >> 1]; if (n) { osc('triangle', mtof(n), mtof(n), t, 0.01, sp * 3, m === 'menu' ? 0.045 : 0.06, B, { lp: 2400 }); osc('sine', mtof(n + 12), mtof(n + 12), t, 0.01, sp * 2, 0.015, B); } }
+    if (m === 'boss' && (b16 === 0 || b16 === 6 || b16 === 12)) osc('sawtooth', mtof(ch[0]), mtof(ch[0]), t, 0.02, sp * 3, 0.035, B, { lp: 1100 });
+    // percussions légères (en partie)
+    if (m !== 'menu') {
+      if (b16 === 0 || b16 === 8 || (m === 'boss' && (b16 === 4 || b16 === 12 || b16 === 10))) osc('sine', 130, 42, t, 0.002, 0.16, 0.24, B);
+      if (b16 === 4 || b16 === 12) nz(t, 0.002, 0.11, 0.07, 'bandpass', 1800, 1200, 0.8, B);
+      if (b16 % 2 === 0) nz(t, 0.001, 0.03, b16 % 4 ? 0.025 : 0.04, 'highpass', 7000, 7000, 0.7, B);
+    }
+  }
+  function music(mode) { MUS.want = mode; }
+  return { init, apply, play, music, get ready() { return unlocked; }, get ctx() { return ac; } };
+})();
+const sfx = (n, k) => SND.play(n, k);
+
+/* =========================================================
+   LANGUE : le jeu est écrit en français ; en anglais, chaque texte est traduit au moment où il est dessiné
+   (dictionnaire L10N plus bas : phrases entières, règles avec nombres, puis morceaux de phrases).
+   ========================================================= */
+const L10N = { exact: new Map(), rx: [], frag: [], post: [] };
+let TR_OFF = 0;
+const TRC = new Map();
+function tr(s) {
+  if (SET.lang === 'fr' || TR_OFF || typeof s !== 'string' || !s) return s;
+  let r = TRC.get(s); if (r !== undefined) return r;
+  r = L10N.exact.get(s);
+  if (r === undefined) {
+    r = s;
+    for (const [re, rep] of L10N.rx) { const r2 = r.replace(re, rep); if (r2 !== r) { r = r2; break; } } // première règle qui change le texte
+    for (const [a, b] of L10N.frag) if (r.includes(a)) r = r.split(a).join(b);
+    for (const [re, rep] of L10N.post) r = r.replace(re, rep);
+  }
+  if (TRC.size > 5000) TRC.clear(); TRC.set(s, r); return r;
+}
+(() => { // tout texte dessiné sur un canvas passe par tr()
+  const P = CanvasRenderingContext2D.prototype, ft = P.fillText, st = P.strokeText, mt = P.measureText;
+  P.fillText = function (t, x, y, m) { return m === undefined ? ft.call(this, tr(t), x, y) : ft.call(this, tr(t), x, y, m); };
+  P.strokeText = function (t, x, y, m) { return m === undefined ? st.call(this, tr(t), x, y) : st.call(this, tr(t), x, y, m); };
+  P.measureText = function (t) { return mt.call(this, tr(t)); };
+})();
+const TITLE_FR = 'La Tour des Fléaux – Tower defense';
+function trKeep(l) { if (SET.lang !== 'fr') TRC.set(l, l); return l; } // ligne déjà traduite : ne plus y toucher
+function setLang(l) { SET.lang = l; saveSet(); TRC.clear(); document.title = tr(TITLE_FR); document.documentElement.lang = l; if (typeof resize === 'function' && W) resize(); }
+
+/* ---------- dictionnaire anglais ---------- */
+(() => {
+  // noms propres : tours, voies, monstres, boss, cartes
+  const NM = {
+    'Archers': 'Archers', 'Givre': 'Frost', 'Venin': 'Venom', 'Canon': 'Cannon', 'Brasier': 'Brazier', "Mine d'or": 'Gold Mine', 'Tornade': 'Tornado',
+    'Éclair': 'Lightning', 'Mortier': 'Mortar', "Tireur d'élite": 'Sniper', 'Tambour': 'War Drum', 'Prisme': 'Prism',
+    'Tir rapide': 'Rapid Fire', 'Double tir': 'Double Shot', 'Flèche perçante': 'Piercing Arrow',
+    'Blizzard': 'Blizzard', 'Gel': 'Deep Freeze', 'Givre fragile': 'Brittle Frost',
+    'Toxine': 'Toxin', 'Nuage toxique': 'Toxic Cloud', 'Acide': 'Acid',
+    'Canon rotatif': 'Gatling Cannon', 'Gros calibre': 'Heavy Caliber', 'Onde de choc': 'Shockwave',
+    'Fournaise': 'Furnace', 'Boules de feu': 'Fireballs', 'Feu sacré': 'Holy Fire',
+    'Filon': 'Mother Lode', 'Banque': 'Bank', 'Chasseur de primes': 'Bounty Hunter',
+    'Bourrasque': 'Gust', 'Tourbillon': 'Whirlwind', 'Lames de vent': 'Wind Blades',
+    'Chaîne': 'Chain', 'Tempête': 'Storm', 'Surcharge': 'Overload',
+    'Obus lourd': 'Heavy Shell', 'Fragmentation': 'Cluster Shell', 'Napalm': 'Napalm',
+    'Assassin': 'Assassin', 'Coup critique': 'Critical Hit', 'Marqueur': 'Spotter',
+    'Rythme': 'Rhythm', 'Grand tambour': 'Great Drum', 'Vigie': 'Lookout',
+    'Rayon focalisé': 'Focused Beam', 'Prisme divisé': 'Split Prism', 'Rayon gelant': 'Freezing Beam',
+    'Gobelin': 'Goblin', 'Loup': 'Wolf', 'Chauve-souris': 'Bat', 'Golem': 'Golem', 'Slime': 'Slime', 'Mini-slime': 'Mini Slime',
+    'Salamandre': 'Salamander', 'Yéti': 'Yeti', 'Chaman': 'Shaman', 'Galopeur': 'Sprinter', 'Gardien runique': 'Rune Warden',
+    'Taupe sapeuse': 'Sapper Mole', 'Porte-étendard': 'Standard Bearer', 'Feu follet': "Will-o'-wisp", 'Pétrificateur': 'Petrifier',
+    "Voleur d'or": 'Gold Thief', 'Roi des slimes': 'Slime King', "Colosse d'obsidienne": 'Obsidian Colossus',
+    'Seigneur des Lacets': 'Lord of the Switchbacks', 'Reine araignée': 'Spider Queen', 'Spectre de givre': 'Frost Wraith',
+    'Les Lacets': 'The Switchbacks', 'Les Tunnels': 'The Tunnels', 'La Spirale': 'The Spiral', 'Le Gué': 'The Ford',
+    'Le Lac aux Pontons': 'Pontoon Lake', 'Le Col des Aigles': "Eagle's Pass", 'Les Deux Portails': 'The Two Portals',
+    'Facile': 'Easy', 'Normal': 'Normal', 'Difficile': 'Hard', 'Moyen': 'Medium',
+  };
+  const nm = n => NM[n] !== undefined ? NM[n] : tr(n);
+  const X = Object.assign({}, NM, {
+    // accueil et menus
+    'Tower defense · 12 tours · 36 spécialisations': 'Tower defense · 12 towers · 36 specializations',
+    '🛡 Jouer solo': '🛡 Play solo', '🤖 Jouer contre un bot': '🤖 Play vs a bot', '📖 Bestiaire': '📖 Bestiary', '🏰 Les tours': '🏰 Towers',
+    '⛶ Plein écran': '⛶ Fullscreen', '⤢ Quitter le plein écran': '⤢ Exit fullscreen', '⚙️ Paramètres': '⚙️ Settings', '← Retour': '← Back',
+    '🤖 Contre un bot': '🤖 Vs a bot', '🛡 Solo': '🛡 Solo', 'Choisis ta carte :': 'Choose your map:', 'Ou une nouvelle partie sur :': 'Or start a new game on:',
+    'Carte :': 'Map:', 'Niveau du bot :': 'Bot level:', '⚔️ Lancer le match': '⚔️ Start the match', '📖 Monstres': '📖 Monsters', '🏰 Tours': '🏰 Towers',
+    '🌐 Langue': '🌐 Language', '🔊 Bruitages': '🔊 Sound effects', '🎵 Musique': '🎵 Music', 'Activés': 'On', 'Coupés': 'Off', 'Activée': 'On', 'Coupée': 'Off',
+    'Sons et musique sont créés par le jeu lui-même.': 'All sounds and music are generated by the game itself.',
+    "Le son démarre après ton premier toucher sur l'écran.": 'Sound starts after your first tap on the screen.',
+    'Match miroir : vous jouez la même carte et les mêmes vagues. Tu gagnes de l\'or chaque seconde. Envoie des monstres chez le bot : ça coûte de l\'or mais augmente ton revenu. Le premier qui perd ses 20 vies a perdu.':
+      'Mirror match: you both play the same map and the same waves. You earn gold every second. Send monsters to the bot: it costs gold but raises your income. The first one to lose all 20 lives loses.',
+    'Match miroir : mêmes vagues des deux côtés, or gagné chaque seconde. Envoyer des monstres chez le bot coûte de l\'or mais augmente ton revenu. Le premier à 0 vie a perdu.':
+      'Mirror match: same waves on both sides, gold earned every second. Sending monsters to the bot costs gold but raises your income. The first one down to 0 lives loses.',
+    'Chaque monstre envoyé coûte de l\'or mais augmente ton revenu par seconde. Touche la mini-carte pour voir le terrain du bot.':
+      'Each monster you send costs gold but raises your income per second. Tap the mini-map to see the bot\'s field.',
+    // descriptions des cartes
+    'Un chemin en zigzag à travers la prairie.': 'A zigzag path across the meadow.',
+    'Des virages qui passent sous les ponts. Dans un tunnel, les monstres sont à l\'abri.': 'Bends that run under bridges. Inside a tunnel, monsters are safe from your towers.',
+    'Les monstres surgissent au cœur du marais et tournent jusqu\'au château.': 'Monsters burst out from the heart of the swamp and spiral toward the castle.',
+    'Le chemin se sépare en deux autour d\'une île et traverse la rivière à gué. Chaque monstre choisit un côté au hasard.': 'The path splits around an island and crosses the river at a ford. Each monster picks a side at random.',
+    'Le château est sur une île au milieu du lac. Pas de tour sur l\'eau, sauf sur les 4 pontons de bois.': 'The castle stands on an island in the middle of the lake. No towers on the water, except on the 4 wooden pontoons.',
+    'Un chemin court en lacets serrés dans la montagne. Pas de tour sur les falaises, mais 3 plateaux rocheux donnent +20 % de portée.': 'A short path of tight switchbacks through the mountains. No towers on the cliffs, but 3 rocky plateaus give +20% range.',
+    'Deux portails : les vagues sortent de l\'un, les monstres envoyés par l\'adversaire (ou une vague sur 5 en solo) sortent de l\'autre.': 'Two portals: waves come out of one, and monsters sent by your opponent (or one wave in 5 in solo) come out of the other.',
+    // tours : descriptions
+    'Tir rapide sur une seule cible. Bon marché.': 'Fast shots at a single target. Cheap.',
+    'Éclats de glace qui ralentissent les ennemis.': 'Ice shards that slow enemies down.',
+    'Fléchettes empoisonnées, le poison se cumule. Ignore l\'armure.': 'Poisoned darts; poison stacks. Ignores armor.',
+    'Boulet explosif : dégâts de zone.': 'Explosive cannonball: splash damage.',
+    'Enflamme tous les ennemis proches : ils brûlent 3 s.': 'Sets every nearby enemy on fire: they burn for 3 s.',
+    'Ne tire pas, mais rapporte de l\'or à chaque fin de vague.': 'Doesn\'t shoot, but earns gold at the end of every wave.',
+    'Rafale qui repousse les ennemis en arrière sur le chemin.': 'A gust that pushes enemies back along the path.',
+    'La foudre rebondit d\'ennemi en ennemi (2 cibles).': 'Lightning jumps from enemy to enemy (2 targets).',
+    'Obus en cloche, grande zone. Rien à moins de 1,5 case.': 'Lobbed shells, wide area. Can\'t hit anything closer than 1.5 tiles.',
+    'Très longue portée, gros dégâts, perce l\'armure.': 'Very long range, heavy damage, pierces armor.',
+    'Renforce les tours voisines (+15 % de dégâts).': 'Boosts nearby towers (+15% damage).',
+    'Rayon continu qui chauffe : jusqu\'à ×3 sur la même cible.': 'A continuous beam that heats up: up to ×3 on the same target.',
+    ' Au niveau 2 : 3 voies au choix.': ' At level 2: choose 1 of 3 paths.', 'Au niveau 2 : 3 voies au choix.': 'At level 2: choose 1 of 3 paths.',
+    // voies : descriptions
+    'Cadence de tir très élevée.': 'Very high rate of fire.', 'Tire 2 flèches, puis 3, sur la même cible.': 'Fires 2 arrows, then 3, at the same target.',
+    'Traverse les ennemis alignés (3, puis 5) et perce l\'armure.': 'Passes through lined-up enemies (3, then 5) and pierces armor.',
+    'Ralentit en continu tous les ennemis autour de la tour.': 'Constantly slows every enemy around the tower.',
+    'Chance de congeler net la cible (15 %, puis 25 %).': 'Chance to freeze the target solid (15%, then 25%).',
+    'Les ennemis gelés subissent +20 %, puis +35 % de dégâts de toutes les tours.': 'Frozen enemies take +20%, then +35% damage from all towers.',
+    'Poison bien plus puissant, qui se cumule plus.': 'Much stronger poison that stacks higher.',
+    'Les fléchettes éclatent en nuage : poison de zone.': 'Darts burst into a cloud: area poison.',
+    'Ronge l\'armure. Les empoisonnés subissent +10 %, puis +20 % de dégâts.': 'Eats away armor. Poisoned enemies take +10%, then +20% damage.',
+    'Tire beaucoup plus vite, zone plus petite.': 'Fires much faster, smaller blast.', 'Énormes boulets, explosion plus large.': 'Huge cannonballs, wider explosion.',
+    'L\'explosion étourdit les ennemis (0,5 s, puis 0,9 s).': 'The explosion stuns enemies (0.5 s, then 0.9 s).',
+    'Brûlure beaucoup plus forte.': 'Much stronger burn.', 'Lance des boules de feu à distance qui explosent et enflamment.': 'Hurls fireballs that explode and set enemies on fire.',
+    'Brûle même les salamandres. Un monstre qui meurt en brûlant explose.': 'Burns even Salamanders. A monster that dies while burning explodes.',
+    'Rapporte beaucoup plus d\'or à chaque vague.': 'Earns much more gold every wave.', 'Intérêts sur ton or à chaque vague (4 %, puis 7 %).': 'Interest on your gold every wave (4%, then 7%).',
+    'Chaque monstre tué rapporte +15 %, puis +30 % d\'or.': 'Every monster killed gives +15%, then +30% gold.',
+    'Repousse plus loin, plus d\'ennemis, plus souvent.': 'Pushes farther, more enemies, more often.',
+    'Soulève les ennemis : ils restent bloqués (1 s, puis 1,6 s).': 'Lifts enemies off the ground: they are stuck (1 s, then 1.6 s).',
+    'Ne repousse plus, mais blesse sans arrêt tout ce qui est autour.': 'No more pushing, but constantly hurts everything around it.',
+    'Rebondit sur 4, puis 7 ennemis.': 'Bounces between 4, then 7 enemies.', 'Des éclairs plus faibles, mais très fréquents.': 'Weaker bolts, but very frequent.',
+    'Un seul éclair énorme qui étourdit la cible.': 'A single huge bolt that stuns its target.', 'Dégâts et zone énormes.': 'Huge damage and blast area.',
+    'L\'obus libère 3, puis 5 petites bombes autour.': 'The shell releases 3, then 5 small bombs around it.',
+    'Laisse une flaque de feu 3 s qui brûle le chemin.': 'Leaves a pool of fire for 3 s that burns the path.',
+    'Des tirs dévastateurs qui ignorent presque l\'armure.': 'Devastating shots that almost ignore armor.',
+    'Tire plus vite, avec une chance de coup critique ×3, puis ×4.': 'Fires faster, with a chance of a ×3, then ×4 critical hit.',
+    'La cible touchée subit +25 %, puis +40 % de dégâts de toutes les tours.': 'The target takes +25%, then +40% damage from all towers.',
+    'Les voisines tirent plus vite (+20 %, puis +35 %).': 'Nearby towers fire faster (+20%, then +35%).', 'Encore plus de dégâts pour les voisines.': 'Even more damage for nearby towers.',
+    'Plus de portée, et le Canon et le Mortier voisins visent les volants.': 'More range, and nearby Cannons and Mortars can target flyers.',
+    'Chauffe jusqu\'à ×4, puis ×5 : fait fondre les boss.': 'Heats up to ×4, then ×5: melts bosses.',
+    'Se divise en 2, puis 3 rayons sur des cibles différentes.': 'Splits into 2, then 3 beams on different targets.', 'Le rayon ralentit aussi sa cible.': 'The beam also slows its target.',
+    // étiquettes des tours
+    'Cible unique': 'Single target', 'Volants ✓': 'Flyers ✓', 'Volants ✗': 'Flyers ✗', 'Ralentit': 'Slows', 'Poison': 'Poison', 'Zone': 'Splash', 'Brûlure': 'Burn',
+    'Économie': 'Economy', 'Contrôle': 'Control', 'Rebonds': 'Bounces', 'Longue portée': 'Long range', 'Très longue portée': 'Very long range', 'Soutien': 'Support', 'Rayon': 'Beam',
+    'Dégâts': 'Damage', 'Portée': 'Range', 'Cadence': 'Fire rate', 'Capacité': 'Ability',
+    // panneau de construction et de tour
+    'Choisis\nune tour': 'Pick\na tower', 'Touche\nune case': 'Tap\na spot', 'Place\ninterdite': "Can't\nbuild here", 'Niveau max': 'Max level',
+    'Choisis une voie ↑': 'Pick a path ↑', 'Choisis une spécialisation (définitive) : touche une voie pour lire ce qu\'elle fait.': 'Choose a specialization (permanent): tap a path to read what it does.',
+    'Choisis une tour ci-dessus, puis touche une case ronde sur la carte : le rond vert montre la place. Touche « Construire » pour la poser.':
+      'Pick a tower above, then tap a round spot on the map: the green circle shows where it goes. Tap "Build" to place it.',
+    'Le premier': 'First', 'Le 1er': 'First', 'Le + fort': 'Strongest', 'Le + proche': 'Closest', 'Le dernier': 'Last',
+    'Touche une case ronde': 'Tap a round spot', 'Pose la tour sur une case ronde': 'Place the tower on a round spot', 'Case déjà prise': 'Spot already taken',
+    'Trop près du chemin': 'Too close to the path', 'Trop près du château': 'Too close to the castle', 'Trop près du portail': 'Too close to the portal', 'Trop près du bord': 'Too close to the edge',
+    'Le décor gêne': 'Blocked by scenery', 'Pas de tour sur l\'eau': 'No towers on water', 'Pas de tour dans la lave': 'No towers in lava', 'Falaise : pas de tour': 'Cliff: no towers',
+    '① Choisis une tour en bas puis touche l\'herbe': '① Pick a tower below, then tap the grass', '② Prêt ? Lance la vague 1 en haut ▲': '② Ready? Start wave 1 at the top ▲',
+    '▶ Vague 1': '▶ Wave 1', 'Pause': 'Pause', '👹 Envoyer': '👹 Send', '🏗 Tours': '🏗 Towers',
+    // pause, fin de partie
+    '▶ Reprendre': '▶ Resume', '💾 Sauvegarder': '💾 Save', '✔ Partie sauvegardée': '✔ Game saved', '↻ Recommencer la partie': '↻ Restart the game',
+    'Recommencer ? Tout sera perdu\nTouche encore pour confirmer': 'Restart? Everything will be lost\nTap again to confirm', '🚪 Sauvegarder et quitter': '🚪 Save and quit',
+    '↻ Recommencer le match': '↻ Restart the match', '🏳 Abandonner et quitter': '🏳 Give up and quit', 'Effacer la partie en cours ?\nTouche encore pour confirmer': 'Erase the game in progress?\nTap again to confirm',
+    'Le bastion est tombé': 'Your stronghold has fallen', '🏆 Nouveau record !': '🏆 New record!', '↻ Rejouer sur cette carte': '↻ Play this map again', '☰ Menu d\'accueil': '☰ Main menu',
+    '🏆 Victoire !': '🏆 Victory!', 'Défaite…': 'Defeat…', '↻ Revanche': '↻ Rematch', 'Toi': 'You', 'Vies': 'Lives', 'Monstres envoyés': 'Monsters sent', 'Revenu': 'Income', 'Tours': 'Towers', 'Monstres vaincus': 'Monsters defeated',
+    // bestiaire
+    '❤️ Points de vie': '❤️ Health', '🛡 Armure': '🛡 Armor', '💨 Vitesse': '💨 Speed', '💰 Prime': '💰 Bounty', '💔 Vies retirées': '💔 Lives lost', '👑 Boss': '👑 Boss',
+    '🪽 Volant': '🪽 Flying', '🛡 Blindé': '🛡 Armored', '❄️ Insensible au froid': '❄️ Immune to cold', '🔥 Insensible au feu': '🔥 Immune to fire', '⛏ Intouchable sous terre': '⛏ Untouchable underground', '💰 Vole de l\'or': '💰 Steals gold',
+    'Les chiffres suivent la vague et la carte choisies (+ et −). L\'armure ne réduit que les dégâts physiques (flèches, boulets) ; au moins 30 % passent toujours.':
+      'Numbers follow the chosen wave and map (+ and −). Armor only reduces physical damage (arrows, cannonballs); at least 30% always gets through.',
+    'Évolution : toutes les 10 vagues (11, 21, 31), +20 % de PV et +1 d\'armure (casque, armure, puis élite).': 'Evolution: every 10 waves (11, 21, 31), +20% health and +1 armor (helmet, armor, then elite).',
+    'Au niveau 2, on choisit une voie parmi 3 (définitif) ; le niveau 3 la renforce.': 'At level 2, you pick one of 3 paths (permanent); level 3 makes it stronger.',
+    // capacités des monstres (bestiaire)
+    'Le monstre de base : ni rapide, ni solide, mais il arrive en nombre.': 'The basic monster: neither fast nor tough, but it comes in numbers.',
+    'Presque 2 fois plus rapide qu\'un gobelin, mais fragile. Il arrive en meute serrée.': 'Almost twice as fast as a goblin, but fragile. It comes in tight packs.',
+    'Vole au-dessus du chemin : le Canon et le Mortier ne la touchent pas, et elle ne passe pas dans les tunnels.': 'Flies above the path: the Cannon and the Mortar can\'t hit it, and it doesn\'t go through tunnels.',
+    'Lent et blindé. Dès la génération casquée (vague 11), les Archers ne lui font plus rien.': 'Slow and armored. From the helmeted generation (wave 11), Archers can\'t hurt it anymore.',
+    'En mourant, il se divise en 2 mini-slimes.': 'When it dies, it splits into 2 mini slimes.', 'Né de la division d\'un slime : petit, fragile et assez rapide.': 'Born when a slime splits: small, fragile and fairly fast.',
+    'Insensible au feu (Brasier, boules de feu, napalm), sauf au Feu sacré du Brasier.': 'Immune to fire (Brazier, fireballs, napalm), except the Brazier\'s Holy Fire.',
+    'Insensible au froid : le Givre et les autres ralentissements n\'ont aucun effet.': 'Immune to cold: Frost and other slows have no effect.',
+    'Toutes les 5 s, il rend 5 % de leurs PV max aux 5 monstres les plus blessés à moins de 1,6 case.': 'Every 5 s, it restores 5% of their max health to the 5 most wounded monsters within 1.6 tiles.',
+    'Sprinte à 3 fois sa vitesse sur 5 cases, puis s\'arrête 1,5 s, essoufflé. Le Givre casse son sprint, les tirs lents le touchent pendant ses pauses.':
+      'Sprints at 3 times its speed for 5 tiles, then stops for 1.5 s, out of breath. Frost breaks its sprint, and slow shots hit it while it rests.',
+    'Toutes les 6 s, met une bulle sur lui et sur ses 3 voisins les plus proches : elle absorbe 30 % de leurs PV max (6 s au plus). Tue-le en premier.':
+      'Every 6 s, it puts a bubble on itself and its 3 closest neighbors: it absorbs 30% of their max health (for up to 6 s). Kill it first.',
+    'Creuse sous le chemin sur 5 cases (intouchable, on ne voit qu\'un monticule), puis ressort 2 s à découvert.': 'Digs under the path for 5 tiles (untouchable, you only see a mound), then comes up in the open for 2 s.',
+    'Les monstres à moins de 1,5 case de son drapeau vont 25 % plus vite et gagnent +2 d\'armure. Cible prioritaire.': 'Monsters within 1.5 tiles of its banner move 25% faster and gain +2 armor. Priority target.',
+    'Toutes les 4 s, il se téléporte 1,5 case plus loin : les tirs déjà en vol le ratent. Les tirs instantanés (Éclair, Prisme) le touchent sans problème.':
+      'Every 4 s, it teleports 1.5 tiles ahead: shots already in flight miss it. Instant attacks (Lightning, Prism) hit it with no trouble.',
+    'Très rare. Il s\'arrête 1 s et fixe la tour la plus proche (2,5 cases) : elle devient de pierre et ne tire plus pendant 4 s. Jamais deux fois la même tour.':
+      'Very rare. It stops for 1 s and stares at the closest tower (2.5 tiles): the tower turns to stone and stops firing for 4 s. Never the same tower twice.',
+    'Ne retire aucune vie : s\'il atteint le château, il vole 15 % de ton or. Tué, il lâche son sac (prime élevée).': 'Takes no lives: if it reaches the castle, it steals 15% of your gold. Kill it and it drops its bag (big bounty).',
+    'Boss. À sa mort, il se divise en 2 slimes royaux, qui se divisent à leur tour : jusqu\'à 32 petits (63 corps en tout). Chaque enfant a 45 % des PV de son parent et va 12 % plus vite. Les tours de zone sont idéales.':
+      'Boss. When it dies, it splits into 2 royal slimes, which split in turn: up to 32 little ones (63 bodies in all). Each child has 45% of its parent\'s health and moves 12% faster. Splash towers are ideal.',
+    'Boss trapu et très blindé, aux poings de pierre.': 'A stocky, heavily armored boss with stone fists.', 'Boss cornu et couronné, protégé par une armure lourde.': 'A horned, crowned boss protected by heavy armor.',
+    'Boss plus rapide et un peu moins solide que les autres.': 'A faster boss, a bit less tough than the others.', 'Boss lent, mais insensible aux ralentissements.': 'A slow boss, but immune to slows.',
+    // infos courtes (bannières « Nouveau »)
+    'très rapide': 'very fast', 'blindé : l\'armure réduit les dégâts physiques': 'armored: armor reduces physical damage', 'se divise en deux en mourant': 'splits in two when it dies',
+    'volante : le Canon et le Mortier ne la touchent pas': "flying: the Cannon and Mortar can't hit it", 'insensible au feu': 'immune to fire', 'insensible au froid et au ralentissement': 'immune to cold and slows',
+    'soigne jusqu\'à 5 monstres autour de lui (5 % des PV)': 'heals up to 5 monsters around it (5% health)', 'sprinte très vite puis s\'arrête, essoufflé': 'sprints very fast, then stops, out of breath',
+    'protège ses voisins avec des bulles de bouclier': 'protects its neighbors with shield bubbles', 'creuse sous le chemin : intouchable sous terre': 'digs under the path: untouchable underground',
+    'les monstres autour vont plus vite et ont +2 d\'armure': 'nearby monsters move faster and get +2 armor', 'se téléporte 1,5 case plus loin toutes les 4 s': 'teleports 1.5 tiles ahead every 4 s',
+    'change une tour en pierre pendant 4 s': 'turns a tower to stone for 4 s', 'vole 15 % de ton or s\'il arrive au château ; tué, il rapporte gros': 'steals 15% of your gold if it reaches the castle; worth a lot when killed',
+    'se divise en 2, 4, 8, 16, puis 32 slimes': 'splits into 2, 4, 8, 16, then 32 slimes', 'plus rapide, un peu moins solide': 'faster, a bit less tough', 'insensible au ralentissement': 'immune to slows',
+    'Vague': 'Wave', 'Recul': 'Knockback', 'insensible': 'immune', 'casqué': 'helmeted', 'casqués': 'helmeted', 'en armure': 'armored', 'd\'élite': 'elite', 'essoufflé': 'out of breath', 'pétrifiée !': 'petrified!', 'sac d\'or !': 'bag of gold!', 'CRITIQUE': 'CRITICAL',
+    'Horde ! Une foule de monstres de l\'ancienne génération': 'Horde! A crowd of monsters from the previous generation',
+  });
+  const RX = [
+    [/^(.+) Au niveau 2 : 3 voies au choix\.$/, (m, d) => tr(d) + ' At level 2: choose 1 of 3 paths.'],
+    [/^(\S+) (.+)$/u, (m, e, n) => /\p{Extended_Pictographic}/u.test(e) && NM[n] !== undefined ? e + ' ' + NM[n] : m],
+    [/^Nouveau : (.+?)(?: \((.+)\))?$/, (m, n, i) => 'New: ' + nm(n) + (i ? ' (' + tr(i) + ')' : '')],
+    [/^(Le|La|L') ?(.+) arrive !(.*)$/, (m, a, n, rest) => 'The ' + nm(n) + ' is coming!' + tr(rest)],
+    [/^Évolution ! Les monstres sont (.+?) \(plus solides\)(.*)$/, (m, a, rest) => 'Evolution! Monsters are now ' + tr(a) + ' (tougher)' + tr(rest)],
+    [/^ · golems insensibles aux flèches(.*)$/, (m, r) => ' · golems immune to arrows' + tr(r)],
+    [/^ · nouveau : (.+)$/, (m, n) => ' · new: ' + nm(n)],
+    [/^Prendre (.+)\n💰(\d+)$/, (m, n, c) => 'Take ' + nm(n) + '\n💰' + c],
+    [/^✚ Jouer sur (.+)$/, (m, n) => '✚ Play on ' + nm(n)],
+    [/^(.+) · (.+)$/, (m, a, b) => NM[a] !== undefined && NM[b] !== undefined ? NM[a] + ' · ' + NM[b] : m],
+    [/^(.+) \(PV ×([\d,.]+)\)(.*)$/, (m, n, k, r) => nm(n) + ' (HP ×' + k + ')' + r.replace(/ · (.+)$/, (q, e) => ' · ' + tr(e))],
+    [/^🎯 Cible\n(.+)$/, (m, n) => '🎯 Target\n' + tr(n)],
+    [/^(\S+) (.+?) : (.+)$/u, (m, e, n, d) => /\p{Extended_Pictographic}/u.test(e) && NM[n] !== undefined ? e + ' ' + NM[n] + ': ' + tr(d) : m],
+    [/^🤖 Le bot t'envoie (\d+) × (.+)$/, (m, k, n) => '🤖 The bot is sending you ' + k + ' × ' + nm(n)],
+    [/^🤖 Bot (\S+)/, (m, n) => '🤖 Bot ' + nm(n)],
+    [/^Bot (\S+)$/, (m, n) => 'Bot ' + nm(n)],
+    [/^(.+) · vague (\d+) · ❤️ (\d+)$/, (m, n, w, l) => nm(n) + ' · wave ' + w + ' · ❤️ ' + l],
+    [/^(Les Lacets|Les Tunnels|La Spirale|Le Gué|Le Lac aux Pontons|Le Col des Aigles|Les Deux Portails) · vague (\d+)$/, (m, n, w) => nm(n) + ' · wave ' + w],
+    [/^Vague (\d+) · (.+)$/, (m, w, n) => 'Wave ' + w + ' · ' + nm(n)],
+    [/^Contre le bot · Vague (\d+) · (.+)$/, (m, w, n) => 'Vs the bot · Wave ' + w + ' · ' + nm(n)],
+    [/^Vague (\d+) terminée : \+(\d+) or$/, 'Wave $1 cleared: +$2 gold'],
+    [/^\+(\d+) or \(vague en avance\)$/, '+$1 gold (early wave)'],
+    [/^Le voleur a pris (\d+) or !$/, 'The thief took $1 gold!'],
+    [/^Le bastion du bot est tombé · vague (\d+)$/, "The bot's stronghold has fallen · wave $1"],
+    [/^Ton bastion est tombé · vague (\d+)$/, 'Your stronghold has fallen · wave $1'],
+    [/^Monstres vaincus : (\d+)$/, 'Monsters defeated: $1'],
+    [/^🏆 Record : vague (\d+)$/, '🏆 Best: wave $1'],
+    [/^🔒 vague (\d+)$/, '🔒 wave $1'],
+    [/^▶ Continuer la partie\n/, '▶ Continue the game\n'], [/^▶ Continuer\n/, '▶ Continue\n'],
+    [/^(Vague|Horde) (\d+) :$/, (m, a, w) => (a === 'Vague' ? 'Wave ' : 'Horde ') + w + ':'],
+    [/^Vague (\d+)$/, 'Wave $1'], [/^▶ Vague (\d+)$/, '▶ Wave $1'], [/^⏩ Vague (\d+)\nbonus \+/, '⏩ Wave $1\nbonus +'],
+    [/^🌊 (\d+) · prochaine dans (\d+) s/, '🌊 $1 · next in $2 s'],
+    [/^👁 Terrain du bot · (.+) — touche pour revenir$/, "👁 Bot's field · $1 — tap to go back"],
+    [/^Niveau (\d+)\/(\d+)/, 'Level $1/$2'], [/^Niveau (\d+)\n💰/, 'Level $1\n💰'], [/^Niveau (\d+) : /, 'Level $1: '], [/^Niveau (\d+)$/, 'Level $1'],
+    [/^Niv\. (\d+) \(\+(\d+) or\) : /, 'Lv. $1 (+$2 gold): '],
+    [/^Construire\n💰/, 'Build\n💰'], [/^Pas assez\nd'or \((\d+)\)$/, 'Not enough\ngold ($1)'], [/^Vendre\n\+(\d+) or$/, 'Sell\n+$1 gold'],
+    [/^Rapporte (\d+) or à chaque fin de vague$/, 'Earns $1 gold at the end of every wave'],
+    [/^Coût total : (\d+) or$/, 'Total cost: $1 gold'], [/^💰 (\d+) or$/, '💰 $1 gold'], [/^(\d+) or$/, '$1 gold'],
+    [/^Apparaît à la vague (\d+)(.*)$/, (m, w, r) => 'Appears at wave ' + w + (r === ', puis une vague sur 2' ? ', then every other wave' : r === ', puis rarement' ? ', then rarely' : r)],
+    [/^Naît d'un slime \(dès la vague (\d+)\)$/, 'Born from a slime (from wave $1)'],
+    [/^Boss des vagues (.+)$/, 'Boss of waves $1'],
+    [/^Tours qui la touchent : (.+) \(et toutes les tours près d'un Tambour qui voit les volants\)\.$/, (m, l) => 'Towers that can hit it: ' + l.split(', ').map(nm).join(', ') + ' (and any tower next to a War Drum that sees flyers).'],
+    [/^Comme tous les boss : étourdissements et ralentissements 2 fois moins efficaces, la Tornade le repousse 4 fois moins\. Il retire (\d+) vies \(6 aux vagues 5, 15, 25…\)\.$/,
+      'Like all bosses: stuns and slows are half as effective, and the Tornado pushes it back 4 times less. It takes $1 lives (6 on waves 5, 15, 25…).'],
+    [/^🏹 Insensible aux Archers \(vague (\d+)\+\)$/, '🏹 Immune to Archers (wave $1+)'],
+    [/^(.+) \(vole (\d+) % de l'or\)$/, (m, a, p) => a + ' (steals ' + p + '% of gold)'],
+    [/ \(\+ ~(\d+) en petits\)$/, ' (+ ~$1 in little ones)'], [/ \(−(\d+) par coup physique\)$/, ' (−$1 per physical hit)'],
+    [/ case\/s \(×(\d+) en sprint\)$/, ' tiles/s (×$1 when sprinting)'],
+    [/^Dégâts infligés : /, 'Damage dealt: '],
+    [/^👹 (.+) envoyé · revenu \+(.+)$/, (m, n, v) => '👹 ' + nm(n) + ' sent · income +' + v],
+  ];
+  // morceaux de phrases (lignes de statistiques), du plus long au plus court
+  const F = [
+    ['  ·  Dégâts infligés : ', '  ·  Damage dealt: '], ['  ·  Tours renforcées : ', '  ·  Towers boosted: '], ['Tours renforcées : ', 'Towers boosted: '],
+    ['  ·  Rapporte ', '  ·  Earns '], [' or à chaque fin de vague', ' gold at the end of every wave'],
+    ['Dégâts infligés : ', 'Damage dealt: '], ['Dégâts ', 'Damage '], [' tir/s', ' shots/s'], ['Portée ', 'Range '], [' dégâts/s', ' dmg/s'], ['chauffe ×', 'heat-up ×'], ['Ralenti ', 'Slow '], [' rayons', ' beams'],
+    ['Brûlure ', 'Burn '], [' cibles', ' targets'], [' cible', ' target'], ['   🥁 boostée', '   🥁 boosted'], ['Étourdit ', 'Stun '], ['Perce armure ', 'Armor pierce '], ['Critique ', 'Crit '], ['Marque +', 'Mark +'],
+    ['Ronge armure ', 'Armor shred '], ['Vulnérable +', 'Vulnerable +'], ['Zone ', 'Area '], ['Fragile +', 'Brittle +'], [' · Gel ', ' · Freeze '], ['toutes les ', 'every '],
+    ['Recul ', 'Knockback '], [' ennemis', ' enemies'], ['Traverse ', 'Pierce '], [' bombes de ', ' bombs of '], ['Voisines +', 'Nearby +'], [' % dégâts', ' % damage'],
+    [' % cadence', ' % fire rate'], [' % portée', ' % range'], ['voient les volants', 'see flyers'], ['Intérêts ', 'Interest '], ['Primes +', 'Bounties +'], [' or/vague', ' gold/wave'],
+    ['+# or/vague', '+# gold/wave'], [' case/s', ' tiles/s'], [' cases', ' tiles'], [' case.', ' tile.'], [' case', ' tile'], ['(max ', '(max '],
+  ].sort((a, b) => b[0].length - a[0].length);
+  for (const k in X) L10N.exact.set(k, X[k]);
+  L10N.rx.push(...RX);
+  L10N.post.push([/(\d),(\d)/g, '$1.$2'], [/(\d) %/g, '$1%'], [/ : /g, ': ']);
+  L10N.frag.push(...F);
+})();
+
 let menuMap = 'lacets', menuConfirm = false;
 function bestOf(id) {
   try {
@@ -726,6 +1121,7 @@ function startWave() {
   if (w % 5 === 0) sub = (ET[bossOf(w)].art || 'Le') + ' ' + ET[bossOf(w)].name + ' arrive !';
   if (nw && !sub.includes(ET[nw[0]].name)) sub += (sub ? ' · nouveau : ' : 'Nouveau : ') + ET[nw[0]].name;
   G.banner = { txt: 'Vague ' + w, sub, t: 3 };
+  sfx(w % 5 === 0 ? 'boss' : 'wave'); if (sub && w % 5 !== 0) setTimeout(() => sfx('news'), 450);
   saveGame();
 }
 function waveCleared(w) {
@@ -737,7 +1133,7 @@ function waveCleared(w) {
     if (s.interest) inc += Math.min(s.intMax, Math.floor(gold0 * s.interest));
   }
   G.gold += inc;
-  floatCenter('Vague ' + w + ' terminée : +' + inc + ' or', '#ffd84a');
+  floatCenter('Vague ' + w + ' terminée : +' + inc + ' or', '#ffd84a'); sfx('coin');
   saveGame();
 }
 function floatCenter(txt, col) { G.texts.push({ center: true, txt, col, t: 0, life: 2.2, size: 15 }); }
@@ -801,7 +1197,7 @@ function specialMove(e, dt, sp) {
     case 'gardien':
       x.shCd -= dt;
       if (x.shCd <= 0) {
-        x.shCd = 6;
+        x.shCd = 6; sfx('shield');
         const near = G.enemies.filter(o => o.alive && o !== e && !o.tun && dist(o.x, o.y, e.x, e.y) < 2).sort((a, b) => dist(a.x, a.y, e.x, e.y) - dist(b.x, b.y, e.x, e.y)).slice(0, 3);
         for (const o of [e, ...near]) { o.ex.sh = Math.max(o.ex.sh || 0, o.maxHp * 0.3); o.ex.shMax = o.maxHp * 0.3; o.ex.shT = 6; }
         G.fx.push({ kind: 'ring', x: e.x, y: e.y, r0: 0.2, r1: 2, t: 0, life: 0.5, col: '#8fdcff' });
@@ -810,7 +1206,7 @@ function specialMove(e, dt, sp) {
     case 'petri':
       if (x.gaze > 0) {
         x.gaze -= dt;
-        if (x.gaze <= 0) { const t = x.tgt; x.tgt = null; if (t && G.towers.includes(t)) { t.stoneT = 4; burst(t.x, t.y, '#d8d0c0', 12); addText(t.x, t.y - 0.4, 'pétrifiée !', '#efe6d2', 1, 0.3); } }
+        if (x.gaze <= 0) { const t = x.tgt; x.tgt = null; if (t && G.towers.includes(t)) { t.stoneT = 4; burst(t.x, t.y, '#d8d0c0', 12); sfx('stone'); addText(t.x, t.y - 0.4, 'pétrifiée !', '#efe6d2', 1, 0.3); } }
         return 0;
       }
       x.cd -= dt;
@@ -828,7 +1224,7 @@ function specialMove(e, dt, sp) {
     case 'follet':
       x.tp -= dt;
       if (x.tp <= 0) {
-        x.tp = 4; const d0 = e.d; e.d = Math.min(routeLen(e) - 0.05, e.d + 1.5);
+        x.tp = 4; sfx('tp'); const d0 = e.d; e.d = Math.min(routeLen(e) - 0.05, e.d + 1.5);
         if (e.d > d0) { burst(e.x, e.y, '#b07aff', 10); x.gh = 0.35; for (const p of G.projs) if (p.tgt === e) p.tgt = null; placeEnemy(e); burst(e.x, e.y, '#b07aff', 8); }
       }
       return m;
@@ -882,7 +1278,7 @@ function kill(e) {
   const g = Math.round(e.gold * bountyMul());
   G.gold += g; G.kills++;
   addText(e.x, e.y - 0.3, '+' + g, '#ffd84a', 0.8, 0.3);
-  burst(e.x, e.y, e.b.col, e.b.boss ? 30 : 8);
+  burst(e.x, e.y, e.b.col, e.b.boss ? 30 : 8); sfx(e.b.boss && !(e.type === 'roi' && e.ex.gen) ? 'bossDie' : (e.type === 'roi' || e.b.split) ? 'squish' : 'pop');
   if (e.burnT > 0 && e.burnSrc && e.burnSrc.lvl > 0 && e.burnSrc.type === 'feu') { // feu sacré : explosion
     const s = st(e.burnSrc);
     if (s.explode) {
@@ -890,7 +1286,7 @@ function kill(e) {
       G.fx.push({ kind: 'ring', x: e.x, y: e.y, r0: 0.1, r1: 0.9, t: 0, life: 0.35, col: '#ffe36b' });
     }
   }
-  if (e.type === 'voleur') addText(e.x, e.y - 0.6, 'sac d\'or !', '#ffcf3a', 1, 0.3);
+  if (e.type === 'voleur') { addText(e.x, e.y - 0.6, 'sac d\'or !', '#ffcf3a', 1, 0.3); sfx('coin'); }
   if (e.type === 'roi' && e.ex.gen < 5) { // 2 → 4 → 8 → 16 → 32
     if (!e.sent) G.waveLeft[e.w] += 2;
     const gen = e.ex.gen + 1;
@@ -936,8 +1332,8 @@ function updateEnemies(dt) {
     }
     if (e.d >= routeLen(e)) {
       e.alive = false;
-      if (e.type === 'voleur') { const st = Math.floor(G.gold * 0.15); G.gold -= st; floatCenter('Le voleur a pris ' + st + ' or !', '#ffcf3a'); }
-      else { G.lives -= e.life != null ? e.life : e.b.life; G.hurtFlash = 0.4; }
+      if (e.type === 'voleur') { const st = Math.floor(G.gold * 0.15); G.gold -= st; floatCenter('Le voleur a pris ' + st + ' or !', '#ffcf3a'); sfx('steal'); }
+      else { G.lives -= e.life != null ? e.life : e.b.life; G.hurtFlash = 0.4; sfx('leak'); }
       enemyGone(e);
       if (G.lives <= 0) { gameOver(); return; }
       continue;
@@ -965,7 +1361,7 @@ function build(c, r, type) {
   G.gold -= T.cost;
   const t = mkTower(type, c, r);
   G.towers.push(t); G.occ.set(c + ',' + r, t);
-  burst(t.x, t.y, '#ffffff', 10);
+  burst(t.x, t.y, '#ffffff', 10); sfx('build');
   G.sel = t; G.pickBr = -1;
   return true;
 }
@@ -982,13 +1378,13 @@ function upgrade(t, br) {
   if (t.lvl === 0) t.br = br;
   t.lvl++; t.tgts = []; t.ramp = 1; G.pickBr = -1;
   G.fx.push({ kind: 'ring', x: t.x, y: t.y, r0: 0.3, r1: 0.9, t: 0, life: 0.4, col: '#ffd84a' });
-  burst(t.x, t.y, '#ffd84a', 12);
+  burst(t.x, t.y, '#ffd84a', 12); sfx('upgrade');
 }
 function sell(t) {
   const v = Math.floor(t.invested * CFG.sellRate);
   G.gold += v;
   G.towers = G.towers.filter(o => o !== t); G.occ.delete(t.c + ',' + t.r);
-  addText(t.x, t.y, '+' + v, '#ffd84a');
+  addText(t.x, t.y, '+' + v, '#ffd84a'); sfx('sell');
   G.sel = null;
 }
 function rangeOf(t) { const s = st(t); return (s.range || 0) * (t.type === 'totem' ? 1 : t.bRange); }
@@ -1043,7 +1439,7 @@ function updateTowers(dt) {
           if (e.b.fireImm && !s.holy) { immune(e); continue; }
           const b = s.burn * dm;
           if (b >= e.burn || e.burnT <= 0) { e.burn = b; e.burnSrc = t; e.burnHoly = !!s.holy; }
-          e.burnT = 3; t.active = 0.7;
+          e.burnT = 3; t.active = 0.7; sfx('burn');
         }
       }
       continue;
@@ -1053,7 +1449,7 @@ function updateTowers(dt) {
         const list = candidates(t, range, true);
         if (list.length) {
           t.cd = s.every;
-          for (const e of list) { applySlow(e, s.slow, s.slowT); hurt(e, s.dmg * dm, 'magic', t); }
+          sfx('blizzard'); for (const e of list) { applySlow(e, s.slow, s.slowT); hurt(e, s.dmg * dm, 'magic', t); }
           G.fx.push({ kind: 'ring', x: t.x, y: t.y, r0: 0.3, r1: range, t: 0, life: 0.5, col: '#dff6ff' });
         } else t.cd = 0;
       }
@@ -1069,7 +1465,7 @@ function updateTowers(dt) {
       if (t.cd <= 0) {
         const list = candidates(t, range, true).sort((a, b) => (routeLen(a) - a.d) - (routeLen(b) - b.d)).slice(0, s.max);
         if (list.length) {
-          t.cd = s.every;
+          t.cd = s.every; sfx('wind');
           for (const e of list) {
             if (s.push) e.d = Math.max(0, e.d - s.push * (e.b.boss ? 0.25 : 1));
             if (s.stun) stun(e, s.stun);
@@ -1098,7 +1494,7 @@ function updateTowers(dt) {
         t.ramp = Math.min(s.rampMax, t.ramp + dt * 0.67);
         t.ang = Math.atan2(tg[0].y - t.y, tg[0].x - t.x);
         for (const e of tg) { hurt(e, s.dps * dm * t.ramp * dt, 'magic', t); if (s.slow) applySlow(e, s.slow, 0.3); }
-        t.active = 0.1;
+        t.active = 0.1; sfx('laser');
       } else t.ramp = 1;
       continue;
     }
@@ -1124,12 +1520,13 @@ function updateTowers(dt) {
         }
         cur = nx;
       }
-      G.bolts.push({ pts, t: 0.2, big: !!s.stun });
+      G.bolts.push({ pts, t: 0.2, big: !!s.stun }); sfx(s.stun ? 'thunder' : 'zap');
       continue;
     }
     // projectiles
     const kind = T.kind || (t.type === 'feu' ? 'fire' : 'phys');
     const base = { dmg: s.dmg * dm, kind, splash: s.splash || 0, air, src: t, s, type: t.type };
+    sfx(T.lob ? 'mortar' : ({ archer: 'arrow', canon: 'cannon', glace: 'frost', poison: 'poison', feu: 'fireball', sniper: 'snipe' })[t.type] || 'arrow');
     if (T.lob) {
       const fut = posAt(tgt.d + tgt.spd * 0.8, tgt.r);
       G.projs.push(Object.assign({}, base, { lob: true, sx: t.x, sy: t.y, x: t.x, y: t.y, tx: fut.x, ty: fut.y, t: 0, dur: 0.9, h: 0, size: 0.13 }));
@@ -1187,6 +1584,7 @@ function impact(p) {
     const col = p.type === 'glace' ? '#c8f3ff' : p.type === 'poison' ? '#8dff5a' : p.type === 'feu' ? '#ff8a2f' : '#ffb347';
     G.fx.push({ kind: 'ring', x: p.tx, y: p.ty, r0: 0.1, r1: p.splash, t: 0, life: 0.3, col });
     burst(p.tx, p.ty, col, p.type === 'mortier' ? 14 : 7);
+    if (p.type === 'canon' || p.type === 'mortier') sfx('boom');
     const s = p.s;
     if (s.napalm && !p.mini) G.zones.push({ x: p.tx, y: p.ty, r: p.splash * 0.8, dps: s.napalm * p.src.bDmg, t: 3, src: p.src });
     if (s.cluster && !p.mini) {
@@ -1270,7 +1668,7 @@ function gameOver() {
   G.over = true;
   G.newBest = G.wave > G.best;
   if (G.newBest) { G.best = G.wave; setBest(G.map, G.wave); }
-  screen = 'over'; G.sel = null;
+  screen = 'over'; G.sel = null; sfx(G.newBest ? 'win' : 'lose');
   clearSave();
 }
 let last = performance.now(), acc = 0;
@@ -1284,6 +1682,7 @@ function frame(now) {
     if (n >= 12) acc = 0;
   }
   draw();
+  SND.music(screen === 'play' && G ? (G.enemies.some(e => e.b.boss && e.alive) ? 'boss' : 'play') : 'menu');
   requestAnimationFrame(frame);
 }
 
@@ -3352,7 +3751,7 @@ function button(x, y, w, h, label, fn, opt) {
   rr(x, y, w, h, r); ctx.fill();
   if (on && !opt.flat) { ctx.fillStyle = 'rgba(255,255,255,0.12)'; rr(x + 2, y + 2, w - 4, h * 0.42, Math.min(10, r)); ctx.fill(); }
   ctx.fillStyle = on ? '#ffffff' : '#8c9aa8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const lines = String(label).split('\n'), fs = opt.fs || 16;
+  const lines = tr(String(label)).split('\n').map(trKeep), fs = opt.fs || 16;
   lines.forEach((ln, i) => {
     const f = i ? fs * 0.82 : fs, ly = y + h / 2 + (i - (lines.length - 1) / 2) * fs * 1.12;
     ctx.font = font(f, i === 0);
@@ -3367,13 +3766,15 @@ function button(x, y, w, h, label, fn, opt) {
     ctx.fillStyle = on ? '#8dff6a' : '#8c9aa8'; ctx.fillText('$', x0 + tw + 2, ly);
     ctx.fillStyle = on ? '#ffffff' : '#8c9aa8'; ctx.textAlign = 'center';
   });
-  ui.push({ x, y, w, h, fn: on && fn ? fn : () => { } });
+  ui.push({ x, y, w, h, fn: on && fn ? fn : () => sfx('deny'), quiet: !(on && fn) });
 }
-function block(x, y, w, h) { ui.push({ x, y, w, h, fn: () => { } }); }
+function block(x, y, w, h) { ui.push({ x, y, w, h, fn: () => { }, quiet: true }); }
 function wrap(txt, maxW) {
+  txt = tr(String(txt)); TR_OFF++;
   const words = txt.split(' '), lines = []; let cur = '';
   for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }
   if (cur) lines.push(cur);
+  TR_OFF--; lines.forEach(trKeep);
   return lines;
 }
 function textBlock(txt, x, y, maxW, lh, maxLines) {
@@ -3423,7 +3824,7 @@ function fitLines(txt, maxW, maxLines, fs0, fsMin, bold) {
   let fs = fs0, ls;
   for (; fs >= fsMin; fs -= 0.5) { ctx.font = font(fs, bold); ls = wrap(txt, maxW); if (ls.length <= maxLines) return { fs, ls, lh: fs + 2 }; }
   fs = fsMin; ctx.font = font(fs, bold); ls = wrap(txt, maxW);
-  if (ls.length > maxLines) { ls = ls.slice(0, maxLines); let l = ls[maxLines - 1]; while (l.length > 3 && ctx.measureText(l + '…').width > maxW) l = l.slice(0, -1); ls[maxLines - 1] = l + '…'; }
+  if (ls.length > maxLines) { ls = ls.slice(0, maxLines); let l = ls[maxLines - 1]; while (l.length > 3 && ctx.measureText(l + '…').width > maxW) l = l.slice(0, -1); ls[maxLines - 1] = trKeep(l + '…'); }
   return { fs, ls, lh: fs + 2 };
 }
 function drawLines(f, x, y, col, bold) {
@@ -3791,6 +4192,34 @@ function drawMapCards(rx, yy, colW, availH) {
   const f = fitLines(m.desc, colW - 4, 3, 13, 10.5); yy += drawLines(f, rx + 2, yy, '#b9cde0') + 6;
   return yy;
 }
+/* ---------- écran Paramètres (accueil et menu pause) ---------- */
+function drawSettings(x, y, w) {
+  let yy = y;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffe36b'; ctx.font = font(24, true);
+  ctx.fillText('⚙️ Paramètres', x + w / 2, yy + 16); yy += 44;
+  const label = t => { ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#e9f3fb'; ctx.font = font(16, true); ctx.fillText(t, x + 2, yy + 11); yy += 28; };
+  label('🌐 Langue');
+  const hw = (w - 10) / 2;
+  // les noms des langues restent dans leur propre langue (règle habituelle des jeux)
+  button(x, yy, hw, 46, '🇫🇷 Français', () => setLang('fr'), { bg: SET.lang === 'fr' ? '#21a35a' : '#2b3a4a', fs: 17 });
+  button(x + hw + 10, yy, hw, 46, '🇬🇧 English', () => setLang('en'), { bg: SET.lang === 'en' ? '#21a35a' : '#2b3a4a', fs: 17 }); yy += 60;
+  for (const [k, vk, lab, on, off, col] of [['sfx', 'sfxVol', '🔊 Bruitages', 'Activés', 'Coupés', '#4fc3ff'], ['mus', 'musVol', '🎵 Musique', 'Activée', 'Coupée', '#c58bff']]) {
+    label(lab);
+    const bw = Math.min(104, w * 0.3);
+    button(x, yy, bw, 42, SET[k] ? on : off, () => { SET[k] = !SET[k]; saveSet(); }, { bg: SET[k] ? '#21a35a' : '#8a3a3a', fs: 15 });
+    const sx = x + bw + 10, sw = w - bw - 10, n = 10, cw = sw / n;
+    for (let i = 0; i < n; i++) {
+      const lit = SET[k] && i < Math.round(SET[vk] * n), hh = 12 + i * 2.6;
+      ctx.fillStyle = lit ? col : 'rgba(255,255,255,0.14)'; rr(sx + i * cw + 2, yy + 40 - hh, cw - 4, hh, 3); ctx.fill();
+      ui.push({ x: sx + i * cw, y: yy - 4, w: cw, h: 48, fn: () => { SET[vk] = (i + 1) / n; SET[k] = true; saveSet(); if (k === 'sfx') sfx('tab'); }, quiet: true });
+    }
+    yy += 56;
+  }
+  ctx.textAlign = 'center'; ctx.fillStyle = '#9fb7cc'; ctx.font = font(12);
+  const f = fitLines(SND.ready ? 'Sons et musique sont créés par le jeu lui-même.' : 'Le son démarre après ton premier toucher sur l\'écran.', w, 2, 12, 10);
+  f.ls.forEach((l, i) => ctx.fillText(l, x + w / 2, yy + 8 + i * f.lh)); yy += f.ls.length * f.lh + 10;
+  return yy - y;
+}
 function backToHome(x, y) { button(x, y, 96, 36, '← Retour', () => { menuPage = 'home'; menuConfirm = false; }, { bg: '#2b3a4a', fs: 14, flat: true }); }
 function logo(cx, y, size) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -3819,11 +4248,14 @@ function drawTitle() {
     const hw = (colW - 10) / 2, ch2 = land ? 40 : 46;
     button(x, y, hw, ch2, '📖 Bestiaire', () => { menuPage = 'codex'; CODEX.tab = 'mon'; }, { bg: '#b06a1e', fs: 16 });
     button(x + hw + 10, y, hw, ch2, '🏰 Les tours', () => { menuPage = 'codex'; CODEX.tab = 'tow'; }, { bg: '#2a7d8a', fs: 16 }); y += ch2 + g;
-    button(x + colW * 0.2, y, colW * 0.6, 34, isFull() ? '⤢ Quitter le plein écran' : '⛶ Plein écran', toggleFullscreen, { bg: '#2b3a4a', fs: 13, flat: true });
+    button(x, y, hw, 38, '⚙️ Paramètres', () => { menuPage = 'settings'; }, { bg: '#3a5068', fs: 15 });
+    button(x + hw + 10, y, hw, 38, isFull() ? '⤢ Quitter le plein écran' : '⛶ Plein écran', toggleFullscreen, { bg: '#2b3a4a', fs: 13, flat: true });
     return;
   }
   drawLandscape(0.78);
   if (menuPage === 'codex') { drawCodex(land); return; }
+  if (menuPage === 'settings') { const sw = Math.min(400, W - 30), sx = (W - sw) / 2, top = land ? 10 : Math.max(10, H * 0.025);
+    backToHome(sx, top); const sy = top + 46; ctx.fillStyle = 'rgba(10,20,30,0.82)'; rr(sx - 10, sy, sw + 20, 380, 14); ctx.fill(); drawSettings(sx, sy + 12, sw); return; }
   const colW = land ? Math.min(380, W / 2 - 20) : Math.min(420, W - 24);
   const lx = land ? W / 2 - colW - 10 : (W - colW) / 2, rx = land ? W / 2 + 10 : lx;
   let y = land ? 14 : Math.max(12, H * 0.025);
@@ -4146,7 +4578,10 @@ function draw() {
 // menu de pause : reprendre, ou quitter en sauvegardant la partie
 function drawPauseMenu() {
   ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, W, H); block(0, 0, W, H);
-  const n = G.vs ? 3 : 4, pw = Math.min(330, W - 40), ph = 92 + n * 62 + 34, px = (W - pw) / 2, py = Math.max(10, (H - ph) / 2);
+  if (G.pauseSet) { const pw = Math.min(380, W - 30), px = (W - pw) / 2, ph = 430, py = Math.max(10, (H - ph) / 2);
+    panelBg(px - 10, py, pw + 20, ph); const h = drawSettings(px + 8, py + 14, pw - 16);
+    button(px + 8, py + 14 + h + 6, pw - 16, 46, '← Retour', () => { G.pauseSet = false; }, { bg: '#3a5068' }); return; }
+  const n = G.vs ? 4 : 5, pw = Math.min(330, W - 40), ph = 92 + n * 62 + 34, px = (W - pw) / 2, py = Math.max(10, (H - ph) / 2);
   panelBg(px, py, pw, ph);
   ctx.fillStyle = '#ffe36b'; ctx.font = font(26, true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('Pause', px + pw / 2, py + 32);
@@ -4154,6 +4589,7 @@ function drawPauseMenu() {
   ctx.fillText((G.vs ? 'Contre le bot · ' : '') + 'Vague ' + G.wave + ' · ' + MAP.name, px + pw / 2, py + 58, pw - 20);
   let y = py + 80;
   button(px + 20, y, pw - 40, 52, '▶ Reprendre', () => { G.paused = false; G.restartAsk = false; }, { bg: '#2fa84f' }); y += 62;
+  button(px + 20, y, pw - 40, 52, '⚙️ Paramètres', () => { G.pauseSet = true; }, { bg: '#3a5068' }); y += 62;
   if (G.vs) {
     button(px + 20, y, pw - 40, 52, '↻ Recommencer le match', () => { const m = G.map, d = VS.diff; G.paused = false; startVersus(m, d); }, { bg: '#3a5068' }); y += 62;
     button(px + 20, y, pw - 40, 52, '🏳 Abandonner et quitter', () => { G.paused = false; leaveVersus(); }, { bg: '#b0453a' }); y += 62;
@@ -4232,7 +4668,7 @@ function vsStep(dt) {
 function vsEnd(loser) {
   const me = VS.me;
   me.over = true; me.vsWin = loser !== me; VS.bot.over = true;
-  G = me; screen = 'over'; me.sel = null; VS.view = 'me';
+  G = me; screen = 'over'; me.sel = null; VS.view = 'me'; sfx(me.vsWin ? 'win' : 'lose');
 }
 /* ---------- IA du bot ---------- */
 const BOT_PLAN = ['archer', 'canon', 'archer', 'glace', 'eclair', 'canon', 'archer', 'mortier', 'feu', 'sniper', 'eclair', 'glace', 'laser', 'poison', 'canon', 'totem', 'eclair', 'laser'];
@@ -4399,7 +4835,7 @@ function drawVsOver() {
 function tap(x, y) {
   for (let i = ui.length - 1; i >= 0; i--) {
     const b = ui[i];
-    if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) { b.fn(); return; }
+    if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) { if (b.fn.length === 0 && !b.quiet) sfx('click'); b.fn(); return; }
   }
   if (screen !== 'play') return;
   if (VS && VS.view === 'bot') { VS.view = 'me'; return; }
@@ -4418,9 +4854,10 @@ function dragTo(x, y) {
 }
 function release() {
   if (!G || !G.dragging) return; G.dragging = false;
-  if (G.sel && !G.sel.type && G.sel.why) { addText(G.sel.x, G.sel.y - 0.3, G.sel.why, '#ff7a6a', 1.4, 0.36); G.sel = null; }
+  if (G.sel && !G.sel.type && G.sel.why) { sfx('deny'); addText(G.sel.x, G.sel.y - 0.3, G.sel.why, '#ff7a6a', 1.4, 0.36); G.sel = null; }
 }
-cv.addEventListener('pointerdown', ev => { ev.preventDefault(); tap(ev.clientX, ev.clientY); });
+cv.addEventListener('pointerdown', ev => { ev.preventDefault(); SND.init(); tap(ev.clientX, ev.clientY); });
+window.addEventListener('keydown', () => SND.init());
 // le plein écran doit être demandé quand le doigt se lève (règle des navigateurs)
 cv.addEventListener('pointerup', () => { release(); if (fsWanted) doFullscreen(); });
 cv.addEventListener('pointermove', ev => { if (G && G.dragging) dragTo(ev.clientX, ev.clientY); });
@@ -4438,10 +4875,11 @@ window.addEventListener('keydown', ev => {
 
 // accès pour les tests automatiques
 window.TD = { get G() { return G; }, set G(v) { G = v; }, get VS() { return VS; }, startVersus, vsSend, vsStep, botThink, leaveVersus, set menuPage(v) { menuPage = v; }, get menuPage() { return menuPage; }, set vsDiff(v) { vsDiff = v; }, release, dragTo, placeWhy, newGame, startNew, saveGame, loadSave, restore, quitToMenu, continueGame, tap, build, upgrade, sell, callWave, step, spawnEnemy, draw,
-  setMap, posAt, TT, ET, CFG, MAPS, get PATH_LEN() { return PATH_LEN; }, get BLOCK() { return BLOCK; }, get BRIDGES() { return BRIDGES; }, get screen() { return screen; }, L, S };
+  setMap, posAt, TT, ET, CFG, MAPS, get PATH_LEN() { return PATH_LEN; }, get BLOCK() { return BLOCK; }, get BRIDGES() { return BRIDGES; }, get screen() { return screen; }, L, S, SET, setLang, tr, L10N, SND, sfx };
 
 try { const s = loadSave(); if (s && s.map) menuMap = s.map; } catch (e) { }
 setMap(menuMap);
+document.title = tr(TITLE_FR); document.documentElement.lang = SET.lang;
 resize();
 requestAnimationFrame(frame);
 </script>
