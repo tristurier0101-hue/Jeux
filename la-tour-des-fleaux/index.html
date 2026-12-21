@@ -4054,9 +4054,9 @@ function draw() {
       if (G.buildType && !G.sel.why) { const s = TT[G.buildType].base; if (s.range) drawRange(G.sel.x, G.sel.y, s.range * (G.buildType !== 'totem' && onPlateau(G.sel.x, G.sel.y) ? 1.2 : 1)); }
     }
   }
-  drawNapalmZones(G.zones, T);
   for (const e of G.enemies) if (e.tun) drawEnemy(e);
   if (bridgeCache) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bridgeCache, 0, 0); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+  drawNapalmZones(G.zones, T); // napalm au premier plan, par-dessus les ponts (demande de Tristan) ; les monstres et les tours restent dessus
   { const items = [];
     for (const t of G.towers) items.push([S(t.x, t.y)[1] + L.T * 0.2, t, 1]);
     for (const e of G.enemies) if (!e.b.fly && !e.tun) items.push([S(e.x, e.y)[1], e, 0]);
