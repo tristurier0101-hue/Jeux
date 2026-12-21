@@ -730,7 +730,7 @@ function spawnEnemy(type, w, d, ev, r) {
     gold: Math.round(b.gold * (1 + CFG.goldGrowth * (w - 1)) * em * (b.boss && w % 10 === 5 ? 0.6 : 1)),
     slowAmt: 0, slowT: 0, stunT: 0, burn: 0, burnT: 0, burnSrc: null, burnHoly: false, poison: [],
     brittle: 0, mark: 0, markT: 0, pvuln: 0,
-    flash: 0, healCd: 2.5, immT: 0, anim: Math.random() * 10, alive: true, x: 0, y: 0, dx: 1, dy: 0, tun: false,
+    flash: 0, healCd: 5, immT: 0, anim: Math.random() * 10, alive: true, x: 0, y: 0, dx: 1, dy: 0, tun: false,
     r: r == null ? pickRoute(w, false) : r,
   };
   placeEnemy(e);
@@ -819,7 +819,7 @@ function updateEnemies(dt) {
     if (e.b.heal) {
       e.healCd -= dt;
       if (e.healCd <= 0) {
-        e.healCd = 2.5;
+        e.healCd = 5; // un soin toutes les 5 s (demande de Tristan)
         G.enemies.filter(o => o.alive && o !== e && o.hp < o.maxHp && dist(o.x, o.y, e.x, e.y) < 1.6).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp).slice(0, 5)
           .forEach(o => { o.hp = Math.min(o.maxHp, o.hp + o.maxHp * 0.05); }); // 5 % des PV, 5 ennemis au plus (les plus blessés)
         G.fx.push({ kind: 'ring', x: e.x, y: e.y, r0: 0.2, r1: 1.6, t: 0, life: 0.5, col: '#9dff8a' });
