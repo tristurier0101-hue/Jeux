@@ -490,7 +490,7 @@ const ET = {
             info: 'soigne jusqu\'à 5 monstres autour de lui (5 % des PV)' },
   boss:   { name: 'Seigneur des Lacets', hp: 700, spd: 0.5, gold: 120, r: 0.48, col: '#c0392b', dark: '#5a120a', life: 10, armor: 6, boss: true, shape: 'boss' },
   boss3:  { name: 'Reine araignée', art: 'La', hp: 620, spd: 0.62, gold: 120, r: 0.5, col: '#9a5cc0', dark: '#1a0822', life: 10, armor: 5, boss: true, shape: 'boss', info: 'plus rapide, un peu moins solide' },
-  boss4:  { name: 'Spectre de givre', hp: 760, spd: 0.45, gold: 120, r: 0.48, col: '#9fdcff', dark: '#1d3a5c', life: 10, armor: 6, boss: true, slowImm: true, shape: 'boss', info: 'insensible au ralentissement' },
+  boss4:  { name: 'Spectre de givre', hp: 760, spd: 0.45, gold: 120, r: 0.52, col: '#9fdcff', dark: '#1d3a5c', life: 10, armor: 6, boss: true, slowImm: true, shape: 'boss', info: 'insensible au ralentissement' },
   boss2:  { name: 'Colosse d\'obsidienne', hp: 700, spd: 0.5, gold: 120, r: 0.5, col: '#ff7a2f', dark: '#151017', life: 10, armor: 6, boss: true, shape: 'boss' },
 };
 for (const k in ET) ET[k].key = k;
@@ -2298,25 +2298,50 @@ function drawA(c, k, x, y, R, dx, dy, t) {
     for (const [ex, ey, er] of [[-0.2, -0.38, 0.1], [0.2, -0.38, 0.1], [-0.08, -0.5, 0.065], [0.08, -0.5, 0.065], [-0.32, -0.26, 0.06], [0.32, -0.26, 0.06]]) eye(c, x + (ex + fx * 0.04) * R, y + ey * R, er * R, 0, 0, '#ff3b5c', true);
     for (const s of [-1, 1]) { c.fillStyle = '#e8e0d0'; c.beginPath(); c.moveTo(x + s * R * 0.08, y - R * 0.05); c.quadraticCurveTo(x + s * R * 0.2, y + R * 0.08, x + s * R * 0.06, y + R * 0.15); c.lineTo(x + s * R * 0.02, y - R * 0.05); c.fill(); c.stroke(); } // crochets
     c.fillStyle = '#c8ff4a'; c.strokeStyle = '#3d5a00'; c.beginPath(); c.moveTo(x - R * 0.3, y - R * 0.62); for (let i = 0; i <= 4; i++) c.lineTo(x - R * 0.3 + i * R * 0.15, y - R * (i % 2 ? 0.66 : 0.92)); c.lineTo(x + R * 0.3, y - R * 0.62); c.closePath(); c.fill(); c.stroke();
-  } else if (k === 'boss4') { // Spectre de givre : flotte, traîne déchirée, capuche, lame de glace
-    const fl = Math.sin(t * 4.7124) * R * 0.08; y += fl - R * 0.1;
-    c.strokeStyle = '#1b3c5a';
-    c.fillStyle = 'rgba(150,220,255,0.25)'; ell(c, x, y + R * 1.0 - fl, R * 0.7, R * 0.16); c.fill(); // halo au sol
-    // robe en lambeaux
-    c.fillStyle = shade(c, x, y, R, '#5d8fbf', '#d6f0ff', '#1d3a5c'); c.beginPath(); c.moveTo(x - R * 0.45, y - R * 0.55);
-    c.quadraticCurveTo(x - R * 0.95, y + R * 0.2, x - R * 0.8, y + R * 0.95);
-    for (let i = 0; i < 6; i++) { const px = x - R * 0.8 + (i + 0.5) * R * 1.6 / 6, w2 = Math.sin(t * 6 + i) * R * 0.06; c.lineTo(px + w2, y + R * (i % 2 ? 0.75 : 1.05)); }
-    c.lineTo(x + R * 0.8, y + R * 0.95); c.quadraticCurveTo(x + R * 0.95, y + R * 0.2, x + R * 0.45, y - R * 0.55); c.closePath(); c.fill(); c.stroke();
-    // capuche
-    c.fillStyle = shade(c, x, y - R * 0.5, R * 0.6, '#3f6f9f', '#b8e2ff', '#132a44'); c.beginPath(); c.moveTo(x - R * 0.5, y - R * 0.2); c.quadraticCurveTo(x - R * 0.55, y - R * 0.95, x + fx * R * 0.1, y - R * 1.2); c.quadraticCurveTo(x + R * 0.55, y - R * 0.95, x + R * 0.5, y - R * 0.2); c.closePath(); c.fill(); c.stroke();
-    c.fillStyle = '#0a1420'; ell(c, x + fx * R * 0.04, y - R * 0.55, R * 0.3, R * 0.3); c.fill();
-    eye(c, x - R * 0.11 + fx * R * 0.06, y - R * 0.58, R * 0.08, 0, 0, '#7ff6ff', true); eye(c, x + R * 0.11 + fx * R * 0.06, y - R * 0.58, R * 0.08, 0, 0, '#7ff6ff', true);
-    // mains et lame de glace
-    c.save(); c.translate(x + fx * R * 0.75, y + R * 0.05); c.rotate(fx * 0.35);
-    c.fillStyle = '#bff2ff'; c.strokeStyle = '#2a6b8a'; c.beginPath(); c.moveTo(0, R * 0.2); c.lineTo(-R * 0.09, -R * 0.75); c.lineTo(0, -R * 0.98); c.lineTo(R * 0.09, -R * 0.75); c.closePath(); c.fill(); c.stroke();
-    c.fillStyle = '#5d8fbf'; c.fillRect(-R * 0.17, R * 0.12, R * 0.34, R * 0.08); c.restore();
-    // éclats de glace qui tournent
-    for (let i = 0; i < 3; i++) { const a = t * 3 + i * 2.094, px = x + Math.cos(a) * R * 0.95, py = y - R * 0.2 + Math.sin(a) * R * 0.35; c.fillStyle = '#e6fbff'; c.strokeStyle = '#2a6b8a'; c.beginPath(); c.moveTo(px, py - R * 0.14); c.lineTo(px + R * 0.07, py); c.lineTo(px, py + R * 0.14); c.lineTo(px - R * 0.07, py); c.closePath(); c.fill(); c.stroke(); }
+  } else if (k === 'boss4') { // Spectre de givre (v2) : roi spectral flottant, couronne de glace, épaulières de cristal, bâton à orbe
+    const fl = Math.sin(t * 4.7124) * R * 0.07; y += fl - R * 0.08;
+    const gl = 0.6 + 0.4 * Math.sin(t * 9.4248);
+    // aura de froid au sol
+    c.fillStyle = 'rgba(140,220,255,0.22)'; ell(c, x, y + R * 1.05 - fl, R * 1.05, R * 0.24); c.fill();
+    c.strokeStyle = 'rgba(200,245,255,0.55)'; c.lineWidth = lw; ell(c, x, y + R * 1.05 - fl, R * (0.7 + 0.25 * gl), R * (0.16 + 0.05 * gl)); c.stroke();
+    c.strokeStyle = '#122a44'; c.lineWidth = lw;
+    // cape arrière, sombre
+    c.fillStyle = '#1d3a5c'; c.beginPath(); c.moveTo(x - R * 0.55, y - R * 0.55); c.quadraticCurveTo(x - R * 1.25, y + R * 0.3, x - R * 1.05, y + R * 1.0);
+    for (let i = 0; i < 7; i++) { const px = x - R * 1.05 + (i + 0.5) * R * 2.1 / 7; c.lineTo(px + Math.sin(t * 6 + i) * R * 0.07, y + R * (i % 2 ? 0.78 : 1.08)); }
+    c.lineTo(x + R * 1.05, y + R * 1.0); c.quadraticCurveTo(x + R * 1.25, y + R * 0.3, x + R * 0.55, y - R * 0.55); c.closePath(); c.fill(); c.stroke();
+    // robe avant, dégradé glacé
+    c.fillStyle = shade(c, x, y, R, '#5d8fbf', '#e2f6ff', '#1d3a5c'); c.beginPath(); c.moveTo(x - R * 0.5, y - R * 0.45);
+    c.quadraticCurveTo(x - R * 0.8, y + R * 0.3, x - R * 0.62, y + R * 0.92);
+    for (let i = 0; i < 5; i++) { const px = x - R * 0.62 + (i + 0.5) * R * 1.24 / 5; c.lineTo(px + Math.sin(t * 7 + i * 2) * R * 0.05, y + R * (i % 2 ? 0.74 : 0.98)); }
+    c.lineTo(x + R * 0.62, y + R * 0.92); c.quadraticCurveTo(x + R * 0.8, y + R * 0.3, x + R * 0.5, y - R * 0.45); c.closePath(); c.fill(); c.stroke();
+    // runes lumineuses sur la robe
+    c.save(); c.shadowColor = '#7ff6ff'; c.shadowBlur = R * 0.3 * gl; c.strokeStyle = 'rgba(160,250,255,' + (0.5 + 0.5 * gl) + ')'; c.lineWidth = lw * 0.9;
+    c.beginPath(); c.moveTo(x, y - R * 0.05); c.lineTo(x, y + R * 0.6); c.moveTo(x - R * 0.15, y + R * 0.15); c.lineTo(x, y + R * 0.3); c.lineTo(x + R * 0.15, y + R * 0.15); c.moveTo(x - R * 0.12, y + R * 0.45); c.lineTo(x + R * 0.12, y + R * 0.45); c.stroke(); c.restore();
+    c.strokeStyle = '#122a44';
+    // col de fourrure givrée
+    c.fillStyle = '#eaf8ff'; c.beginPath(); for (let i = 0; i <= 8; i++) { const a = Math.PI * (0.05 + 0.9 * i / 8), rr2 = R * (i % 2 ? 0.5 : 0.6); const px = x - Math.cos(a) * rr2, py = y - R * 0.42 + Math.sin(a) * rr2 * 0.35; i ? c.lineTo(px, py) : c.moveTo(px, py); } c.closePath(); c.fill(); c.stroke();
+    // épaulières de cristal
+    for (const s of [-1, 1]) { c.fillStyle = '#9fe6ff'; c.beginPath(); c.moveTo(x + s * R * 0.4, y - R * 0.5); c.lineTo(x + s * R * 0.95, y - R * 0.55); c.lineTo(x + s * R * 1.05, y - R * 0.95); c.lineTo(x + s * R * 0.8, y - R * 0.7); c.lineTo(x + s * R * 0.75, y - R * 1.05); c.lineTo(x + s * R * 0.55, y - R * 0.72); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = 'rgba(255,255,255,0.6)'; c.beginPath(); c.moveTo(x + s * R * 0.6, y - R * 0.58); c.lineTo(x + s * R * 0.78, y - R * 0.95); c.lineTo(x + s * R * 0.7, y - R * 0.6); c.fill(); }
+    // capuche + visage dans l'ombre
+    c.fillStyle = shade(c, x, y - R * 0.6, R * 0.55, '#3f6f9f', '#bfe6ff', '#132a44'); c.beginPath(); c.moveTo(x - R * 0.42, y - R * 0.38); c.quadraticCurveTo(x - R * 0.5, y - R * 1.0, x + fx * R * 0.05, y - R * 1.12); c.quadraticCurveTo(x + R * 0.5, y - R * 1.0, x + R * 0.42, y - R * 0.38); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#070f19'; ell(c, x + fx * R * 0.04, y - R * 0.68, R * 0.27, R * 0.25); c.fill();
+    for (const s of [-1, 1]) { const ex = x + s * R * 0.1 + fx * R * 0.06, ey = y - R * 0.7; c.fillStyle = 'rgba(127,246,255,' + (0.35 * gl) + ')'; c.beginPath(); c.moveTo(ex, ey - R * 0.04); c.lineTo(ex - fx * R * 0.3, ey - R * 0.02 + Math.sin(t * 6 + s) * R * 0.04); c.lineTo(ex, ey + R * 0.04); c.fill(); eye(c, ex, ey, R * 0.075, 0, 0, '#9ffaff', true); }
+    // couronne de glace
+    c.fillStyle = '#cff4ff'; c.strokeStyle = '#2a6b8a'; c.beginPath(); c.moveTo(x - R * 0.34, y - R * 0.98);
+    for (const [px, py] of [[-0.3, -1.3], [-0.18, -1.08], [-0.08, -1.45], [0, -1.12], [0.08, -1.45], [0.18, -1.08], [0.3, -1.3], [0.34, -0.98]]) c.lineTo(x + px * R, y + py * R);
+    c.quadraticCurveTo(x, y - R * 0.9, x - R * 0.34, y - R * 0.98); c.fill(); c.stroke();
+    c.save(); c.shadowColor = '#7ff6ff'; c.shadowBlur = R * 0.3; c.fillStyle = '#7ff6ff'; circ(c, x, y - R * 1.07, R * 0.06); c.fill(); c.restore();
+    // bâton à orbe (devant) et main griffue (derrière)
+    const hx = x + fx * R * 0.78, hy = y + R * 0.05;
+    c.strokeStyle = '#122a44'; c.lineWidth = lw * 2.2; c.beginPath(); c.moveTo(hx, hy + R * 0.85); c.lineTo(hx + fx * R * 0.05, hy - R * 0.95); c.stroke();
+    c.strokeStyle = '#a9d8f0'; c.lineWidth = lw * 1.1; c.beginPath(); c.moveTo(hx, hy + R * 0.85); c.lineTo(hx + fx * R * 0.05, hy - R * 0.95); c.stroke();
+    c.strokeStyle = '#2a6b8a'; c.lineWidth = lw; c.fillStyle = '#9fe6ff';
+    for (const s of [-1, 1]) { c.beginPath(); c.moveTo(hx + fx * R * 0.05, hy - R * 0.9); c.lineTo(hx + fx * R * 0.05 + s * R * 0.2, hy - R * 1.25); c.lineTo(hx + fx * R * 0.05 + s * R * 0.06, hy - R * 1.0); c.fill(); c.stroke(); }
+    c.save(); c.shadowColor = '#7ff6ff'; c.shadowBlur = R * 0.5 * gl; c.fillStyle = shade(c, hx + fx * R * 0.05, hy - R * 1.1, R * 0.16, '#7ff6ff', '#ffffff', '#2a8ab0'); circ(c, hx + fx * R * 0.05, hy - R * 1.1, R * 0.15); c.fill(); c.restore();
+    c.fillStyle = '#3f6f9f'; c.strokeStyle = '#122a44'; ell(c, hx, hy, R * 0.15, R * 0.12); c.fill(); c.stroke();
+    // éclats de glace en orbite
+    for (let i = 0; i < 4; i++) { const a = t * 2.5 + i * Math.PI / 2, px = x + Math.cos(a) * R * 1.15, py = y + R * 0.15 + Math.sin(a) * R * 0.32; c.fillStyle = '#e6fbff'; c.strokeStyle = '#2a6b8a'; c.beginPath(); c.moveTo(px, py - R * 0.13); c.lineTo(px + R * 0.06, py); c.lineTo(px, py + R * 0.13); c.lineTo(px - R * 0.06, py); c.closePath(); c.fill(); c.stroke(); }
   } else if (k === 'boss2') { // Colosse d'obsidienne : trapu, fissures de lave, œil unique, gros poings
     const pulse = 0.55 + 0.45 * Math.sin(t * 4.7124), lava = 'rgba(255,' + (120 + 80 * pulse | 0) + ',30,1)';
     const rock = (pts, col) => { c.fillStyle = col; c.beginPath(); pts.forEach(([px, py], i) => i ? c.lineTo(x + px * R, y + py * R) : c.moveTo(x + px * R, y + py * R)); c.closePath(); c.fill(); c.stroke(); };
