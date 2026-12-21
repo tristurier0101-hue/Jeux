@@ -438,7 +438,7 @@ function statsLine(s) {
   const p = [];
   if (s.dmg != null) p.push('Dégâts ' + s.dmg + (s.multi ? ' ×' + s.multi : ''));
   if (s.dps != null) p.push(s.dps + ' dégâts/s' + (s.beams ? ' ×' + s.beams + ' rayons' : ''));
-  if (s.rampMax) p.push('chauffe ×' + s.rampMax);
+  if (s.rampMax) p.push('chauffe ×' + fmt(s.rampMax));
   if (s.burn != null) p.push('Brûlure ' + s.burn + '/s');
   if (s.explode) p.push('Explosion ' + s.explode);
   if (s.poison != null) p.push('Poison ' + s.poison + '/s, ×' + s.stacks);
@@ -743,17 +743,25 @@ function floatCenter(txt, col) { G.texts.push({ center: true, txt, col, t: 0, li
 /* =========================================================
    ENNEMIS
    ========================================================= */
-function spawnEnemy(type, w, d, ev, r) {
+// stats d'un monstre à une vague donnée (utilisées par le jeu ET par le bestiaire)
+function estats(type, w, ev, mapHp) {
   const b = ET[type];
   if (ev == null) ev = b.boss ? 0 : evOf(w);
   const em = (1 + 0.2 * ev) * (isHorde(w) && !b.boss ? 0.6 : 1); // horde : nombreux mais plus fragiles
   const bf = w % 10 === 5 ? 0.6 : 1; // boss des vagues 5, 15, 25… : version plus légère
-  const m = hpMul(w) * (MAP.hp || 1) * (b.boss ? (1 + 0.5 * (w / 10 - 1)) * bf : 1) * em;
+  const m = hpMul(w) * (mapHp || 1) * (b.boss ? (1 + 0.5 * (w / 10 - 1)) * bf : 1) * em;
+  return { ev, hp: b.hp * m, spd: b.spd * (1 + Math.min(0.3, w * 0.004)),
+    armor: (b.boss ? Math.min(b.armor, 2 + Math.floor(w / 5)) + Math.floor(w / 8) : b.armor ? b.armor + Math.floor(w / 8) : 0) + ev,
+    life: b.boss && w % 10 === 5 ? 6 : b.life, gold: Math.round(b.gold * (1 + CFG.goldGrowth * (w - 1)) * em * (b.boss && w % 10 === 5 ? 0.6 : 1)) };
+}
+function spawnEnemy(type, w, d, ev, r) {
+  const b = ET[type], es = estats(type, w, ev, MAP.hp);
+  ev = es.ev;
   const e = {
-    type, b, w, d: d || 0, hp: b.hp * m, maxHp: b.hp * m,
-    spd: b.spd * (1 + Math.min(0.3, w * 0.004)),
-    armor: (b.boss ? Math.min(b.armor, 2 + Math.floor(w / 5)) + Math.floor(w / 8) : b.armor ? b.armor + Math.floor(w / 8) : 0) + ev, life: b.boss && w % 10 === 5 ? 6 : b.life, ev, arrowImm: type === 'golem' && ev >= 1,
-    gold: Math.round(b.gold * (1 + CFG.goldGrowth * (w - 1)) * em * (b.boss && w % 10 === 5 ? 0.6 : 1)),
+    type, b, w, d: d || 0, hp: es.hp, maxHp: es.hp,
+    spd: es.spd,
+    armor: es.armor, life: es.life, ev, arrowImm: type === 'golem' && ev >= 1,
+    gold: es.gold,
     slowAmt: 0, slowT: 0, stunT: 0, burn: 0, burnT: 0, burnSrc: null, burnHoly: false, poison: [],
     brittle: 0, mark: 0, markT: 0, pvuln: 0,
     flash: 0, healCd: 5, immT: 0, anim: Math.random() * 10, alive: true, x: 0, y: 0, dx: 1, dy: 0, tun: false,
@@ -3802,10 +3810,14 @@ function drawTitle() {
     }
     button(x, y, colW, bh, '🛡 Jouer solo', () => { menuPage = 'levels'; menuConfirm = false; }, { bg: save ? '#2a7de1' : '#21a35a', fs: 19 }); y += bh + g;
     button(x, y, colW, bh, '🤖 Jouer contre un bot', () => { menuPage = 'vs'; }, { bg: '#8a3fb5', fs: 19 }); y += bh + g;
+    const hw = (colW - 10) / 2, ch2 = land ? 40 : 46;
+    button(x, y, hw, ch2, '📖 Bestiaire', () => { menuPage = 'codex'; CODEX.tab = 'mon'; }, { bg: '#b06a1e', fs: 16 });
+    button(x + hw + 10, y, hw, ch2, '🏰 Les tours', () => { menuPage = 'codex'; CODEX.tab = 'tow'; }, { bg: '#2a7d8a', fs: 16 }); y += ch2 + g;
     button(x + colW * 0.2, y, colW * 0.6, 34, isFull() ? '⤢ Quitter le plein écran' : '⛶ Plein écran', toggleFullscreen, { bg: '#2b3a4a', fs: 13, flat: true });
     return;
   }
   drawLandscape(0.78);
+  if (menuPage === 'codex') { drawCodex(land); return; }
   const colW = land ? Math.min(380, W / 2 - 20) : Math.min(420, W - 24);
   const lx = land ? W / 2 - colW - 10 : (W - colW) / 2, rx = land ? W / 2 + 10 : lx;
   let y = land ? 14 : Math.max(12, H * 0.025);
@@ -3852,6 +3864,149 @@ function drawTitle() {
   if (VS_DIFF[vsDiff]) { ctx.strokeStyle = '#ffe36b'; ctx.lineWidth = 2.5; rr(rx + ks.indexOf(vsDiff) * (dw + 6), yy, dw, 38, 12); ctx.stroke(); }
   yy += 46;
   button(rx, yy, colW, 52, '⚔️ Lancer le match', () => startVersus(menuMap, vsDiff), { bg: '#8a3fb5', fs: 18 });
+}
+
+/* =========================================================
+   BESTIAIRE ET FICHES DES TOURS (demande de Tristan) : chiffres lus dans ET / TT
+   ========================================================= */
+const CODEX = { tab: 'mon', mon: 'gob', tow: 'archer', wave: 10 };
+const CODEX_MON = ['gob', 'loup', 'chauve', 'golem', 'slime', 'mini', 'sala', 'yeti', 'chaman', 'galopeur', 'voleur', 'gardien', 'taupe', 'etendard', 'follet', 'petri', 'boss2', 'boss', 'boss3', 'boss4', 'roi'];
+const ABIL = {
+  gob: 'Le monstre de base : ni rapide, ni solide, mais il arrive en nombre.',
+  loup: 'Presque 2 fois plus rapide qu\'un gobelin, mais fragile. Il arrive en meute serrée.',
+  chauve: 'Vole au-dessus du chemin : le Canon et le Mortier ne la touchent pas, et elle ne passe pas dans les tunnels.',
+  golem: 'Lent et blindé. Dès la génération casquée (vague 11), les Archers ne lui font plus rien.',
+  slime: 'En mourant, il se divise en 2 mini-slimes.',
+  mini: 'Né de la division d\'un slime : petit, fragile et assez rapide.',
+  sala: 'Insensible au feu (Brasier, boules de feu, napalm), sauf au Feu sacré du Brasier.',
+  yeti: 'Insensible au froid : le Givre et les autres ralentissements n\'ont aucun effet.',
+  chaman: 'Toutes les 5 s, il rend 5 % de leurs PV max aux 5 monstres les plus blessés à moins de 1,6 case.',
+  galopeur: 'Sprinte à 3 fois sa vitesse sur 3 cases, puis s\'arrête 1,5 s, essoufflé. Le Givre casse son sprint, les tirs lents le touchent pendant ses pauses.',
+  voleur: 'Ne retire aucune vie : s\'il atteint le château, il vole 15 % de ton or. Tué, il lâche son sac (prime élevée).',
+  gardien: 'Toutes les 6 s, met une bulle sur lui et sur ses 3 voisins les plus proches : elle absorbe 30 % de leurs PV max (6 s au plus). Tue-le en premier.',
+  taupe: 'Creuse sous le chemin sur 3 cases (intouchable, on ne voit qu\'un monticule), puis ressort 2 s à découvert.',
+  etendard: 'Les monstres à moins de 1,5 case de son drapeau vont 25 % plus vite et gagnent +2 d\'armure. Cible prioritaire.',
+  follet: 'Toutes les 4 s, il se téléporte 1,5 case plus loin : les tirs déjà en vol le ratent. Les tirs instantanés (Éclair, Prisme) le touchent sans problème.',
+  petri: 'Très rare. Il s\'arrête 1 s et fixe la tour la plus proche (2,5 cases) : elle devient de pierre et ne tire plus pendant 4 s. Jamais deux fois la même tour.',
+  boss2: 'Boss trapu et très blindé, aux poings de pierre.',
+  boss: 'Boss cornu et couronné, protégé par une armure lourde.',
+  boss3: 'Boss plus rapide et un peu moins solide que les autres.',
+  boss4: 'Boss lent, mais insensible aux ralentissements.',
+  roi: 'Boss. À sa mort, il se divise en 2 slimes royaux, qui se divisent à leur tour : jusqu\'à 32 petits (63 corps en tout). Chaque enfant a 45 % des PV de son parent et va 12 % plus vite. Les tours de zone sont idéales.',
+};
+function codexFirst(k) {
+  const u = UNLOCK.find(q => q[0] === k); if (u) return 'Apparaît à la vague ' + u[1];
+  const n = NEWE.find(q => q[0] === k); if (n) return 'Apparaît à la vague ' + n[1] + (k === 'voleur' ? ', puis une vague sur 3' : k === 'petri' ? ', puis rarement' : '');
+  if (k === 'mini') return 'Naît d\'un slime (dès la vague 8)';
+  const i = BOSSES.indexOf(k); if (i >= 0) return 'Boss des vagues ' + (i * 5 + 5) + ', ' + (i * 5 + 5 + BOSSES.length * 5) + ', ' + (i * 5 + 5 + BOSSES.length * 10) + '…';
+  return '';
+}
+function codexChips(k, es) {
+  const b = ET[k], out = [];
+  if (b.boss) out.push(['👑 Boss', '#b0453a']);
+  if (b.fly) out.push(['🪽 Volant', '#6a4a9a']);
+  if (es.armor > 0) out.push(['🛡 Blindé', '#56606c']);
+  if (b.fireImm) out.push(['🔥 Insensible au feu', '#a8381e']);
+  if (b.slowImm) out.push(['❄️ Insensible au froid', '#2a6d9a']);
+  if (k === 'golem') out.push(['🏹 Insensible aux Archers (vague 11+)', '#7a5a2e']);
+  if (k === 'taupe') out.push(['⛏ Intouchable sous terre', '#6b4f2c']);
+  if (b.life === 0) out.push(['💰 Vole de l\'or', '#9a7a10']);
+  return out;
+}
+function chip(txt, x, y, col, fs) { ctx.font = font(fs, true); const w = ctx.measureText(txt).width + 14; ctx.fillStyle = col; rr(x, y, w, fs + 9, (fs + 9) / 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(txt, x + 7, y + (fs + 9) / 2 + 0.5); return w; }
+function codexTiles(keys, x, y, w, cols, sel, drawIcon, onPick) {
+  const gap = 5, tw = (w - gap * (cols - 1)) / cols, th = Math.min(64, tw);
+  keys.forEach((k, i) => { const cx = x + (i % cols) * (tw + gap), cy = y + Math.floor(i / cols) * (th + gap);
+    ctx.fillStyle = k === sel ? 'rgba(255,227,107,0.25)' : 'rgba(10,20,30,0.55)'; rr(cx, cy, tw, th, 10); ctx.fill();
+    if (k === sel) { ctx.strokeStyle = '#ffe36b'; ctx.lineWidth = 2.5; rr(cx, cy, tw, th, 10); ctx.stroke(); }
+    ctx.save(); ctx.beginPath(); ctx.rect(cx, cy, tw, th); ctx.clip(); drawIcon(k, cx + tw / 2, cy + th / 2, th); ctx.restore();
+    ui.push({ x: cx, y: cy, w: tw, h: th, fn: () => onPick(k) }); });
+  return Math.ceil(keys.length / cols) * (th + gap);
+}
+// bloc de texte qui rétrécit pour tenir dans la hauteur donnée
+function textBlock(parts, x, y, w, hMax, fs0) {
+  for (let fs = fs0; fs >= 9.5; fs -= 0.5) {
+    let hh = 0; const lay = parts.map(p => { ctx.font = font(fs * (p.k || 1), !!p.b); const ls = wrap(p.t, w - (p.ind || 0)); const lh = fs * (p.k || 1) + 3; hh += ls.length * lh + (p.gap || 0); return { p, ls, lh }; });
+    if (hh <= hMax || fs <= 9.5) { let yy = y;
+      for (const { p, ls, lh } of lay) { ctx.font = font(fs * (p.k || 1), !!p.b); ctx.fillStyle = p.c || '#e9f3fb'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; for (const l of ls) { if (yy + lh > y + hMax + 2) break; ctx.fillText(l, x + (p.ind || 0), yy); yy += lh; } yy += p.gap || 0; }
+      return yy - y; }
+  }
+}
+function drawCodex(land) {
+  const pad = 10, top = land ? 10 : Math.max(10, H * 0.02);
+  backToHome(pad, top);
+  const tw2 = 120; ['mon', 'tow'].forEach((t, i) => button(W - pad - (2 - i) * (tw2 + 6) + 6, top, tw2, 36, t === 'mon' ? '📖 Monstres' : '🏰 Tours', () => { CODEX.tab = t; }, { bg: CODEX.tab === t ? (t === 'mon' ? '#b06a1e' : '#2a7d8a') : '#2b3a4a', fs: 14, flat: CODEX.tab !== t }));
+  const y0 = top + 46;
+  // colonne de la grille et colonne de la fiche
+  const gx = pad, gw = land ? Math.min(W * 0.42, 420) : W - pad * 2;
+  const mon = CODEX.tab === 'mon', keys = mon ? CODEX_MON : ORDER;
+  const cols = land ? (mon ? 5 : 4) : (mon ? 7 : 6);
+  const gh = codexTiles(keys, gx, y0, gw, cols, mon ? CODEX.mon : CODEX.tow,
+    mon ? (k, x, y, s) => drawEnemyShape(ET[k], x, y + s * 0.05, s * (ET[k].boss ? 0.27 : 0.32), 1, 0, G0time() + keys.indexOf(k) * 0.1, false, 0)
+        : (k, x, y, s) => { drawGlyph(ctx, k, x, y - s * 0.08, s * 0.26, G0time()); ctx.font = font(Math.min(11, s * 0.17), true); ctx.fillStyle = '#e9f3fb'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(TT[k].name, x, y + s * 0.33, s - 4); },
+    k => { if (mon) CODEX.mon = k; else CODEX.tow = k; });
+  const fx = land ? gx + gw + 14 : pad, fy = land ? y0 : y0 + gh + 6, fw = land ? W - fx - pad : W - pad * 2, fh = H - fy - pad;
+  ctx.fillStyle = 'rgba(10,20,30,0.82)'; rr(fx, fy, fw, fh, 14); ctx.fill(); block(fx, fy, fw, fh);
+  if (mon) codexMonster(fx, fy, fw, fh, land); else codexTower(fx, fy, fw, fh, land);
+}
+function G0time() { return performance.now() / 1000; }
+function codexMonster(x, y, w, h, land) {
+  const k = CODEX.mon, b = ET[k], wv = CODEX.wave, mp = MAPS.find(m => m.id === menuMap) || MAPS[0];
+  const es = estats(k, wv, null, mp.hp || 1);
+  // dessin animé qui se tourne : profil, face, dos
+  const t = G0time(), views = ['side', 'front', 'side', 'back'], vw = views[Math.floor(t / 1.6) % 4], fxx = Math.floor(t / 1.6) % 4 === 2 ? -1 : 1;
+  const ax = x + 58, ay = y + 70, R = b.boss ? 30 : 34;
+  ctx.fillStyle = 'rgba(78,138,62,0.55)'; rr(x + 8, y + 8, 100, 110, 12); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(ax, ay + R * 0.75, R * 0.85, R * 0.28, 0, 0, TAU); ctx.fill();
+  drawEnemyShape(b, ax, ay - (b.fly ? 8 : 0), R, fxx, 0, t, false, es.ev, vw, k === 'galopeur' && Math.floor(t / 3.2) % 2 ? 'tired' : '');
+  // en-tête
+  const tx = x + 118, tw = w - 126;
+  ctx.font = font(19, true); ctx.fillStyle = '#ffe36b'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(b.name, tx, y + 10, tw);
+  ctx.font = font(12.5); ctx.fillStyle = '#b9cde0'; ctx.fillText(codexFirst(k), tx, y + 34, tw);
+  let cy = y + 54, cx = tx;
+  for (const [c, col] of codexChips(k, es)) { ctx.font = font(11.5, true); const cw = ctx.measureText(c).width + 14; if (cx + cw > x + w - 6) { cx = tx; cy += 24; } cx += chip(c, cx, cy, col, 11.5) + 5; }
+  // choix de la vague
+  const sy = Math.max(cy + 28, y + 96);
+  ctx.font = font(13, true); ctx.fillStyle = '#e9f3fb'; ctx.textBaseline = 'middle'; ctx.fillText('Vague', tx, sy + 15);
+  const bx = tx + 50; button(bx, sy, 34, 30, '−', () => { CODEX.wave = Math.max(1, CODEX.wave - (CODEX.wave > 5 ? 5 : 1)); }, { bg: '#2b3a4a', fs: 18, flat: true });
+  ctx.font = font(17, true); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(String(wv), bx + 62, sy + 15);
+  button(bx + 90, sy, 34, 30, '+', () => { CODEX.wave = Math.min(80, CODEX.wave < 5 ? CODEX.wave + 1 : CODEX.wave + 5); }, { bg: '#2b3a4a', fs: 18, flat: true });
+  ctx.textAlign = 'left'; ctx.font = font(11.5); ctx.fillStyle = '#9fb7cc'; ctx.fillText(mp.name + ' (PV ×' + String(mp.hp || 1).replace('.', ',') + ')' + (es.ev && !b.boss ? ' · ' + EV_NAME[es.ev] : ''), bx + 132, sy + 15, x + w - bx - 138);
+  // tableau des stats
+  let yy = Math.max(sy + 40, y + 126);
+  const spdTxt = fmt(es.spd) + ' case/s' + (k === 'galopeur' ? ' (×3 en sprint)' : '');
+  const rows = [['❤️ Points de vie', k === 'roi' ? Math.round(es.hp) + ' (+ ~' + Math.round(es.hp * 3.7) + ' en petits)' : String(Math.round(es.hp))], ['🛡 Armure', es.armor + (es.armor ? ' (−' + es.armor + ' par coup physique)' : '')],
+    ['💨 Vitesse', spdTxt], ['💰 Prime', es.gold + ' or'], ['💔 Vies retirées', b.life === 0 ? '0 (vole 15 % de l\'or)' : String(es.life)]];
+  const rh = land ? 20 : 23, half = land && w > 380 ? 0 : 0;
+  rows.forEach(([a, v], i) => { const ry = yy + i * rh; ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.09)'; ctx.fillRect(x + 8, ry, w - 16, rh); ctx.font = font(13, true); ctx.fillStyle = '#cfe0ee'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(a, x + 14, ry + rh / 2); ctx.font = font(13, true); ctx.fillStyle = '#fff'; ctx.textAlign = 'right'; ctx.fillText(v, x + w - 14, ry + rh / 2, w * 0.55); });
+  yy += rows.length * rh + 8;
+  const air = ORDER.filter(q => TT[q].air && !['eco', 'buff'].includes(TT[q].mode)).map(q => TT[q].name).join(', ');
+  const parts = [{ t: 'Capacité', b: 1, c: '#ffe36b', k: 1.05 }, { t: ABIL[k] || b.info || '', gap: 6 }];
+  if (b.fly) parts.push({ t: 'Tours qui la touchent : ' + air + ' (et toutes les tours près d\'un Tambour qui voit les volants).', c: '#cdb8ff', gap: 6 });
+  if (b.boss) parts.push({ t: 'Comme tous les boss : étourdissements et ralentissements 2 fois moins efficaces, la Tornade le repousse 4 fois moins. Il retire ' + b.life + ' vies (6 aux vagues 5, 15, 25…).', c: '#ffb3a8', gap: 6 });
+  if (!b.boss && GEAR_EV.includes(k)) parts.push({ t: 'Évolution : toutes les 10 vagues (11, 21, 31), +20 % de PV et +1 d\'armure (casque, armure, puis élite).', c: '#9fb7cc' });
+  parts.push({ t: 'Les chiffres suivent la vague et la carte choisies (+ et −). L\'armure ne réduit que les dégâts physiques (flèches, boulets) ; au moins 30 % passent toujours.', c: '#7f95a8', k: 0.9 });
+  textBlock(parts, x + 12, yy, w - 24, y + h - yy - 8, 13.5);
+}
+const GEAR_EV = ['gob', 'loup', 'chauve', 'golem', 'slime', 'mini', 'sala', 'yeti', 'chaman'];
+function codexTower(x, y, w, h, land) {
+  const k = CODEX.tow, T = TT[k];
+  glyphBubble(ctx, k, x + 34, y + 34, 24, G0time());
+  ctx.font = font(19, true); ctx.fillStyle = '#ffe36b'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(T.name, x + 66, y + 10, w - 76);
+  ctx.font = font(13, true); ctx.fillStyle = '#ffd84a'; ctx.fillText('💰 ' + T.cost + ' or', x + 66, y + 34);
+  let cx = x + 66 + ctx.measureText('💰 ' + T.cost + ' or').width + 10;
+  for (const tg of T.tags || []) { ctx.font = font(11.5, true); const cw = ctx.measureText(tg).width + 14; if (cx + cw > x + w - 6) break; cx += chip(tg, cx, y + 32, tg.includes('✗') ? '#7a3a3a' : '#2f5d7a', 11.5) + 5; }
+  const sumCost = br => T.cost + br.cost[0] + br.cost[1];
+  const parts = [{ t: T.desc, gap: 4 }, { t: 'Niveau 1 : ' + statsLine(T.base), c: '#9fe0ff', gap: 8 },
+    { t: 'Au niveau 2, on choisit une voie parmi 3 (définitif) ; le niveau 3 la renforce.', c: '#b9cde0', k: 0.92, gap: 8 }];
+  T.br.forEach(br => {
+    parts.push({ t: br.em + ' ' + br.name, b: 1, c: '#ffe36b', k: 1.05 });
+    parts.push({ t: br.desc, ind: 8 });
+    parts.push({ t: 'Niv. 2 (+' + br.cost[0] + ' or) : ' + statsLine(br.lv[0]), c: '#9fe0ff', ind: 8 });
+    parts.push({ t: 'Niv. 3 (+' + br.cost[1] + ' or) : ' + statsLine(br.lv[1]), c: '#9fe0ff', ind: 8 });
+    parts.push({ t: 'Coût total : ' + sumCost(br) + ' or', c: '#ffd84a', ind: 8, k: 0.9, gap: 8 });
+  });
+  textBlock(parts, x + 12, y + 64, w - 24, h - 72, 13.5);
 }
 function drawOver() {
   if (G.vs) { drawVsOver(); return; }
