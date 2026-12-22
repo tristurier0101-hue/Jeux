@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Douze signes</title>
+<meta name="claude:search" content="Jeu de réflexion en français, prototype de six niveaux. Le monde se réinitialise chaque nuit et seul un carnet de douze signes survit : ce qu'on y écrit se construit à l'aube. Décor au crépuscule, carnet en papier, commandes tactiles. Casse-tête, boucle temporelle, programmation visuelle.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:#2b1b3d;overscroll-behavior:none}
+body{font:16px/1.4 "Avenir Next","Segoe UI",Roboto,system-ui,sans-serif;color:#3a2a20;display:flex;flex-direction:column;height:100dvh;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #2f8f86;outline-offset:2px}
+svg{display:block}
+#world{flex:1;position:relative;overflow:hidden;min-height:180px}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#top{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:8px 10px;color:#fff;pointer-events:none}
+#top>*{pointer-events:auto}
+#name{flex:1;font-weight:700;font-size:18px;text-shadow:0 1px 6px #0007}
+.rnd{width:44px;height:44px;border-radius:50%;background:#1d1230b0;color:#fff;display:grid;place-items:center;flex:none}
+#msg{position:absolute;left:12px;right:12px;top:58px;text-align:center;color:#fff;font-size:15.5px;text-shadow:0 1px 5px #000a;pointer-events:none;transition:opacity .4s}
+#walk{position:absolute;left:12px;right:12px;bottom:12px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+#walk button{pointer-events:auto;background:#1d1230c8;color:#fff;border-radius:30px;height:58px}
+#wl,#wr{width:70px;display:grid;place-items:center;touch-action:none}
+#sleep{padding:0 20px;font-weight:700}
+#walk button:active{background:#3c2860}
+#sleep.go{background:#f3b94d;color:#3a2412}
+#paper{background:#f4e8cd;padding:10px 12px 12px;box-shadow:0 -4px 18px #0006;position:relative}
+#ph{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;font-weight:700}
+#cnt{color:#a2411c;font-variant-numeric:tabular-nums}
+.line{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:48px;padding:3px 4px;border-radius:8px;touch-action:none}
+.line.on{background:#fff6e2}
+#lw{border-top:1px dashed #c9ab74}
+.lab{color:#8a6a3b;font-size:14px;margin-right:4px}
+.k{width:36px;height:40px;border-radius:7px;background:#fffdf6;border:1.5px solid #b8955b;display:grid;place-items:center;color:#3a2a20;font-weight:700;flex:none}
+.k svg,.p svg{width:22px;height:22px;pointer-events:none}
+.k.sel{background:#bfe5dc;border-color:#2f8f86}
+.g{display:flex;flex-wrap:wrap;align-items:center;gap:3px;padding:2px;border:1.5px solid #d08a2e;border-radius:10px;background:#f8d99a66}
+.g.sel{background:#bfe5dc;border-color:#2f8f86}
+.br{width:12px;height:40px;color:#b5661a;font-weight:700}
+.n{min-width:40px;height:40px;border-radius:7px;background:#f3b94d;font-weight:700;color:#3a2412}
+.n.open{outline:3px solid #2f8f86}
+.c{width:3px;height:32px;border-radius:2px;background:#c2401b;animation:b 1s steps(2) infinite;flex:none}
+@keyframes b{50%{opacity:.15}}
+#pal{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
+.p{height:44px;border-radius:9px;background:#4b3222;color:#fdf3dc;display:grid;place-items:center;font-weight:700;font-size:18px}
+.p:active{background:#6b4a33}.p.gold{font-size:28px;line-height:1;background:#d18a1f;color:#2d1b0c}.p.soft{background:#dcc79b;color:#4b3222}
+.p[disabled]{opacity:.3}
+#pop{margin-top:8px;color:#fdf3dc;display:none;gap:6px;grid-template-columns:repeat(4,1fr)}
+#pop.on{display:grid}
+#pop button{height:44px;border-radius:9px;background:#5d4029;font-weight:700;font-size:15px;line-height:1.1}
+#pop .big{font-size:24px}#pop .val{display:grid;place-items:center;font-size:24px;font-weight:700;color:#a2411c}
+.shake{animation:s .3s}@keyframes s{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+#veil{position:fixed;inset:0;background:#160c26d9;display:none;place-items:center;padding:18px;z-index:9;overflow:auto}
+#veil.on{display:grid}
+.card{background:#f4e8cd;border-radius:18px;padding:22px;width:min(440px,100%);max-height:100%;overflow:auto}
+.card h2{margin:0 0 8px;font-size:27px;line-height:1.1}
+.card p{margin:0 0 12px}
+.card .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.act{flex:1 1 130px;min-height:50px;border-radius:12px;background:#4b3222;color:#fdf3dc;font-weight:700;padding:0 12px}
+.act.main{background:#d18a1f;color:#2d1b0c}
+.lv{display:flex;align-items:center;width:100%;min-height:52px;padding:6px 12px;border-radius:12px;background:#fff8e6;margin-bottom:7px;text-align:left;gap:10px}
+.lv b{flex:1}.lv[disabled]{opacity:.45}.lv span{font-size:14px;color:#8a5a20}
+.ex{display:flex;align-items:center;gap:5px;margin:0 0 12px;flex-wrap:wrap}
+@media(orientation:landscape) and (max-height:560px){body{flex-direction:row}#paper{width:min(46%,380px);overflow:auto}#world{min-height:0}}
+@media(min-width:900px) and (min-height:561px){body{flex-direction:row}#paper{width:400px;padding:24px}}
+@media(prefers-reduced-motion:reduce){.c,.shake{animation:none}}
+</style></head><body>
+<div id="world"><canvas id="cv" aria-label="Le monde du jeu"></canvas>
+<div id="top"><button class="rnd" id="menu" aria-label="Niveaux"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button><div id="name"></div><button class="rnd" id="snd" aria-label="Son"></button><button class="rnd" id="help" aria-label="Aide"><b>?</b></button></div>
+<div id="msg" role="status"></div>
+<div id="walk"><button id="wl" aria-label="Marcher à gauche"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M16 4L7 12l9 8z" fill="currentColor"/></svg></button><button id="sleep">Dormir</button><button id="wr" aria-label="Marcher à droite"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M8 4l9 8-9 8z" fill="currentColor"/></svg></button></div></div>
+<div id="paper"><div id="ph"><span>Carnet</span><span id="cnt"></span></div><div class="line" id="lp"></div><div class="line" id="lw"></div><div id="pal"></div><div id="pop"></div></div>
+<div id="veil"><div class="card" id="card"></div></div>
+<script>
+/* ===== Règles du jeu (sans affichage, donc testables) =====
+   Un texte est une liste d'éléments :
+   "B" pose un bloc ; "R","L","U","D" déplacent la plume ; "W" exécute le mot ;
+   {n:4,b:[...]} répète son contenu n fois. Coût : 1 par signe, 1 par répétition. */
+const CAP = 12;
+const DIR = { R: [1, 0], L: [-1, 0], U: [0, -1], D: [0, 1] };
+const cost = p => p.reduce((s, t) => s + (typeof t === "string" ? 1 : 1 + cost(t.b)), 0);
+
+function execute(prog, word, qx, qy, maxOps = 4000) {
+  const out = [], pos = [qx, qy];
+  let ops = 0;
+  const go = (p, inWord) => {
+    for (const t of p) {
+      if (++ops > maxOps) return;
+      if (t === "B") out.push([pos[0], pos[1]]);
+      else if (t === "W") { if (!inWord) go(word, true); }
+      else if (typeof t === "string") { pos[0] += DIR[t][0]; pos[1] += DIR[t][1]; }
+      else for (let i = 0; i < t.n && ops <= maxOps; i++) go(t.b, inWord);
+    }
+  };
+  go(prog, false);
+  return { cells: out, end: pos };
+}
+
+/* # roche ; S départ ; Q plume ; E porte ; o braise ; T stèle ; M fresque */
+function parseLevel(def) {
+  const rows = def.map, h = rows.length, w = Math.max(...rows.map(r => r.length));
+  const L = { ...def, w, h, rock: new Set(), embers: [], stele: null, mural: null };
+  rows.forEach((r, y) => [...r].forEach((c, x) => {
+    if (c === "#") L.rock.add(x + "," + y);
+    if (c === "S") L.start = [x, y];
+    if (c === "Q") L.quill = [x, y];
+    if (c === "E") L.exit = [x, y];
+    if (c === "o") L.embers.push([x, y]);
+    if (c === "T") L.stele = [x, y];
+    if (c === "M") L.mural = [x, y];
+  }));
+  return L;
+}
+
+/* Blocs réellement posés à l'aube : ni dans la roche, ni hors du monde, ni sur une case sacrée. */
+function build(L, prog, word) {
+  const holy = new Set([L.start, L.exit, ...L.embers, L.stele, L.mural].filter(Boolean).map(String));
+  const r = execute(prog, word, L.quill[0], L.quill[1]);
+  const seen = new Set(), cells = [], refused = [];
+  for (const [x, y] of r.cells) {
+    const k = x + "," + y;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    if (x < 0 || y < 0 || x >= L.w || y >= L.h || L.rock.has(k)) continue;
+    if (holy.has(k)) refused.push([x, y]); else cells.push([x, y]);
+  }
+  return { cells, refused, end: r.end };
+}
+
+function frameOK(L, blocks) {
+  if (!L.frame) return true;
+  const f = L.frame;
+  for (let y = 0; y < f.mask.length; y++) for (let x = 0; x < f.mask[0].length; x++)
+    if ((f.mask[y][x] === "#") !== blocks.has((f.x + x) + "," + (f.y + y))) return false;
+  return true;
+}
+
+/* Un pas à gauche ou à droite : monte une marche d'un bloc, tombe sinon. null = bloqué. */
+function step(L, blocks, x, y, dx) {
+  const solid = (a, b) => a < 0 || a >= L.w || L.rock.has(a + "," + b) || blocks.has(a + "," + b);
+  let nx = x + dx, ny = y;
+  if (solid(nx, ny)) {
+    if (solid(nx, ny - 1) || solid(x, y - 1)) return null;
+    ny--;
+  }
+  while (ny < L.h && !solid(nx, ny + 1)) ny++;
+  return { x: nx, y: ny, lost: ny >= L.h };
+}
+const LEVELS = [
+  { name: "Le ravin", hours: 24, par: 3, unlock: 0,
+    intro: "Chaque nuit, tout s'efface. Sauf ton carnet : à l'aube, ce qu'il contient se construit.",
+    map: [
+      ".............",
+      ".............",
+      ".............",
+      ".............",
+      ".............",
+      ".............",
+      ".S.........E.",
+      "#####Q...####",
+      "#####....####",
+      "#####....####"] },
+  { name: "Le grand ravin", hours: 30, par: 3,
+    intro: "Celui-ci est trop large pour douze signes. Va toucher la stèle.",
+    teach: "rep",
+    map: [
+      "..................",
+      "..................",
+      "..................",
+      "..................",
+      "..................",
+      "..................",
+      ".S.T............E.",
+      "#####Q........####",
+      "#####.........####",
+      "#####.........####"] },
+  { name: "La falaise", hours: 26, par: 4,
+    intro: "Tu sais monter une marche, pas deux.",
+    map: [
+      "...............",
+      "...............",
+      ".............E.",
+      ".........######",
+      ".........######",
+      ".........######",
+      ".........######",
+      ".........######",
+      ".S.Q.....######",
+      "###############",
+      "###############"] },
+  { name: "Les terrasses", hours: 34, par: 5,
+    intro: "La porte ne s'ouvre qu'avec toutes les braises. Elles renaissent chaque matin.",
+    map: [
+      "....................",
+      "....................",
+      ".................E..",
+      "..............o.####",
+      "................####",
+      "........o.......####",
+      ".S..............####",
+      "####Q...........####",
+      "####............####",
+      "####............####"] },
+  { name: "Trois murs", hours: 40, par: 8,
+    intro: "Le même obstacle, trois fois. Et si un seul signe pouvait tout dire ?",
+    teach: "word",
+    map: [
+      "#######################",
+      "#######################",
+      "#######################",
+      "#######################",
+      ".......................",
+      ".......#......#...#....",
+      ".......#......#...#....",
+      ".ST.Q..#.oo...#...#..E.",
+      "#######################",
+      "#######################"] },
+  { name: "La fresque", hours: 27, par: 9,
+    intro: "La porte attend un dessin. Le modèle est de l'autre côté du monde, et les jours sont courts.",
+    frame: { x: 18, y: 3, mask: ["...#.....", "..#.#...#", ".#...#.#.", "#.....#.."] },
+    map: [
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "..................Q.............",
+      "................................",
+      "................................",
+      "..M.........S................E..",
+      "################################",
+      "################################"] },
+];
+
+{
+const $ = id => document.getElementById(id), cv = $("cv"), cx = cv.getContext("2d");
+const KEY = "douze-signes-1";
+const save = { open: 0, best: {}, txt: {}, rep: false, word: false, mute: false, seen: false };
+try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
+
+/* ---------- Son ---------- */
+let ac;
+function tone(f, d = .12, type = "sine", v = .08, when = 0) {
+  if (save.mute) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === "suspended") ac.resume();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + when;
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d);
+  } catch (e) {}
+}
+const SC = [262, 294, 330, 392, 440, 523, 587, 659, 784, 880];
+const chord = a => a.forEach((f, i) => tone(f, .5, "triangle", .07, i * .09));
+
+/* ---------- Partie ---------- */
+let lv = 0, L, P, W, blocks, order, hero, view, hour, left, phase, tick = 0, pan = 0, hold = 0, holdT = 0, caret, sel = null, hist = [], pop = null, msgT = 0;
+const allSigns = () => cost(P) + cost(W);
+function say(t, s = 5) { $("msg").textContent = t; $("msg").style.opacity = t ? 1 : 0; msgT = s; }
+function keep() { save.txt[lv] = { p: P, w: W }; store(); }
+function load(i) {
+  lv = i; L = parseLevel(LEVELS[i]);
+  const t = JSON.parse(JSON.stringify(save.txt[i] || { p: [], w: [] })); P = t.p; W = t.w;
+  hist = []; caret = { list: P, i: P.length }; sel = null; pop = null;
+  $("name").textContent = (i + 1) + ". " + L.name;
+  dawn(true); draw2(); say(L.intro, 9);
+}
+function dawn(first) {
+  const b = build(L, P, W);
+  blocks = new Set(); order = b.cells; view = { x: L.start[0], y: L.start[1] };
+  hero = { x: L.start[0], y: L.start[1], face: 1 }; hour = 0; left = new Set(L.embers.map(String));
+  phase = "dawn"; tick = first ? -.2 : -.5; hold = 0; pan = 0;
+}
+function night(txt) {
+  if (phase !== "day") return;
+  phase = "night"; tick = 0; hold = 0; tone(196, .7, "sine", .09); tone(131, .9, "sine", .09, .15);
+  if (txt) say(txt, 4);
+}
+const doorOpen = () => left.size === 0 && frameOK(L, blocks);
+function walk(dx) {
+  if (phase !== "day") return;
+  hero.face = dx; pan = 0;
+  const s = step(L, blocks, hero.x, hero.y, dx);
+  if (!s) { tone(110, .06, "square", .03); return; }
+  hero.x = s.x; hero.y = s.y; hour++; tone(180 + (hour % 2) * 40, .05, "triangle", .05);
+  if (s.lost) { night("Tu tombes dans la brume. Le jour recommence, le carnet reste."); return; }
+  const k = s.x + "," + s.y;
+  if (left.delete(k)) { tone(660, .25, "triangle", .09); tone(990, .3, "triangle", .06, .08); if (L.embers.length && !left.size && frameOK(L, blocks)) say("La porte est ouverte.", 3); }
+  if (L.stele && k === String(L.stele)) learn();
+  if (L.mural && Math.abs(s.x - L.mural[0]) <= 1) say("La fresque montre un dessin. Retiens-le : le jour va finir.", 6);
+  if (k === String(L.exit)) {
+    if (doorOpen()) { win(); return; }
+    say(left.size ? "La porte réclame encore " + left.size + (left.size > 1 ? " braises." : " braise.") : "La porte attend un dessin exact dans le cadre.", 4);
+  }
+  if (hour >= L.hours) night("La nuit tombe. Tout s'efface, sauf ton carnet.");
+}
+const ico = k => ({
+  B: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3" fill="currentColor"/></svg>',
+  W: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2l3 7 7 .6-5.4 4.7L18.3 22 12 17.8 5.7 22l1.7-7.7L2 9.600l7-.6z"/></svg>'
+}[k] || `<svg viewBox="0 0 24 24" style="transform:rotate(${{ R: 0, D: 90, L: 180, U: 270 }[k]}deg)"><path d="M4 12h15M13 6l6 6-6 6" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
+const NOM = { B: "Bloc", R: "Droite", L: "Gauche", U: "Haut", D: "Bas", W: "Mot" };
+const kx = s => `<span class="k">${ico(s)}</span>`;
+function learn() {
+  const t = L.teach;
+  if (!t || save[t]) return;
+  save[t] = true; store(); chord([392, 523, 659]); hold = 0;
+  if (t === "rep") card(`<h2>Tu apprends à répéter</h2><p>Écris un petit bout de texte, puis touche <b>×</b>. Il se répète, et cela ne coûte qu'un signe.</p><div class="ex"><span class="g">${kx("B")}${kx("R")}<span class="n" style="display:grid;place-items:center">×4</span></span><span>quatre blocs, trois signes</span></div><p>Touche le nombre pour le changer. Une répétition peut en contenir une autre.</p>`, [["Compris", null, 1]]);
+  else card(`<h2>Tu apprends à nommer</h2><p>Le carnet a une seconde ligne : ton <b>mot</b>. Ce que tu y écris se rejoue chaque fois que tu poses une étoile.</p><div class="ex">${kx("W")}<span>un seul signe, tout un dessin</span></div><p>Les signes du mot comptent aussi, mais une seule fois.</p>`, [["Compris", null, 1]]);
+  draw2();
+}
+function win() {
+  phase = "win"; hold = 0; chord([392, 494, 587, 784, 988]);
+  const n = allSigns(), old = save.best[lv]; if (!old || n < old) save.best[lv] = n;
+  save.open = Math.max(save.open, lv + 1); store();
+  const last = lv === LEVELS.length - 1, sg = n + (n > 1 ? " signes" : " signe");
+  /* Au niveau 1, sans la répétition, le minimum est 7 : quatre blocs et trois déplacements. */
+  const early = lv === 0 && !save.rep, goal = early ? 7 : L.par;
+  let note = n < goal ? "Record battu ! Mon meilleur texte connu en prenait " + goal + ". Envoie-moi le tien."
+    : n > goal ? "On peut faire plus court : " + goal + " signes."
+    : early ? "C'est parfait : avec les signes que tu connais, on ne peut pas faire plus court." : "C'est le texte le plus court que je connaisse.";
+  if (lv === 1 && save.best[0] > LEVELS[0].par) note += "</p><p>Tu sais maintenant répéter. Si tu veux, rejoue le niveau 1 : il passe en " + LEVELS[0].par + " signes au lieu de " + save.best[0] + ".";
+  setTimeout(() => card(`<h2>${last ? "Le jour continue" : "Porte franchie"}</h2><p>Tu as construit ce monde avec <b>${sg}</b>.${old && old < n ? " Ton record : " + old + "." : ""}</p><p>${note}</p>${last ? "<p>C'est la fin du prototype. Ce qui compte maintenant : as-tu eu envie de recommencer un niveau pour gagner un signe ?</p>" : ""}`,
+    [...(n > goal ? [["Faire plus court", () => { dawn(true); }]] : []), last ? ["Choisir un niveau", menu, 1] : ["Niveau suivant", () => load(lv + 1), 1]]), 700);
+}
+
+/* ---------- Fenêtres ---------- */
+let shown = 0;
+function card(html, acts) {
+  hold = 0; shown = performance.now(); /* évite que l'appui en cours ferme la fenêtre */
+  $("card").innerHTML = html + '<div class="row"></div>';
+  const row = $("card").lastElementChild;
+  for (const [t, f, main] of acts) { const b = document.createElement("button"); b.className = "act" + (main ? " main" : ""); b.textContent = t; b.onclick = () => { if (performance.now() - shown < 350) return; $("veil").classList.remove("on"); if (f) f(); }; row.append(b); }
+  $("veil").classList.add("on");
+}
+function menu() {
+  hold = 0;
+  card("<h2>Douze signes</h2><p>Prototype, six niveaux. Une étoile marque le texte le plus court connu.</p><div id='ls'></div>", [["Fermer", null]]);
+  LEVELS.forEach((d, i) => {
+    const b = document.createElement("button"); b.className = "lv"; b.disabled = i > save.open;
+    const n = save.best[i], t = document.createElement("b"), s = document.createElement("span");
+    t.textContent = (i + 1) + ". " + d.name; s.textContent = n ? n + " signes" + (n <= d.par ? " ★" : i === 0 && !save.rep ? "" : ", record " + d.par) : i > save.open ? "fermé" : "à faire";
+    b.append(t, s); b.onclick = () => { $("veil").classList.remove("on"); load(i); }; $("ls").append(b);
+  });
+}
+function help() {
+  hold = 0;
+  card(`<h2>Comment jouer</h2><p>Rejoins la porte avant la nuit. Chaque pas avance le soleil. Tu montes une marche d'un bloc, pas deux.</p><p>La nuit, le monde s'efface. À l'aube, ton carnet se construit, en partant de l'endroit où la <b>plume</b> attend quand le carnet est vide.</p><div class="ex">${kx("B")}<span>pose un bloc là où est la plume</span></div><div class="ex">${kx("L")}${kx("U")}${kx("D")}${kx("R")}<span>déplacent la plume, sans rien poser</span></div><p>Les contours clairs montrent ce qui apparaîtra demain. Touche un signe pour écrire juste après. Glisse sur plusieurs signes pour les choisir, puis répète-les ou efface-les.</p>`, [["Jouer", null, 1]]);
+}
+
+/* ---------- Carnet ---------- */
+const snap = () => { hist.push(JSON.stringify([P, W])); if (hist.length > 60) hist.shift(); };
+function full() { const p = $("paper"); p.classList.remove("shake"); void p.offsetWidth; p.classList.add("shake"); tone(120, .15, "square", .04); say("Le carnet est plein : douze signes, pas un de plus.", 3); }
+function edited() { sel = null; keep(); draw2(); coach(); }
+function put(s) {
+  if (s === "W" && caret.root === "w") { say("Le mot ne peut pas se contenir lui-même.", 3); return; }
+  if (allSigns() - (sel ? cost(sel.list.slice(sel.a, sel.b + 1)) : 0) >= CAP) return full();
+  snap(); if (sel) { sel.list.splice(sel.a, sel.b - sel.a + 1); caret = { ...caret, list: sel.list, i: sel.a }; }
+  caret.list.splice(caret.i++, 0, s); tone(SC["BLUDRW".indexOf(s) + 2], .08, "triangle", .05); edited();
+}
+function repeat() {
+  let a, b, list;
+  if (sel) ({ a, b, list } = sel);
+  else {
+    list = caret.list; b = caret.i - 1; a = b;
+    if (b < 0) { say("Écris d'abord ce que tu veux répéter.", 3); return; }
+    if (typeof list[b] === "string") while (a > 0 && typeof list[a - 1] === "string" && list[a - 1] !== "W") a--;
+  }
+  if (allSigns() >= CAP) return full();
+  snap(); const g = { n: 2, b: list.slice(a, b + 1) }; list.splice(a, b - a + 1, g);
+  caret = { ...caret, list, i: a + 1 }; tone(523, .12, "triangle", .06); edited(); openPop(list, g);
+}
+function erase() {
+  if (sel) { snap(); sel.list.splice(sel.a, sel.b - sel.a + 1); caret = { ...caret, list: sel.list, i: sel.a }; clean(); return edited(); }
+  if (caret.i > 0) {
+    snap(); const t = caret.list[caret.i - 1];
+    if (typeof t === "string") { caret.list.splice(--caret.i, 1); clean(); }
+    else { caret.list.splice(caret.i - 1, 1, ...t.b); caret.i += t.b.length - 1; }
+    tone(220, .06, "triangle", .05); edited();
+  }
+}
+/* retire les répétitions vides et replace le curseur dans le parent */
+function clean() {
+  const f = (l, root) => { for (let i = l.length - 1; i >= 0; i--) { const t = l[i]; if (typeof t === "string") continue; f(t.b, root); if (!t.b.length) { l.splice(i, 1); if (caret.list === t.b) caret = { list: l, i, root }; } } };
+  f(P, "p"); f(W, "w");
+}
+function undo() { if (!hist.length) return; [P, W] = JSON.parse(hist.pop()); caret = { list: P, i: P.length, root: "p" }; edited(); }
+function openPop(list, g) { pop = { list, g }; draw2(); }
+function drawPop() {
+  const e = $("pop"); e.className = pop ? "on" : ""; $("pal").style.display = pop ? "none" : ""; e.innerHTML = ""; if (!pop) return;
+  const { list, g } = pop, i = list.indexOf(g); if (i < 0) { pop = null; e.className = ""; $("pal").style.display = ""; return; }
+  const btn = (t, f, c, off) => { const b = document.createElement("button"); b.innerHTML = t; b.className = c || ""; b.disabled = !!off; if (off) b.style.opacity = .35; b.onclick = f; e.append(b); };
+  const chg = f => () => { snap(); f(); caret = { list, i: list.indexOf(g) + 1, root: caret.root }; keep(); sel = null; draw2(); tone(SC[g.n], .08, "triangle", .06); };
+  btn("−", chg(() => g.n--), "big", g.n <= 2);
+  const v = document.createElement("div"); v.className = "val"; v.textContent = "×" + g.n; e.append(v);
+  btn("+", chg(() => g.n++), "big", g.n >= 9);
+  btn("OK", () => { pop = null; draw2(); coach(); });
+  btn("Prendre<br>avant", chg(() => { g.b.unshift(list[i - 1]); list.splice(i - 1, 1); }), "", i < 1);
+  btn("Rendre<br>le premier", chg(() => list.splice(i, 0, g.b.shift())), "", g.b.length < 2);
+  btn("Prendre<br>après", chg(() => { g.b.push(list[i + 1]); list.splice(i + 1, 1); }), "", i >= list.length - 1);
+  btn("Défaire", () => { snap(); list.splice(i, 1, ...g.b); caret = { list, i: i + g.b.length, root: caret.root }; pop = null; edited(); });
+}
+function drawLine(box, list, root) {
+  const put1 = (host, l) => {
+    const mark = i => { if (caret.list === l && caret.i === i && !sel) { const c = document.createElement("span"); c.className = "c"; host.append(c); } };
+    l.forEach((t, i) => {
+      mark(i); const on = sel && sel.list === l && i >= sel.a && i <= sel.b; let e;
+      if (typeof t === "string") { e = document.createElement("button"); e.className = "k"; e.innerHTML = ico(t); e.setAttribute("aria-label", NOM[t]); }
+      else {
+        e = document.createElement("span"); e.className = "g";
+        const o = document.createElement("button"); o.className = "br"; o.textContent = "["; o.setAttribute("aria-label", "Écrire au début de la répétition"); o._r = { list: t.b, i: -1, root }; e.append(o);
+        put1(e, t.b);
+        const n = document.createElement("button"); n.className = "n" + (pop && pop.g === t ? " open" : ""); n.textContent = "×" + t.n; n.setAttribute("aria-label", "Répété " + t.n + " fois, modifier"); n._n = [l, t]; e.append(n);
+      }
+      if (on) e.classList.add("sel");
+      e._r = { list: l, i, root }; host.append(e);
+    });
+    mark(l.length);
+  };
+  box.querySelectorAll(":scope>*").forEach(e => e.remove());
+  if (root === "w") { const s = document.createElement("span"); s.className = "k"; s.innerHTML = ico("W"); s.style.background = "#f3b94d"; box.append(s, "="); }
+  put1(box, list);
+  if (!list.length && !(caret.list === list)) { const s = document.createElement("span"); s.className = "lab"; s.textContent = root === "w" ? "touche ici pour écrire ton mot" : "touche ici pour écrire"; box.append(s); }
+  box.classList.toggle("on", caret.root === root);
+}
+function draw2() {
+  caret.root = caret.root || "p";
+  drawLine($("lp"), P, "p"); $("lw").style.display = save.word ? "" : "none"; if (save.word) { $("lw").textContent = ""; drawLine($("lw"), W, "w"); }
+  $("cnt").textContent = allSigns() + " / " + CAP + " signes";
+  for (const b of $("pal").children) { if (b.dataset.k === "x") b.disabled = !save.rep; if (b.dataset.k === "W") b.disabled = !save.word; if (b.dataset.k === "u") b.disabled = !hist.length; }
+  drawPop();
+  const now = blocks ? [...blocks].sort().join() : "", nx = build(L, P, W).cells.map(String).sort().join();
+  $("sleep").classList.toggle("go", phase === "day" && now !== nx);
+}
+for (const [k, h, c] of [["L", ico("L")], ["U", ico("U")], ["D", ico("D")], ["R", ico("R")], ["B", ico("B")], ["x", "×", "gold"], ["W", ico("W"), "gold"], ["u", "Annuler", "soft"], ["e", "Effacer", "soft"]]) {
+  const b = document.createElement("button"); b.className = "p " + (c || ""); b.dataset.k = k; b.innerHTML = h; b.setAttribute("aria-label", { x: "Répéter", u: "Annuler", e: "Effacer" }[k] || NOM[k]);
+  if (c === "soft") b.style.fontSize = "14px"; if (k === "e") b.style.gridColumn = "span 2";
+  b.onclick = () => { if (pop) { pop = null; draw2(); } k === "x" ? repeat() : k === "u" ? undo() : k === "e" ? erase() : put(k); };
+  $("pal").append(b);
+}
+/* toucher = placer le curseur ; glisser = choisir une suite de signes */
+let drag = null;
+const refAt = e => { let n = document.elementFromPoint(e.clientX, e.clientY); while (n && !n._r && !n.classList.contains("line")) n = n.parentElement; return n; };
+for (const [id, root] of [["lp", "p"], ["lw", "w"]]) {
+  const box = $(id);
+  box.addEventListener("pointerdown", e => { drag = { t: e.target, r: refAt(e), moved: false }; });
+  box.addEventListener("pointermove", e => {
+    if (!drag || !drag.r || !drag.r._r || drag.r._r.i < 0) return;
+    let n = refAt(e); const s = drag.r._r;
+    while (n && !(n._r && n._r.list === s.list && n._r.i >= 0)) n = n.parentElement;
+    if (!n || (n._r.i === s.i && !drag.moved)) return;
+    drag.moved = true; const a = Math.min(s.i, n._r.i), b = Math.max(s.i, n._r.i);
+    if (!sel || sel.a !== a || sel.b !== b) { sel = { list: s.list, a, b }; caret = { list: s.list, i: b + 1, root: s.root }; pop = null; draw2(); }
+  });
+  box.addEventListener("pointerup", e => {
+    const d = drag; drag = null; if (!d || d.moved) return;
+    sel = null; const n = d.t.closest(".n");
+    if (n && n._n) { caret = { list: n._n[0], i: n._n[0].indexOf(n._n[1]) + 1, root }; return openPop(...n._n); }
+    pop = null; const r = d.r && d.r._r; caret = r ? { list: r.list, i: r.i + 1, root: r.root } : { list: root === "p" ? P : W, i: (root === "p" ? P : W).length, root }; draw2();
+  });
+}
+addEventListener("pointerup", () => drag = null);
+
+/* petit guide du premier niveau */
+function coach() {
+  if (lv !== 0 || save.best[0]) return;
+  const c = build(L, P, W).cells, ok = [5, 6, 7, 8].every(x => c.some(q => q[0] === x && q[1] === 7));
+  if (ok) say("Le pont de demain est écrit. Touche Dormir.", 60);
+  else if (c.length) say("Une flèche déplace la plume, un carré pose un bloc. Continue jusqu'à l'autre bord.", 60);
+}
+
+/* ---------- Commandes ---------- */
+for (const [id, d] of [["wl", -1], ["wr", 1]]) {
+  $(id).addEventListener("pointerdown", e => { e.preventDefault(); hold = d; holdT = .28; walk(d); if (lv === 0 && !save.best[0] && hero.x >= 4 && !P.length) say("Écris un bloc avec le carré : la plume attend au bord du ravin.", 60); });
+  for (const v of ["pointerup", "pointerleave", "pointercancel"]) $(id).addEventListener(v, () => hold = 0);
+  $(id).addEventListener("contextmenu", e => e.preventDefault());
+}
+$("sleep").onclick = () => night();
+$("menu").onclick = menu; $("help").onclick = help;
+const sndI = () => $("snd").innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>${save.mute ? '<path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="2"/>' : '<path d="M16 8c2 2 2 6 0 8" stroke="currentColor" stroke-width="2" fill="none"/>'}</svg>`;
+$("snd").onclick = () => { save.mute = !save.mute; store(); sndI(); tone(523); }; sndI();
+addEventListener("keydown", e => {
+  if ($("veil").classList.contains("on")) return;
+  if (e.key === "ArrowLeft") walk(-1); else if (e.key === "ArrowRight") walk(1); else if (e.key === "Enter" && document.activeElement.tagName !== "BUTTON") night(); else if (e.key === "Backspace") erase(); else return; e.preventDefault();
+});
+let pd = null;
+cv.addEventListener("pointerdown", e => pd = { x: e.clientX, p: pan });
+cv.addEventListener("pointermove", e => { if (pd) pan = pd.p - (e.clientX - pd.x) / cell; });
+addEventListener("pointerup", () => pd = null); addEventListener("pointercancel", () => pd = null);
+
+/* ---------- Dessin ---------- */
+let pen = null, VW = 0, VH = 0, cell = 30, camX = 0;
+new ResizeObserver(() => { const r = $("world").getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2.5); VW = r.width; VH = r.height; cv.width = VW * d; cv.height = VH * d; cx.setTransform(d, 0, 0, d, 0, 0); }).observe($("world"));
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), rgb = c => `rgb(${c.map(Math.round)})`;
+/* ciel haut, ciel bas, montagnes, roche : aube, midi, soir, nuit */
+const SKY = [[[86, 78, 140], [246, 170, 140], [150, 106, 150], [66, 46, 84]], [[84, 160, 190], [250, 226, 178], [128, 150, 160], [70, 62, 86]], [[70, 40, 96], [240, 116, 74], [112, 54, 98], [48, 30, 62]], [[18, 12, 40], [48, 32, 78], [36, 24, 62], [22, 14, 38]]];
+function rr(x, y, w, h, r) { cx.beginPath(); cx.roundRect(x, y, w, h, r); }
+function block(x, y, s, pop) {
+  const m = s * (1 - pop) / 2, z = s - 2 * m - 2; if (z <= 0) return;
+  cx.fillStyle = "#c98232"; rr(x + m + 1, y + m + 1, z, z, s * .14); cx.fill();
+  cx.fillStyle = "#f6c877"; rr(x + m + 1, y + m + 1, z, z * .8, s * .14); cx.fill();
+  cx.fillStyle = "#fff0c4"; rr(x + m + s * .14, y + m + s * .12, z * .5, s * .09, 3); cx.fill();
+}
+let last = 0, clock = 0;
+function frame(t) {
+  const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; clock += dt; update(dt); if (VW) paint(); requestAnimationFrame(frame);
+}
+function update(dt) {
+  if (msgT > 0 && (msgT -= dt) <= 0) $("msg").style.opacity = 0;
+  if ($("veil").classList.contains("on")) return;
+  tick += dt;
+  if (phase === "dawn") {
+    const per = Math.min(.09, 1.4 / Math.max(1, order.length));
+    while (blocks.size < order.length && tick > blocks.size * per) { const i = blocks.size; blocks.add(String(order[i])); tone(SC[i % 10], .09, "triangle", .045); }
+    if (tick > order.length * per + .15) { phase = "day"; tick = 0; draw2(); if (L.frame && frameOK(L, blocks)) { chord([523, 659, 784]); say("Le cadre s'illumine : la porte est ouverte.", 5); } }
+  } else if (phase === "night" && tick > 1) dawn();
+  if (phase === "day" && hold) { holdT -= dt; if (holdT <= 0) { holdT = .14; walk(hold); } }
+  const k = Math.min(1, dt * 16); view.x += (hero.x - view.x) * k; view.y += (Math.min(hero.y, L.h + 2) - view.y) * k;
+}
+function paint() {
+  cell = Math.max(VW / 17, Math.min(VW / 11, (VH - 70) / L.h)); if (VW > 600) cell = Math.min((VH - 70) / L.h, VW / 13);
+  const s = cell, cols = VW / s, d = Math.min(1, hour / L.hours);
+  if (L.w <= cols) camX = (L.w - cols) / 2;
+  else { const c = Math.max(0, Math.min(L.w - cols, view.x + .5 - cols / 2 + pan)); if (pan) pan = c - (view.x + .5 - cols / 2); camX = c; }
+  const oy = VH - 74 - L.h * s, X = x => (x - camX) * s, Y = y => oy + y * s;
+  const a = d < .5 ? SKY[0].map((c, i) => mix(c, SKY[1][i], d * 2)) : SKY[1].map((c, i) => mix(c, SKY[2][i], d * 2 - 1));
+  const nt = phase === "night" ? Math.min(1, tick * 1.6) : phase === "dawn" ? Math.max(0, -tick * 2) : 0, col = a.map((c, i) => mix(c, SKY[3][i], nt));
+  let g = cx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, rgb(col[0])); g.addColorStop(.85, rgb(col[1])); cx.fillStyle = g; cx.fillRect(0, 0, VW, VH);
+  if (nt > .3) { cx.fillStyle = `rgba(255,245,220,${nt - .3})`; for (let i = 0; i < 46; i++) cx.fillRect((i * 97.3) % VW, (i * 53.7) % (VH * .6), 2, 2); }
+  const sx = VW * (.08 + .84 * d), sy = VH * (.52 - .34 * Math.sin(Math.PI * (d * .88 + .06))) + nt * VH * .5;
+  cx.fillStyle = "#fff3c933"; cx.beginPath(); cx.arc(sx, sy, s * 1.5, 0, 7); cx.fill(); cx.fillStyle = "#fff3c9"; cx.beginPath(); cx.arc(sx, sy, s * .95, 0, 7); cx.fill();
+  for (let l = 0; l < 2; l++) {
+    cx.fillStyle = rgb(mix(col[2], l ? col[3] : col[1], .35)); cx.beginPath(); cx.moveTo(0, VH);
+    for (let i = -1; i < 14; i++) { const px = i * s * 3.2 - ((camX * s * (.15 + .2 * l)) % (s * 6.4)); cx.lineTo(px, VH - 74 - s * (2.6 - l * .8)); cx.lineTo(px + s * 1.6, VH - 74 - s * ((i & 1 ? 6.2 : 4.7) - l * 1.7)); }
+    cx.lineTo(VW + 99, VH); cx.fill();
+  }
+  /* brume du vide */
+  g = cx.createLinearGradient(0, VH - s * 2.4, 0, VH); g.addColorStop(0, "#ffffff00"); g.addColorStop(1, rgb(mix(col[1], [255, 255, 255], .25))); cx.fillStyle = g; cx.fillRect(0, VH - s * 2.4, VW, s * 2.4);
+  /* roche */
+  cx.fillStyle = rgb(col[3]);
+  for (const k of L.rock) { const [x, y] = k.split(",").map(Number); if (X(x) > -s && X(x) < VW) cx.fillRect(X(x) - .5, Y(y) - .5, s + 1, y === L.h - 1 ? s + 90 : s + 1); }
+  for (const k of L.rock) { const [x, y] = k.split(",").map(Number); if (X(x) < -s || X(x) > VW) continue;
+    if (y > 0 && !L.rock.has(x + "," + (y - 1))) { cx.fillStyle = rgb(mix([98, 168, 120], col[3], .25 + nt * .6)); rr(X(x) - .5, Y(y) - 1, s + 1, s * .16, 3); cx.fill(); }
+    if ((x * 7 + y * 5) % 4 === 0) { cx.fillStyle = "#ffffff12"; rr(X(x) + s * .3, Y(y) + s * .45, s * .4, s * .16, 4); cx.fill(); } }
+  /* cadre et fresque */
+  const pic = (m, x, y, u, on) => m.forEach((r, j) => [...r].forEach((c, i) => { if (c === "#") { cx.fillStyle = on; rr(x + i * u + 1, y + j * u + 1, u - 2, u - 2, u * .15); cx.fill(); } }));
+  if (L.frame) {
+    const f = L.frame, ok = frameOK(L, blocks), w = f.mask[0].length, h = f.mask.length;
+    cx.fillStyle = ok ? "#ffe9a055" : "#1d123055"; rr(X(f.x), Y(f.y), w * s, h * s, 6); cx.fill();
+    cx.strokeStyle = ok ? "#fff0b0" : "#f3b94d"; cx.lineWidth = 3; cx.stroke();
+    cx.lineWidth = 1; cx.strokeStyle = "#ffffff30"; for (let i = 1; i < w; i++) { cx.beginPath(); cx.moveTo(X(f.x + i), Y(f.y)); cx.lineTo(X(f.x + i), Y(f.y + h)); cx.stroke(); } for (let i = 1; i < h; i++) { cx.beginPath(); cx.moveTo(X(f.x), Y(f.y + i)); cx.lineTo(X(f.x + w), Y(f.y + i)); cx.stroke(); }
+    if (L.mural) {
+      const [mx, my] = L.mural, u = s * .56, bx = X(mx) - s * 1.6, by = Y(my) - s * 3.6, near = Math.abs(hero.x - mx) <= 3;
+      cx.fillStyle = "#3a2748"; rr(bx, by, u * w + s * .4, u * h + s * .4, 8); cx.fill(); cx.fillRect(X(mx) + s * .8, by + u * h, s * .4, s * 4.6 - u * h);
+      if (near) pic(f.mask, bx + s * .2, by + s * .2, u, "#f6c877"); else { cx.fillStyle = "#ffffff30"; cx.font = `700 ${s}px system-ui`; cx.textAlign = "center"; cx.fillText("?", bx + (u * w + s * .4) / 2, by + s * 1.7); }
+    }
+  }
+  /* porte */
+  const [ex, ey] = L.exit, open = doorOpen();
+  cx.fillStyle = "#3b2440"; rr(X(ex) + s * .02, Y(ey) - s * .72, s * .96, s * 1.72, [s * .48, s * .48, 0, 0]); cx.fill();
+  cx.fillStyle = open ? `hsl(44 100% ${74 + 6 * Math.sin(clock * 3)}%)` : "#6d4a66"; rr(X(ex) + s * .16, Y(ey) - s * .55, s * .68, s * 1.55, [s * .34, s * .34, 0, 0]); cx.fill();
+  if (!open) { cx.fillStyle = "#3b2440"; cx.beginPath(); cx.arc(X(ex) + s * .5, Y(ey) + s * .1, s * .11, 0, 7); cx.fill(); }
+  /* stèle */
+  if (L.stele) { const [x, y] = L.stele, kn = save[L.teach]; cx.fillStyle = "#8a7ba0"; rr(X(x) + s * .12, Y(y) - s * .35, s * .76, s * 1.35, [s * .3, s * .3, 0, 0]); cx.fill(); cx.fillStyle = kn ? "#5b4d72" : "#ffe08a"; cx.font = `700 ${s * .7}px system-ui`; cx.textAlign = "center"; cx.fillText(L.teach === "rep" ? "×" : "★", X(x) + s * .5, Y(y) + s * .4); }
+  /* blocs */
+  let i = 0; const per = Math.min(.09, 1.4 / Math.max(1, order.length));
+  for (const [x, y] of order) { if (!blocks.has(x + "," + y)) break; let z = phase === "dawn" ? Math.min(1, (tick - i * per) / .13) : phase === "night" ? Math.max(0, 1 - tick * 1.7 + (i % 5) * .08) : 1; block(X(x), Y(y), s, Math.max(0, Math.min(1, z))); i++; }
+  /* demain */
+  const nx = build(L, P, W);
+  if (phase === "day") {
+    cx.lineWidth = 2; cx.strokeStyle = "#fffbe8"; cx.setLineDash([s * .16, s * .12]);
+    for (const [x, y] of nx.cells) if (!blocks.has(x + "," + y)) { cx.fillStyle = "#fffbe830"; rr(X(x) + 2, Y(y) + 2, s - 4, s - 4, s * .14); cx.fill(); cx.stroke(); }
+    cx.setLineDash([]); cx.strokeStyle = "#e2502c"; cx.lineWidth = 3;
+    for (const [x, y] of nx.refused) { cx.beginPath(); cx.moveTo(X(x) + s * .3, Y(y) + s * .3); cx.lineTo(X(x) + s * .7, Y(y) + s * .7); cx.moveTo(X(x) + s * .7, Y(y) + s * .3); cx.lineTo(X(x) + s * .3, Y(y) + s * .7); cx.stroke(); }
+  }
+  /* une seule plume : elle part du repère du niveau et suit le texte */
+  const to = phase === "dawn" ? (blocks.size ? order[blocks.size - 1] : L.quill) : nx.end;
+  if (!pen || pen.lv !== lv) pen = { x: to[0], y: to[1], lv };
+  pen.x += (to[0] - pen.x) * .3; pen.y += (to[1] - pen.y) * .3;
+  cx.strokeStyle = "#7fe0d0"; cx.lineWidth = 2.5; rr(X(pen.x) + 1.5, Y(pen.y) + 1.5, s - 3, s - 3, s * .14); cx.stroke();
+  quill(X(pen.x), Y(pen.y) + Math.sin(clock * 2.5) * 2, s, 1);
+  /* braises */
+  for (const k of left) { const [x, y] = k.split(",").map(Number), px = X(x) + s * .5, py = Y(y) + s * .55 + Math.sin(clock * 3 + x) * s * .06; cx.fillStyle = "#ffb03a40"; cx.beginPath(); cx.arc(px, py, s * .42, 0, 7); cx.fill(); cx.fillStyle = "#ff7a35"; cx.beginPath(); cx.arc(px, py, s * .22, 0, 7); cx.fill(); cx.fillStyle = "#ffe9a0"; cx.beginPath(); cx.arc(px, py, s * .1, 0, 7); cx.fill(); }
+  /* personnage */
+  const hx = X(view.x) + s * .5, hy = Y(view.y) + s, w = Math.sin(clock * 14) * (Math.abs(hero.x - view.x) > .04 ? s * .05 : 0);
+  cx.fillStyle = "#1f8f84"; cx.beginPath(); cx.moveTo(hx - s * .1, hy - s * .62); cx.quadraticCurveTo(hx - s * .36, hy - s * .1, hx - s * .33, hy + w * .4); cx.lineTo(hx + s * .33, hy - w * .4); cx.quadraticCurveTo(hx + s * .34, hy - s * .1, hx + s * .1, hy - s * .62); cx.fill();
+  cx.fillStyle = "#e2502c"; rr(hx - s * .2, hy - s * .62, s * .4, s * .12, 4); cx.fill(); cx.beginPath(); cx.moveTo(hx - hero.face * s * .1, hy - s * .6); cx.lineTo(hx - hero.face * s * .46, hy - s * .5 + w); cx.lineTo(hx - hero.face * s * .12, hy - s * .5); cx.fill();
+  cx.fillStyle = "#fff0dc"; cx.beginPath(); cx.arc(hx, hy - s * .78 + Math.abs(w) * .5, s * .22, 0, 7); cx.fill();
+  cx.fillStyle = "#2b1b3d"; cx.beginPath(); cx.arc(hx, hy - s * .84, s * .22, Math.PI, 0); cx.fill(); cx.beginPath(); cx.arc(hx + hero.face * s * .1, hy - s * .75, s * .035, 0, 7); cx.fill();
+  cx.fillStyle = "#f4e8cd"; rr(hx + hero.face * s * .22 - s * .1, hy - s * .4, s * .2, s * .24, 2); cx.fill();
+  /* heures restantes */
+  const hl = L.hours - hour; cx.fillStyle = "#1d1230a0"; const tw = Math.min(150, VW * .4); rr(VW / 2 - tw / 2, VH - 82, tw, 7, 4); cx.fill(); cx.fillStyle = hl < 6 ? "#ff7a35" : "#ffe08a"; rr(VW / 2 - tw / 2, VH - 82, Math.max(4, tw * hl / L.hours), 7, 4); cx.fill();
+  if (nt) { cx.fillStyle = `rgba(14,8,32,${nt * .55})`; cx.fillRect(0, 0, VW, VH); }
+}
+function quill(x, y, s, al) {
+  cx.globalAlpha = al; cx.save(); cx.translate(x + s * .5, y + s * .55); cx.rotate(.5);
+  cx.fillStyle = "#c9fff4"; cx.beginPath(); cx.moveTo(0, s * .3); cx.quadraticCurveTo(-s * .26, -s * .25, 0, -s * .72); cx.quadraticCurveTo(s * .26, -s * .25, 0, s * .3); cx.fill();
+  cx.strokeStyle = "#1f8f84"; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(0, s * .4); cx.lineTo(0, -s * .55); cx.stroke(); cx.restore(); cx.globalAlpha = 1;
+}
+window.__t = { get s() { return { lv, phase, hero, hour, left: left.size, signs: allSigns(), P, W, open: doorOpen(), VW, VH }; } };
+load(Math.min(save.open, LEVELS.length - 1)); requestAnimationFrame(frame);
+if (!save.seen) { save.seen = true; store(); card("<h2>Douze signes</h2><p>Chaque nuit, le monde s'efface. Il ne te reste qu'un carnet, et il n'a de place que pour <b>douze signes</b>.</p><p>À l'aube, ce que tu y as écrit se construit. Pour aller plus loin, il faudra écrire plus court.</p>", [["Commencer", null, 1]]); }
+}
+</script></body></html>
