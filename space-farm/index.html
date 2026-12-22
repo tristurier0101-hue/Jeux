@@ -66,7 +66,12 @@ b{font-weight:600}small{font-size:15px;color:var(--dim);font-weight:400}em{font-
 .form{border-left:4px solid var(--cy)}.res{font-size:22px;margin:8px 0}.ord+.ord{border-top:2px solid #34308a;padding-top:8px;margin-top:6px}.ord .line{margin:4px 0 0}
 .stage{position:relative;overflow:hidden;background:#0b0b26;padding-bottom:26px;margin-bottom:8px;display:flex;justify-content:center}
 .cells{position:relative;flex:none}.cells>*{position:absolute}.hull{max-width:none;pointer-events:none}
-.cells i{background:#4d4f86e6;box-shadow:inset 0 0 0 1px #23214a}.cells i.k{background:#34346ae6}.cells i.can{background:#1f7a5ae6}.cells i.can.k{background:#1a664ce6}
+.cells i.can{background:#2fd48a66;box-shadow:inset 0 0 0 2px #7dffb0}
+.arm{filter:drop-shadow(2px 3px 0 #2b2d55cc)}
+.stage.cut::before{content:'';position:absolute;z-index:1;left:0;right:0;top:0;height:30px;background:linear-gradient(#0b0b26,#0b0b2600);pointer-events:none}
+.tag{position:absolute;z-index:2;top:8px;left:8px;padding:4px 8px;font:18px/1.2 Jersey,monospace;color:#c9d3ee;background:#17153ae6;border:0}
+.tag.grow{left:auto;right:8px;min-height:44px;max-width:104px;color:#fff;background:#2b2870;border:2px solid var(--cy);cursor:pointer}.tag.rdy{background:#1f9a63;border-color:#7dffb0}
+.size .pv{width:104px;flex:none;display:flex;justify-content:center;align-items:center}.size.grey .pv img{filter:brightness(.45) saturate(.4)}
 [data-w]{touch-action:none;cursor:grab}.arm.sel{outline:3px solid #fff;outline-offset:-2px}
 #drop{background:#2fd48a88;outline:2px solid #7dffb0;pointer-events:none}#drop.no{background:#ff547288;outline-color:#ff8fa3}
 .ghost{position:fixed;left:0;top:0;z-index:8;pointer-events:none;filter:drop-shadow(0 6px 0 #0008)}
@@ -846,40 +851,54 @@ function glow(r, col) {
 
 // ----- Vaisseau du joueur : la livrée change avec le blindage -----
 const LIVERY = [['#7a4dff', '#4a2bb8'], ['#23b8d8', '#12708f'], ['#ff8a3c', '#b34f1c'], ['#ff4f8e', '#a82258'], ['#7bdc4a', '#3d8a2a'], ['#ffd23f', '#b8811c']];
-function shipSprite(tier = 0, size = 0) {
-  if (size) return bigShip(tier, Math.min(size, DECKS.length - 1));
-  return Spr.get('ship' + tier, () => {
-    const [V, v] = LIVERY[tier % LIVERY.length];
-    return outline(half([
-      '...........w', '...........w', '..........wl', '..........wl', '..........wl', '.........wlb', '.........wbC', '.........wbC', '........wlbc', '........wlbc',
-      '........wlbc', '.w......wllb', '.o.....wwlll', '.l.....wlllg', '.l....vwlllg', 'wl...vVwllgd', 'wl..vVVwllgd', 'wl.vVVVwlggd', 'wlvVVVwwlggl', 'wlVVVwlwlggl',
-      'wllllllgwlgg', 'glggggdkglgg', 'gd.kkk.kgdgg', '.d.....kddkg', '........oykd', '........dd.d'],
-      { w: '#ffffff', l: '#c9d3ee', g: '#8b93bd', d: '#4d4f80', k: '#23214a', V, v, b: '#1b5fb8', c: '#39c6ff', C: '#c4f6ff', o: '#ff9a3c', y: '#ffe27a' }));
-  });
-}
-
-/** Coques agrandies : profil calculé autour du pont d'armement, même palette que le vaisseau de départ. */
-const HULLS = [[24, 26], [36, 38], [46, 42], [48, 47], [60, 51], [62, 56], [64, 61]];
-function bigShip(tier, size) {
-  return Spr.get('big' + tier + '_' + size, () => {
-    const [V, v] = LIVERY[tier % LIVERY.length], [W, H] = HULLS[size], { cols, rows } = deckSize(size), h2 = W / 2, dw = cols * 2.5, dt = H - rows * 5 - 6, db = H - 6;
-    const nk = Math.min(dw * .7, 4 + size * .8), pts = [[0, 1], [dt * .2, 2.4], [dt * .6, nk], [dt * .82, nk + 1], [dt - 1, dw + 1], [dt + (db - dt) * .3, dw + 2.5], [db - 4, h2 - 1], [db, h2], [db + 1, h2 - 3], [db + 2, dw * .95], [H - 1, dw * .6]];
-    const hw = y => { for (let i = 1; i < pts.length; i++) if (y <= pts[i][0]) return lerp(pts[i - 1][1], pts[i][1], (y - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0])); return 1; };
-    return outline(draw(W, H, p => {
-      const sym = (c, x, y, a = 1, b = 1) => { p(c, h2 + x, y, a, b); p(c, h2 - x - a, y, a, b); };
-      for (let y = 0; y < H; y++) { const w = Math.max(1, Math.round(hw(y))); for (let x = 0; x < w; x++) {
-        const e = w - 1 - x, wing = x > dw && y > dt; let c = e === 0 ? '#ffffff' : wing ? (e < 2 ? light(V, .35) : (x + y) % 5 === 0 ? v : y > db - 2 ? v : V) : e < 2 ? '#c9d3ee' : x < 2 ? '#c9d3ee' : (x >> 1) % 3 === 2 ? '#8b93bd' : '#aab2d8'; if (y > db && e) c = y & 1 ? '#4d4f80' : '#8b93bd'; sym(c, x, y); } }
-      const ch = Math.max(6, Math.round(dt * .5)), cy = Math.round(dt * .28); // cockpit
-      for (let y = 0; y < ch; y++) { const w = Math.max(1, Math.round(Math.sin((y + .8) / ch * Math.PI) * (2 + size * .3))); for (let x = 0; x < w; x++) sym(y < ch * .35 ? '#c4f6ff' : y < ch * .7 ? '#39c6ff' : '#1b5fb8', x, cy + y); }
-      p('#23214a', h2 - dw - 1, dt - 1, cols * 5 + 2, rows * 5 + 2); // pont en damier
-      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) p((r + c) & 1 ? '#3a3a6e' : '#4d4f86', h2 - dw + c * 5, dt + r * 5, 5, 5);
-      for (let i = 0; i <= Math.floor(cols / 2); i++) { const x = 1 + i * 5; if (x + 3 < dw * .85) { sym('#23214a', x, H - 4, 4, 3); sym('#ff9a3c', x + 1, H - 3, 2, 2); sym('#ffe27a', x + 1, H - 3); } }
-      const wt = Math.round(dt + (db - dt) * .3); sym('#4d4f80', h2 - 1, wt, 1, db - wt - 2); sym('#ffffff', h2 - 2, wt, 1, db - wt - 2); sym('#ff9a3c', h2 - 2, wt - 2, 1, 2); sym(V, Math.round(nk) - 2, Math.round(dt * .62), 1, Math.round(dt * .25)); // canons de bout d'aile et liseré
+/** Taille de la coque pour chaque niveau de pont, en pixels de vol. */
+const HULLS = [[32, 33], [36, 39], [48, 42], [50, 48], [60, 52], [62, 58], [64, 64]];
+/**
+ * Coque dessinée autour du pont : les emplacements d'armes sont des plaques de son blindage.
+ * `d` = finesse : 1 en vol (5 px par case), 2 dans l'atelier (10 px par case).
+ */
+function shipSprite(tier = 0, size = 0, d = 1) {
+  size = Math.min(size, DECKS.length - 1);
+  return Spr.get('ship' + tier + '_' + size + '_' + d, () => {
+    const [V, v] = LIVERY[tier % LIVERY.length], [W, H] = HULLS[size], { cols, rows } = deckSize(size), h2 = W / 2, dw = cols * 2.5, db = H - 6, dt = db - rows * 5, n = 5 * d;
+    const along = pts => y => { for (let i = 1; i < pts.length; i++) if (y <= pts[i][0]) return lerp(pts[i - 1][1], pts[i][1], (y - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0])); return 0; };
+    const body = along([[0, .9], [dt * .3, 2.4 + size * .15], [dt * .66, 3 + dw * .16], [dt - 2, dw + 1], [dt, dw + 2], [db, dw + 2], [db + 1, dw + 1], [db + 2, dw * .86], [H, dw * .72]]);
+    const wing = along([[dt, 0], [dt + .01, dw + 2], [dt + (db - dt) * .35, lerp(dw + 2, h2, .3)], [db - 4, h2 - .6], [db, h2], [db + 1.4, h2 - 1.5], [db + 1.5, 0]]);
+    const ch = dt * .46, cy = dt * .26, cw = 1.9 + size * .22; // verrière
+    return outline(draw(W * d, H * d, p => {
+      const sym = (c, x, y, a = 1, b = 1) => { p(c, h2 * d + x, y, a, b); p(c, h2 * d - x - a, y, a, b); }, u = 1 / d;
+      for (let j = 0; j < H * d; j++) for (let i = 0; i < h2 * d; i++) {
+        const x = (i + .5) * u, y = (j + .5) * u, B = body(y), G = wing(y); let c = null;
+        if (x < B) { // fuselage : arête claire, puis métal qui s'assombrit vers le pont
+          const e = B - x, band = y - (dt - 5 + (dw + 2 - x) * .22);
+          c = e < 1 ? '#ffffff' : y > db ? (e < 2 ? '#8b93bd' : j % 2 ? '#4d4f80' : '#5b628f') : x > dw ? '#c9d3ee' : x < .9 + size * .1 ? '#dfe6f8' : e < 2.2 ? '#c9d3ee' : '#b4bde0';
+          if (y < dt && e >= 1 && band > 0 && band < 2.2 && x > 2) c = band > 1.4 ? v : V; // chevron de la livrée, juste devant le pont
+          if (y < dt && y > dt - 1 && x < dw + 1) c = '#8b93bd';
+          const k = (y - cy) / ch; if (k > 0 && k < 1) { const w = Math.sin(Math.min(1, k * 1.15 + .08) * Math.PI * .86) * cw + .3; if (x < w + .8) c = '#5b628f'; if (x < w) c = k < .3 ? '#c4f6ff' : k < .68 ? '#39c6ff' : '#1b5fb8'; }
+        } else if (x < G) { // ailes
+          const e = G - x, q = (x - dw - 2) / Math.max(1, h2 - dw - 2);
+          c = e < 1 ? '#ffffff' : y > db ? '#5b628f' : y > db - 1.2 ? '#8b93bd' : e < 2 ? light(V, .4) : x - dw - 2 < 1 ? v : (y - q * 3) % 4 < u ? v : V;
+        }
+        if (c) sym(c, i, j);
+      }
+      // plaques du pont : même métal que la coque, biseautées, avec une douille de fixation
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        const X = (h2 - dw) * d + c * n, Y = dt * d + r * n, o = (r + c) & 1;
+        p('#5b628f', X, Y, n, n); p(o ? '#8790bb' : '#949dc6', X, Y, n - 1, n - 1); p(o ? '#a3acd2' : '#b1b9dc', X, Y, n - 1, 1); p(o ? '#a3acd2' : '#b1b9dc', X, Y, 1, n - 1);
+        if (d === 1) { p('#6a72a0', X + 2, Y + 2); continue; }
+        for (const [a, b] of [[1, 1], [n - 3, 1], [1, n - 3], [n - 3, n - 3]]) p('#6a72a0', X + a, Y + b);
+        p('#4d4f80', X + 3, Y + 2, 3, 5); p('#4d4f80', X + 2, Y + 3, 5, 3); p('#23214a', X + 3, Y + 3, 3, 3); p('#c9d3ee', X + 3, Y + 7, 3, 1); p('#7fe4ff', X + 4, Y + 4);
+      }
+      for (let r = 0; r < rows; r++) sym('#8b93bd', (dw + .5) * d | 0, (dt + r * 5 + 2) * d, 1, d); // rivets du cadre
+      const N = Math.max(1, Math.round(dw / 5)); // tuyères
+      for (let i = 0; i < N; i++) { const x = Math.round((1 + i * (dw * .72 - 1) / N) * d); sym('#23214a', x, (H - 4) * d, 3 * d, 4 * d); sym('#ff9a3c', x + d / 2 | 0, (H - 3) * d, 2 * d, 3 * d); sym('#ffe27a', x + d, (H - 2) * d, d, 2 * d); }
+      const wt = Math.round(dt + (db - dt) * .3); // canons de bout d'aile
+      sym('#ffffff', (h2 - 1) * d, wt * d, d, (db - wt - 1) * d); sym('#8b93bd', (h2 - 2) * d, (wt + 3) * d, d, (db - wt - 4) * d); sym('#ff9a3c', (h2 - 1) * d, (wt - 2) * d, d, 2 * d);
     }));
   });
 }
 /** Coin haut gauche du pont, par rapport au centre du vaisseau. */
-function deckOrigin(size) { const n = Math.min(size, DECKS.length - 1), { cols, rows } = deckSize(n), H = HULLS[n][1]; return { x: -cols * 2.5, y: n ? H / 2 - rows * 5 - 6 : -1 }; }
+function deckOrigin(size) { const n = Math.min(size, DECKS.length - 1), { cols, rows } = deckSize(n), H = HULLS[n][1]; return { x: -cols * 2.5, y: H / 2 - rows * 5 - 6 }; }
 
 // ----- Armes : grande version (10 px par case) pour l'atelier, petite (5 px par case) en vol -----
 const ARM_ART = {
@@ -896,7 +915,7 @@ const ARM_MINI = {
   tourelle: p => { p('#8b93bd', 0, 1, 5, 4); p('#ffffff', 1, 1, 3, 3); p('#ff5fd0', 2, 2); }, laser: p => { p('#6a6fb0', 0, 9, 5, 5); p('#c9d3ee', 1, 1, 3, 9); p('#ff4d6d', 2, 0, 1, 13); },
 };
 const armSprite = w => Spr.get('arm' + w, () => draw(ARMS[w].w * 10, ARMS[w].h * 10, ARM_ART[w]));
-const armMini = w => Spr.get('armm' + w, () => draw(ARMS[w].w * 5, ARMS[w].h * 5, ARM_MINI[w]));
+const armMini = w => Spr.get('armm' + w, () => { const a = draw(ARMS[w].w * 5, ARMS[w].h * 5, ARM_MINI[w]), c = mk(a.width, a.height), s = silhouette(a, '#454878'); for (const [x, y] of [[1, 0], [-1, 0], [0, 1]]) c.g.drawImage(s, x, y); c.g.drawImage(a, 0, 0); return c; });
 /** Vaisseau complet avec ses armes posées, pour le hangar et l'accueil. */
 function shipFull() {
   const s = shipSprite(Math.floor(S.eq.coque / 2), S.eq.chassis), o = deckOrigin(S.eq.chassis); if (!S.layout.length) return s;
@@ -1792,6 +1811,21 @@ const UI = {
       for (const k in EQUIP) { const e = EQUIP[k], l = S.eq[k], o = S.own[k]; if (e.cat !== cat) h += `<h3 class="sec">${cat = e.cat}</h3>`; h += `<div class="card row slim">${img(equipIcon(k, Math.max(0, equipTier(k, Math.max(1, l)) - 1)), 2, 'thumb' + (l ? '' : ' dim'))}<div><h3>${e.name} <small>${l ? roman(l) : 'de base'}</small></h3><p>${e.fx(l)}</p></div>${o ? btn('install', 'Installer ' + roman(o), 'go', k) : ''}</div>`; }
       return { t: 'Vaisseau', h: h + btn('open', 'Fabriquer un équipement', 'wide', 'craft') };
     },
+    grow() {
+      const A = Eco.get('assembly'), free = A.find(b => !b.job), run = A.find(b => b.job && b.job.id === 'chassis'), cur = S.eq.chassis, nx = Eco.nextLevel('chassis'), t = Math.floor(S.eq.coque / 2);
+      let h = `<p class="note">Chaque Châssis agrandit la coque et ajoute des cases d'armes. Les armes déjà posées gardent leur place.</p>`;
+      DECKS.forEach(([c, r], l) => {
+        const has = l <= cur, own = S.own.chassis === l, rc = l ? equipRecipe('chassis', l) : null, g = Math.ceil(l / 2); let x = '';
+        if (l === cur) x = '<p class="ok">Taille actuelle</p>'; else if (has) x = '<p class="note">Déjà installé</p>';
+        else if (own) x = btn('install', 'Installer', 'go', 'chassis');
+        else if (run && run.job.lvl === l) x = this.job(run);
+        else if (l === nx) { const why = !A.length ? 'Construis d\'abord une usine d\'assemblage' : whyNot(rc) || (free ? '' : 'Usine d\'assemblage occupée : attends la fin ou construis-en une autre'); x = costHtml(rc) + missHtml(why) + btn('craft', 'Fabriquer · ' + fmtTime(rc.time / (A.length ? Eco.speed(free || A[0], Eco.power().k) : 1)), 'go', 'chassis', why); }
+        else if (l < nx) x = '<p class="note">Inclus dans le Châssis prêt à installer</p>';
+        else x = `<p class="note">Après le Châssis ${roman(l - 1)}${g > maxGalaxy() ? `, avec les matériaux de la galaxie ${g}` : ''}</p>`;
+        h += `<section class="card row size ${has || own || l === nx || l < nx ? '' : 'grey'}"><div class="pv">${img(shipSprite(t, l), 1.6)}</div><div><h3>${c} × ${r} <small>${c * r} cases${l ? ' · Châssis ' + roman(l) : ' · de base'}</small></h3>${x}</div></section>`;
+      });
+      return { t: 'Agrandir le vaisseau', h: h + btn('open', 'Retour au vaisseau', 'wide', 'ship') };
+    },
     map() {
       const mx = maxGalaxy(), f = Math.floor(S.fuel), tank = shipStats().tank, load = Math.max(Math.min(tank, f), Math.min(CFG.minFuel, tank)); let h = `<p class="note">Plein au départ : <b class="${load < tank ? 'ko' : 'ok'}">${load}/${tank}</b>${load < tank ? '. Attends la distillerie pour partir plus longtemps.' : ''}</p>`;
       for (let n = 1; n <= mx + 2; n++) {
@@ -1839,15 +1873,20 @@ const UI = {
   },
   // ----- pont d'armement : un damier où l'on glisse les armes -----
   deck(st) {
-    const lv = S.eq.chassis, { cols, rows } = deckSize(lv), sp = shipSprite(Math.floor(S.eq.coque / 2), lv), o = deckOrigin(lv), C = cols > 5 ? 40 : cols > 3 ? 46 : 52, k = C / 5, sel = this.selW, n = Deck.cells(S.layout);
+    const lv = S.eq.chassis, { cols, rows } = deckSize(lv), sp = shipSprite(Math.floor(S.eq.coque / 2), lv, 2), o = deckOrigin(lv), C = cols > 5 ? 40 : cols > 3 ? 44 : rows > 2 ? 46 : 48, k = C / 5, sw = sp.width * k / 4, sh = sp.height * k / 4, sel = this.selW, n = Deck.cells(S.layout);
     if (sel && (sel.a ? !S.layout.includes(sel.a) : !(S.arms[sel.w] > 0))) this.selW = null; const s = this.selW;
-    const top = Math.min((sp.height / 2 + o.y) * k, 74), W = (c, r, w, h) => `left:${c * C}px;top:${r * C}px;width:${w * C}px;height:${h * C}px`; let cells = '';
+    const nose = sh + o.y * k, top = Math.min(nose + 6, rows > 3 ? 92 : 170), W = (c, r, w, h) => `left:${c * C}px;top:${r * C}px;width:${w * C}px;height:${h * C}px`; let cells = '';
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cells += `<i class="${(r + c) & 1 ? 'k' : ''} ${s && this.fit(s, c, r) ? 'can' : ''}" data-c="${c}" data-r="${r}" style="${W(c, r, 1, 1)}"></i>`;
     const arms = S.layout.map((a, i) => `<img class="px arm ${s && s.a === a ? 'sel' : ''}" data-w="${a.w}" data-i="${i}" src="${urlOf(armSprite(a.w))}" alt="${ARMS[a.w].name}" draggable="false" style="${W(a.c, a.r, ARMS[a.w].w, ARMS[a.w].h)}">`).join('');
     const info = s ? `<b>${ARMS[s.w].name}</b> : ${ARMS[s.w].desc} ${s.a ? fmt(armDps(st, s.w, n)) + ' dégâts/s.' : 'Touche une case verte pour la poser.'}` : 'Glisse une arme sur une case, ou touche l\'arme puis la case. Son emplacement décide d\'où partent ses tirs.';
-    return `<div class="stage" style="padding-top:${top}px"><div class="cells" data-cell="${C}" style="width:${cols * C}px;height:${rows * C}px"><img class="px hull" src="${urlOf(sp)}" alt="" draggable="false" style="width:${sp.width * k}px;left:${-(sp.width / 2 + o.x) * k}px;top:${-(sp.height / 2 + o.y) * k}px">${cells}${arms}<div id="drop" hidden></div></div></div>
-      <div class="card"><p class="info">${info}</p><div class="stock">${Object.keys(ARMS).map(w => { const q = S.arms[w] || 0, lk = ARMS[w].g > maxGalaxy(); return `<button class="cell ${q ? '' : 'grey'} ${s && !s.a && s.w === w ? 'on' : ''}" ${q ? `data-w="${w}"` : `data-a="why" data-v="${esc(lk ? ARMS[w].name + ' pas encore débloqué : ' + lockOf('ref', galaxy(ARMS[w].g).ore[0]) : 'Aucun ' + ARMS[w].name.toLowerCase() + ' en réserve : fabrique-le à l\'usine d\'assemblage')}"`}>${img(armSprite(w), 1.4, 'aico')}<em>${ARMS[w].name}</em><b>${lk ? 'Verrouillé' : '×' + q}</b></button>`; }).join('')}</div>
-      <div class="two">${s && s.a ? btn('armOff', 'Retirer') : btn('armFill', 'Placer tout')}${btn('armClear', 'Tout retirer')}${btn('open', 'Fabriquer', 'go', 'craft')}</div><p class="note">Cases occupées : ${n}/${cols * rows}. Le réacteur se partage entre les armes : chaque case remplie augmente le total, mais un peu moins que la précédente. Le Châssis agrandit le pont.</p></div>`;
+    return `<div class="stage ${top < nose ? 'cut' : ''}" style="padding:${top}px 0 ${7 * k + 4}px">${this.growTag()}<div class="cells" data-cell="${C}" style="width:${cols * C}px;height:${rows * C}px"><img class="px hull" src="${urlOf(sp)}" alt="" draggable="false" style="width:${sw * 2}px;left:${-sw - o.x * k}px;top:${-nose}px">${cells}${arms}<div id="drop" hidden></div></div></div>
+      <div class="card"><div class="stock">${Object.keys(ARMS).map(w => { const q = S.arms[w] || 0, lk = ARMS[w].g > maxGalaxy(); return `<button class="cell ${q ? '' : 'grey'} ${s && !s.a && s.w === w ? 'on' : ''}" ${q ? `data-w="${w}"` : `data-a="why" data-v="${esc(lk ? ARMS[w].name + ' pas encore débloqué : ' + lockOf('ref', galaxy(ARMS[w].g).ore[0]) : 'Aucun ' + ARMS[w].name.toLowerCase() + ' en réserve : fabrique-le à l\'usine d\'assemblage')}"`}>${img(armSprite(w), 1.4, 'aico')}<em>${ARMS[w].name}</em><b>${lk ? 'Verrouillé' : '×' + q}</b></button>`; }).join('')}</div>
+      <p class="info">${info}</p><div class="two">${s && s.a ? btn('armOff', 'Retirer') : btn('armFill', 'Placer tout')}${btn('armClear', 'Tout retirer')}${btn('open', 'Fabriquer', 'go', 'craft')}</div><p class="note">Cases occupées : ${n}/${cols * rows}. Le réacteur se partage entre les armes : chaque case remplie augmente le total, mais un peu moins que la précédente.</p></div>`;
+  },
+  /** Étiquettes de l'écran Vaisseau : taille du pont et accès au prochain agrandissement. */
+  growTag() {
+    const l = S.eq.chassis, z = deckSize(l), m = deckSize(l + 1), max = l >= DECKS.length - 1;
+    return `<span class="tag">Pont ${z.cols} × ${z.rows}</span><button class="tag grow ${S.own.chassis ? 'rdy' : ''}" data-a="open" data-v="grow">${max ? 'Taille maximale' : S.own.chassis ? 'Agrandissement prêt' : 'Agrandir en ' + m.cols + ' × ' + m.rows}</button>`;
   },
   /** Trouve comment poser l'arme pour couvrir la case touchée. */
   fit(s, c, r) { const A = ARMS[s.w]; for (let y = 0; y < A.h; y++) for (let x = 0; x < A.w; x++) if (Deck.free(S.layout, S.eq.chassis, s.w, c - x, r - y, s.a)) return { c: c - x, r: r - y }; return null; },
@@ -1949,7 +1988,7 @@ const Game = {
     const p = planetSprite(4, 250, 74); g.drawImage(p, Math.round(W / 2 - p.width / 2), Math.round(H * .93 - 40));
     const rd = v => Math.round(v * z) / z, E = [['cuivre', .12, .33], ['cobalt', .88, .31], ['mithril', .1, .62], ['fer', .88, .58]]; E.forEach(([id, x, y], i) => { const s = meteorSprite(id, 1 + i % 2, i); g.drawImage(s, rd(W * x - s.width / 2 + Math.sin(t * .5 + i) * 4), rd(H * y - s.height / 2 + Math.cos(t * .6 + i * 2) * 5)); });
     ['scout', 'invader', 'gunner', 'invader', 'scout'].forEach((k, i) => { const s = alienSprite(k, galaxy(1).enemy); g.drawImage(s, rd(W / 2 + (i - 2) * 25 - s.width / 2 + Math.sin(t) * 9), rd(H * .4 + Math.sin(t * 2.2 + i) * 2)); });
-    const x = W / 2 + Math.sin(t * .8) * 16, y = H * .68, gl = glow(15, '#39a8ff'); g.globalCompositeOperation = 'lighter'; g.drawImage(gl, rd(x - 15), rd(y + 13)); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#7fe4ff'; for (const d of [-3, 1]) g.fillRect(rd(x + d), rd(y + 26), 2, 6 + Math.floor(t * 14) % 3 * 2); const s = shipSprite(0); g.drawImage(s, rd(x - 13), rd(y));
+    const x = W / 2 + Math.sin(t * .8) * 16, y = H * .68, gl = glow(15, '#39a8ff'); g.globalCompositeOperation = 'lighter'; g.drawImage(gl, rd(x - 15), rd(y + 18)); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#7fe4ff'; for (const d of [-3, 1]) g.fillRect(rd(x + d), rd(y + 31), 2, 6 + Math.floor(t * 14) % 3 * 2); const s = shipSprite(0); g.drawImage(s, rd(x - s.width / 2), rd(y));
     for (let i = 0; i < 3; i++) { const by = y - ((t * 130 + i * 50) % 95); g.fillStyle = '#7fe4ff'; g.fillRect(rd(x - 1), rd(by), 2, 7); }
   },
   bind() {
