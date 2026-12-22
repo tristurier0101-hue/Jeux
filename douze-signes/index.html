@@ -59,6 +59,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .act.main{background:#d18a1f;color:#2d1b0c}
 .lv{display:flex;align-items:center;width:100%;min-height:52px;padding:6px 12px;border-radius:12px;background:#fff8e6;margin-bottom:7px;text-align:left;gap:10px}
 .lv b{flex:1}.lv[disabled]{opacity:.45}.lv span{font-size:14px;color:#8a5a20}
+.lv.cur{box-shadow:inset 0 0 0 2.5px #2f8f86}.pr{display:flex;gap:7px}.more{width:52px;height:52px;flex:none;border-radius:12px;background:#fff8e6;font-size:24px;font-weight:700;color:#8a5a20}
+#pn{width:100%;height:50px;font:inherit;font-size:18px;color:#3a2a20;background:#fffdf6;border:1.5px solid #b8955b;border-radius:12px;padding:0 14px;user-select:text;-webkit-user-select:text}
 .ex{display:flex;align-items:center;gap:5px;margin:0 0 12px;flex-wrap:wrap}
 @media(orientation:landscape) and (max-height:560px){body{flex-direction:row}#paper{width:min(46%,380px);overflow:auto}#world{min-height:0}}
 @media(min-width:900px) and (min-height:561px){body{flex-direction:row}#paper{width:400px;padding:24px}}
@@ -333,10 +335,17 @@ const LEVELS = [
 
 {
 const $ = id => document.getElementById(id), cv = $("cv"), cx = cv.getContext("2d");
-const KEY = "douze-signes-1";
-const save = { open: 0, best: {}, txt: {}, rep: false, word: false, dig: false, mute: false, seen: false };
-try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
-const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
+/* Profils : chacun a sa sauvegarde. Le premier garde la clé d'origine, donc une partie commencée avant les profils reste intacte. */
+const PKEY = "douze-signes-profils", KEY1 = "douze-signes-1", keyOf = id => id === 1 ? KEY1 : KEY1 + "-p" + id;
+const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+let prof = read(PKEY);
+if (!prof || !Array.isArray(prof.list) || !prof.list.length) prof = { cur: 1, next: 2, list: [{ id: 1, name: "Joueur 1" }] };
+if (!prof.list.some(p => p.id === prof.cur)) prof.cur = prof.list[0].id;
+const save = {};
+const readSave = () => { for (const k in save) delete save[k]; Object.assign(save, { open: 0, best: {}, txt: {}, rep: false, word: false, dig: false, mute: false, seen: false }, read(keyOf(prof.cur))); };
+const store = () => write(keyOf(prof.cur), save), storeProf = () => write(PKEY, prof);
+readSave();
 
 /* ---------- Hauteur réellement visible ---------- */
 /* Dans l'appli installée, Android peut annoncer une page plus haute que l'écran : on garde la plus petite mesure. */
@@ -447,8 +456,50 @@ function card(html, acts) {
   for (const [t, f, main] of acts) { const b = document.createElement("button"); b.className = "act" + (main ? " main" : ""); b.textContent = t; b.onclick = () => { if (performance.now() - shown < 350) return; $("veil").classList.remove("on"); if (f) f(); }; row.append(b); }
   $("veil").classList.add("on");
 }
+const INTRO = "<h2>Douze signes</h2><p>Chaque nuit, le monde s'efface. Il ne te reste qu'un carnet, et il n'a de place que pour <b>douze signes</b>.</p><p>À l'aube, ce que tu y as écrit se construit. Pour aller plus loin, il faudra écrire plus court.</p>";
+const me = () => prof.list.find(p => p.id === prof.cur);
+const start = () => { load(Math.min(save.open, LEVELS.length - 1)); intro(); };
+function intro() {
+  if (save.seen) return; save.seen = true; store();
+  card(INTRO, [["Commencer", null, 1]]);
+}
+function profiles() {
+  card("<h2>Profils</h2><p>Chaque profil a sa propre progression, gardée sur cet appareil.</p><div id='ls'></div>", [["Nouveau profil", () => nameCard(null), 1], ["Fermer", null]]);
+  for (const p of prof.list) {
+    const row = document.createElement("div"), b = document.createElement("button"), m = document.createElement("button"), t = document.createElement("b"), s = document.createElement("span");
+    const n = Object.keys((p.id === prof.cur ? save : read(keyOf(p.id)) || {}).best || {}).length;
+    row.className = "pr"; b.className = "lv" + (p.id === prof.cur ? " cur" : ""); t.textContent = p.name; s.textContent = (p.id === prof.cur ? "en cours, " : "") + n + " / " + LEVELS.length;
+    b.append(t, s); b.onclick = () => { $("veil").classList.remove("on"); if (p.id !== prof.cur) useProfile(p.id); };
+    m.className = "more"; m.textContent = "⋯"; m.setAttribute("aria-label", "Modifier " + p.name); m.onclick = () => nameCard(p);
+    row.append(b, m); $("ls").append(row);
+  }
+}
+function useProfile(id) { store(); prof.cur = id; storeProf(); readSave(); start(); }
+/* p : profil à modifier, ou null pour en créer un */
+function nameCard(p) {
+  const acts = [[p ? "Enregistrer" : "Créer et jouer", () => {
+    const name = $("pn").value.trim().slice(0, 16) || (p ? p.name : "Joueur " + prof.next);
+    if (p) { p.name = name; storeProf(); return profiles(); }
+    const id = prof.next++; try { localStorage.removeItem(keyOf(id)); } catch (e) {} prof.list.push({ id, name }); useProfile(id);
+  }, 1]];
+  if (p && prof.list.length > 1) acts.push(["Supprimer", () => dropCard(p)]);
+  acts.push(["Retour", profiles]);
+  card(`<h2>${p ? "Modifier le profil" : "Nouveau profil"}</h2><p><label for="pn">Prénom ou surnom</label></p><input id="pn" maxlength="16" autocomplete="off" spellcheck="false">`, acts);
+  $("pn").value = p ? p.name : ""; $("pn").placeholder = "Joueur " + prof.next;
+  $("pn").onkeydown = e => { if (e.key === "Enter") $("card").querySelector(".act").click(); };
+  if (!p) $("pn").focus();
+}
+function dropCard(p) {
+  card("<h2>Supprimer ce profil ?</h2><p id='dn'></p>", [["Garder", profiles, 1], ["Supprimer", () => {
+    prof.list = prof.list.filter(q => q !== p); const was = p.id === prof.cur;
+    if (was) prof.cur = prof.list[0].id;
+    storeProf(); try { localStorage.removeItem(keyOf(p.id)); } catch (e) {}
+    if (was) { readSave(); start(); } profiles();
+  }]]);
+  $("dn").textContent = "La progression de « " + p.name + " » sera perdue, sans retour possible.";
+}
 function settings() {
-  card("<h2>Paramètres</h2><p id='sl'></p>", [["Reprendre", null, 1], ["Recommencer le niveau", restart], ["Quitter le niveau", menu], ["", null]]);
+  card("<h2>Paramètres</h2><p id='sl'></p>", [["Reprendre", null, 1], ["Recommencer le niveau", restart], ["Quitter le niveau", menu], ["Profil : " + me().name, profiles], ["", null]]);
   $("sl").textContent = "Niveau " + $("name").textContent;
   $("card").lastElementChild.style.flexDirection = "column"; for (const b of $("card").querySelectorAll(".act")) b.style.flex = "none";
   const b = $("card").querySelector(".act:last-child"), t = () => b.textContent = "Son : " + (save.mute ? "coupé" : "activé");
@@ -732,7 +783,6 @@ function quill(x, y, s, al) {
   cx.strokeStyle = "#1f8f84"; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(0, s * .4); cx.lineTo(0, -s * .55); cx.stroke(); cx.restore(); cx.globalAlpha = 1;
 }
 window.__t = { get s() { return { lv, phase, hero, hour, left: left.size, signs: allSigns(), P, W, open: doorOpen(), VW, VH }; } };
-load(Math.min(save.open, LEVELS.length - 1)); requestAnimationFrame(frame);
-if (!save.seen) { save.seen = true; store(); card("<h2>Douze signes</h2><p>Chaque nuit, le monde s'efface. Il ne te reste qu'un carnet, et il n'a de place que pour <b>douze signes</b>.</p><p>À l'aube, ce que tu y as écrit se construit. Pour aller plus loin, il faudra écrire plus court.</p>", [["Commencer", null, 1]]); }
+start(); requestAnimationFrame(frame);
 }
 </script></body></html>
