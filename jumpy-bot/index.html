@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
 <title>Jumpy Bot</title>
-<meta name="claude:search" content="Jeu de plateforme vertical en pixel art, en français et en anglais. Un petit robot à ressort grimpe une montagne : on choisit un côté, on garde l'écran appuyé pour charger le saut, on relâche. Rebonds sur les murs, glace, vent, dalles qui s'effondrent, aucun point de sauvegarde. Vertical jumping platformer, hard climbing game, mobile.">
+<meta name="claude:search" content="Jeu de plateforme vertical en pixel art, en français et en anglais. Un petit robot à ressort grimpe une montagne : on garde la moitié gauche ou droite de l'écran appuyée pour charger le saut de ce côté, on relâche. Rebonds sur les murs, glace, vent, dalles qui s'effondrent, aucun point de sauvegarde. Vertical jumping platformer, hard climbing game, mobile.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#15112b">
 <style>
@@ -9,12 +9,8 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent }
 html, body { margin: 0; height: 100%; background: #15112b; overflow: hidden; overscroll-behavior: none; touch-action: none; user-select: none; -webkit-user-select: none }
 body { display: flex; justify-content: center; color: #fff3df; font: 22px/1.15 Jersey, monospace }
-#app { position: relative; background: #1f1838; overflow: hidden; --o: calc(var(--u) * 1) }
-#vue { display: block; width: 100%; height: calc(100% - var(--band)); image-rendering: pixelated }
-#bande { height: var(--band); border-top: 3px solid #0d0a1c; display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; gap: 10px }
-#bande button { width: 34%; height: 100%; padding: 0; border: 3px solid #0d0a1c; background: #4a3d70; box-shadow: inset 0 5px #6d5c9c, inset 0 -7px #2f2650; color: #c9bfe8; display: grid; place-items: center; touch-action: none }
-#bande button.on { background: #ffcf4a; box-shadow: inset 0 5px #fff3b0, inset 0 -7px #c9822a; color: #3a2440 }
-#bande svg { width: 42px; height: 34px; shape-rendering: crispEdges; pointer-events: none }
+#app { position: relative; background: #1f1838; overflow: hidden }
+#vue { display: block; width: 100%; height: 100%; image-rendering: pixelated }
 #alt { position: absolute; top: 10px; left: 0; right: 0; text-align: center; font-size: 34px; pointer-events: none }
 #alt, #toast, #aide { text-shadow: 2px 2px #1a1230, -2px 2px #1a1230, 2px -2px #1a1230, -2px -2px #1a1230 }
 #pause { position: absolute; top: 10px; right: 16px; width: 48px; height: 48px; border: 3px solid #1a1230; background: #4a3d70; padding: 0; display: grid; place-items: center }
@@ -45,7 +41,6 @@ dl { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 0 0 6p
 </style></head><body>
 <div id="app" class="menu">
   <canvas id="vue"></canvas>
-  <div id="bande"><button id="g"><svg viewBox="0 0 14 11" fill="currentColor"><path d="M0 5h1V4h1V3h1V2h1V1h1V0h1v4h8v3H6v4H5v-1H4V9H3V8H2V7H1V6H0z"/></svg></button><button id="d"><svg viewBox="0 0 14 11" fill="currentColor"><path transform="matrix(-1 0 0 1 14 0)" d="M0 5h1V4h1V3h1V2h1V1h1V0h1v4h8v3H6v4H5v-1H4V9H3V8H2V7H1V6H0z"/></svg></button></div>
   <div id="alt"></div><button id="pause" aria-label="Pause"><i></i></button>
   <div id="aide" hidden></div><div id="toast"></div><div id="feuille" hidden></div>
 </div>
@@ -406,10 +401,10 @@ const SON = (() => {
 
 // Textes français et anglais
 const TXT = {
-  fr: { sous: 'Une montagne, un ressort, aucun filet', continuer: 'Continuer', nouvelle: 'Nouvelle partie', jouer: 'Jouer', profils: 'Profil', reglages: 'Paramètres', pause: 'Pause', reprendre: 'Reprendre', recommencer: 'Recommencer du bas', menu: 'Menu principal', retour: 'Retour', record: 'Record', alt: 'Altitude', temps: 'Temps', sauts: 'Sauts', chutes: 'Chutes', pire: 'Pire chute', sonsT: 'Bruitages', mus: 'Musique', vib: 'Vibrations', jauge: 'Jauge de charge', langue: 'Langue', oui: 'Oui', non: 'Non', creer: 'Créer', nom: 'Nom du nouveau profil', supprimer: 'Supprimer', sur: 'Tu perds ta position actuelle. Ton record est gardé.', surSup: 'Ce profil et son record seront effacés.', confirmer: 'Oui, recommencer', confSup: 'Oui, supprimer', aide1: 'Choisis un côté avec les flèches', aide2: 'Garde le doigt appuyé pour charger, relâche pour sauter', aide3: 'Les murs te renvoient de l\'autre côté : sers-t\'en !', gagne: 'Sommet atteint !', gagne2: 'Jumpy Bot capte enfin les étoiles.', rejouer: 'Repartir du bas', sauve: 'Ta position est gardée quand tu quittes le jeu.', sommets: 'Sommets', meilleur: 'Meilleur temps',
-    foret: 'La forêt', grotte: 'La grotte', glace: 'La glace', falaise: 'Les falaises venteuses', ciel: 'Les ruines du ciel', gauche: 'Gauche', droite: 'Droite' },
-  en: { sous: 'One mountain, one spring, no safety net', continuer: 'Continue', nouvelle: 'New game', jouer: 'Play', profils: 'Profile', reglages: 'Settings', pause: 'Paused', reprendre: 'Resume', recommencer: 'Restart from the bottom', menu: 'Main menu', retour: 'Back', record: 'Best', alt: 'Altitude', temps: 'Time', sauts: 'Jumps', chutes: 'Falls', pire: 'Worst fall', sonsT: 'Sound effects', mus: 'Music', vib: 'Vibration', jauge: 'Charge gauge', langue: 'Language', oui: 'On', non: 'Off', creer: 'Create', nom: 'New profile name', supprimer: 'Delete', sur: 'You lose your current position. Your best height is kept.', surSup: 'This profile and its best height will be erased.', confirmer: 'Yes, restart', confSup: 'Yes, delete', aide1: 'Pick a side with the arrows', aide2: 'Hold to charge, release to jump', aide3: 'Walls bounce you back: use them!', gagne: 'You reached the summit!', gagne2: 'Jumpy Bot can finally hear the stars.', rejouer: 'Start again from the bottom', sauve: 'Your position is kept when you leave the game.', sommets: 'Summits', meilleur: 'Best time',
-    foret: 'The forest', grotte: 'The cave', glace: 'The ice', falaise: 'The windy cliffs', ciel: 'The sky ruins', gauche: 'Left', droite: 'Right' }
+  fr: { sous: 'Une montagne, un ressort, aucun filet', continuer: 'Continuer', nouvelle: 'Nouvelle partie', jouer: 'Jouer', profils: 'Profil', reglages: 'Paramètres', pause: 'Pause', reprendre: 'Reprendre', recommencer: 'Recommencer du bas', menu: 'Menu principal', retour: 'Retour', record: 'Record', alt: 'Altitude', temps: 'Temps', sauts: 'Sauts', chutes: 'Chutes', pire: 'Pire chute', sonsT: 'Bruitages', mus: 'Musique', vib: 'Vibrations', jauge: 'Jauge de charge', langue: 'Langue', oui: 'Oui', non: 'Non', creer: 'Créer', nom: 'Nom du nouveau profil', supprimer: 'Supprimer', sur: 'Tu perds ta position actuelle. Ton record est gardé.', surSup: 'Ce profil et son record seront effacés.', confirmer: 'Oui, recommencer', confSup: 'Oui, supprimer', aide1: 'Appuie à gauche ou à droite de l\'écran : le robot saute de ce côté', aide2: 'Plus tu gardes le doigt appuyé, plus il saute haut', aide3: 'Les murs te renvoient de l\'autre côté : sers-t\'en !', gagne: 'Sommet atteint !', gagne2: 'Jumpy Bot capte enfin les étoiles.', rejouer: 'Repartir du bas', sauve: 'Ta position est gardée quand tu quittes le jeu.', sommets: 'Sommets', meilleur: 'Meilleur temps',
+    foret: 'La forêt', grotte: 'La grotte', glace: 'La glace', falaise: 'Les falaises venteuses', ciel: 'Les ruines du ciel' },
+  en: { sous: 'One mountain, one spring, no safety net', continuer: 'Continue', nouvelle: 'New game', jouer: 'Play', profils: 'Profile', reglages: 'Settings', pause: 'Paused', reprendre: 'Resume', recommencer: 'Restart from the bottom', menu: 'Main menu', retour: 'Back', record: 'Best', alt: 'Altitude', temps: 'Time', sauts: 'Jumps', chutes: 'Falls', pire: 'Worst fall', sonsT: 'Sound effects', mus: 'Music', vib: 'Vibration', jauge: 'Charge gauge', langue: 'Language', oui: 'On', non: 'Off', creer: 'Create', nom: 'New profile name', supprimer: 'Delete', sur: 'You lose your current position. Your best height is kept.', surSup: 'This profile and its best height will be erased.', confirmer: 'Yes, restart', confSup: 'Yes, delete', aide1: 'Press the left or right side of the screen: the robot jumps that way', aide2: 'The longer you hold, the higher it jumps', aide3: 'Walls bounce you back: use them!', gagne: 'You reached the summit!', gagne2: 'Jumpy Bot can finally hear the stars.', rejouer: 'Start again from the bottom', sauve: 'Your position is kept when you leave the game.', sommets: 'Summits', meilleur: 'Best time',
+    foret: 'The forest', grotte: 'The cave', glace: 'The ice', falaise: 'The windy cliffs', ciel: 'The sky ruins' }
 };
 
 // Dessin d'une image du jeu sur le canevas natif (180 px de large)
@@ -479,13 +474,13 @@ const RENDU = (() => {
 
 // Boucle de jeu, commandes, menus et sauvegarde
 const $ = i => document.getElementById(i), CLE = 'jumpy-bot-1', M_PX = 8, DALLE = { tient: 1.25, revient: 3 };
-const profil = nom => ({ nom, record: 0, sommets: 0, temps: 0, partie: null, vu: 0 });
+const profil = nom => ({ nom, record: 0, sommets: 0, temps: 0, partie: null });
 let D = { cur: 0, set: { sOn: true, mOn: true, sfx: .7, mus: .5, vib: true, jauge: true, lang: (navigator.language || 'fr').startsWith('fr') ? 'fr' : 'en' }, profs: [profil('Tristan')] };
 D.profs[0].nom = 'Profil 1';
 try { const q = JSON.parse(localStorage.getItem(CLE)); if (q && q.profs && q.profs.length) D = { ...D, ...q, set: { ...D.set, ...q.set } }; } catch (e) { }
 const T = k => TXT[D.set.lang][k] || k, pr = () => D.profs[D.cur];
 const ecrit = () => { try { localStorage.setItem(CLE, JSON.stringify(D)); } catch (e) { } };
-const J = { s: null, M: null, dir: 1, charge: 0, ko: 0, ecrase: 0, cam: 0, t: 0, grains: [], traine: [], record: 0, voirJauge: true, gagne: false, mode: 'menu', stat: null, y0: 0 };
+const J = { s: null, M: null, dir: 1, charge: 0, ko: 0, ecrase: 0, cam: 0, t: 0, grains: [], traine: [], record: 0, voirJauge: true, gagne: false, mode: 'menu', stat: null, y0: 0, choix: 1 };
 let appui = null, H = 330, P = null, reste = 0, avant = 0, secousse = 0, sauveDans = 0, bioVu = -1, toastT = 0;
 
 function monde() { J.M = new Monde(NIVEAU.sol.map(b => ({ ...b, temps: 0, retour: 0 })), NIVEAU.vent); }
@@ -497,9 +492,9 @@ function lance(neuf) {
   monde(); const p = pr(), q = neuf ? null : p.partie; J.s = etat(60, 0); J.s.sol = J.M.sol[0]; J.dir = 1; J.y0 = 0; J.stat = { t: 0, sauts: 0, chutes: 0, pire: 0 };
   if (q) { Object.assign(J.s, { x: q.x, y: q.y, vx: q.vx, vy: q.vy, sol: q.sol >= 0 ? J.M.sol[q.sol] || null : null }); J.dir = q.dir; J.y0 = q.y0; J.stat = { ...J.stat, ...q.stat }; }
   Object.assign(J, { charge: 0, ko: 0, ecrase: 0, grains: [], traine: [], gagne: false, record: p.record, voirJauge: D.set.jauge, mode: 'jeu' }); J.cam = cible(); bioVu = RENDU.rang(J.s.y); appui = null;
-  feuille(null); $('app').className = 'jeu'; fleches(); aide(); garde();
+  feuille(null); $('app').className = 'jeu'; aide(); garde();
 }
-const cible = () => Math.min(44 - H, J.s.y - H * .64);
+const cible = () => Math.min(58 - H, J.s.y - H * .64);
 function grains(n, x, y, c, v = 40, t = 1) { for (let i = 0; i < n; i++) J.grains.push({ x: x + (Math.random() - .5) * 10, y: y - 1, vx: (Math.random() - .5) * v * 2, vy: -Math.random() * v, c: c[i % c.length], vie: .3 + Math.random() * .4, t }); }
 const poussiere = b => b.t === 'dalle' ? ['#a5673f', '#d79a57'] : MAT[b.b].cap;
 const vibre = n => { if (D.set.vib && navigator.vibrate) try { navigator.vibrate(n); } catch (e) { } };
@@ -508,7 +503,7 @@ function tique() { // un pas de physique (1/120 s)
   for (const b of J.M.sol) if (b.t === 'dalle') { if (b.parti) { b.retour += dt; if (b.retour > DALLE.revient && !(s.x + 7 > b.x && s.x - 7 < b.x + b.w && s.y > b.y - 2 && s.y - 18 < b.y + b.h)) { b.parti = false; b.temps = b.retour = 0; } } else if (b.temps > 0) { const a = b.temps; b.temps += dt; if (a < .5 && b.temps >= .5) SON.fx('craque'); if (b.temps > DALLE.tient) { b.parti = true; b.retour = 0; SON.fx('casse'); grains(12, b.x + b.w / 2, b.y + 6, ['#a5673f', '#6b4030'], 40, 2); } } }
   if (J.ko > 0) { J.ko -= dt; if (J.ko <= 0) grains(4, s.x, s.y, ['#fff'], 25); }
   if (J.ecrase > 0) J.ecrase = Math.max(0, J.ecrase - dt);
-  if (s.sol && appui && J.ko <= 0 && !J.gagne) J.charge = Math.min(1, J.charge + dt / PH.charge); else if (!s.sol) J.charge = 0;
+  if (s.sol && appui && J.ko <= 0 && !J.gagne) J.dir = J.choix, J.charge = Math.min(1, J.charge + dt / PH.charge); else if (!s.sol) J.charge = 0;
   const volait = !s.sol, vy = s.vy, vx = s.vx, ev = pas(s, J.M);
   if (ev === 'mur') { SON.fx('mur'); grains(5, s.x + Math.sign(vx) * 5, s.y - 8, ['#fff3df', '#ffcf4a'], 30); if (Math.abs(vx) > 20) J.dir = Math.sign(s.vx); vibre(8); }
   if (ev === 'tete') { SON.fx('tete'); grains(6, s.x, s.y - 17, ['#fff3df', '#93a7ba'], 30); vibre(15); }
@@ -516,7 +511,7 @@ function tique() { // un pas de physique (1/120 s)
   if (ev === 'pose' && volait) pose(s, vy);
 }
 function pose(s, vy) {
-  const b = s.sol, h = s.y - J.y0, m = Math.round(h / M_PX); J.ecrase = .12; J.dir = J.choix || J.dir; fleches();
+  const b = s.sol, h = s.y - J.y0, m = Math.round(h / M_PX); J.ecrase = .12;
   grains(4 + (vy > 300 ? 8 : 0), s.x, s.y, poussiere(b), 20 + vy * .1); SON.fx('pose', Math.min(1, vy / PH.chute)); if (b.t === 'glace' && Math.abs(s.vx) > 15) SON.fx('glace');
   if (h > 24) { J.stat.chutes++; J.stat.pire = Math.max(J.stat.pire, m); }
   if (h > 150) { J.ko = .75; secousse = .3; SON.fx('ko'); vibre(60); toast('−' + m + ' m', 1); }
@@ -530,9 +525,8 @@ function relache() {
   if (!J.s.sol || J.ko > 0 || c <= 0 || J.gagne) return; J.y0 = J.s.y; grains(5 + 6 * c, J.s.x, J.s.y, poussiere(J.s.sol), 30 + 30 * c); saute(J.s, J.dir, c); J.stat.sauts++; SON.fx('saut', c); vibre(5 + 12 * c); aide(); garde();
 }
 function gagne() { J.gagne = true; J.stat.t = Math.round(J.stat.t); const p = pr(); p.sommets++; p.temps = p.temps ? Math.min(p.temps, J.stat.t) : J.stat.t; SON.fx('victoire'); vibre([60, 60, 120]); setTimeout(() => { if (J.gagne) feuille('fin'); }, 2600); }
-function sens(d) { J.choix = d; if (J.mode !== 'jeu') return; if (J.s.sol && J.dir !== d) { J.dir = d; SON.fx('sens'); } fleches(); if (!pr().vu) { pr().vu = 1; aide(); } }
-function fleches() { const d = J.choix || J.dir; $('g').classList.toggle('on', d < 0); $('d').classList.toggle('on', d > 0); }
-function aide() { const p = pr(), n = J.stat.sauts, t = J.gagne || J.stat.t > 600 ? '' : n === 0 ? (p.vu ? T('aide2') : T('aide1')) : n < 4 ? T('aide2') : J.s.y < -260 && J.s.y > -420 && p.record > -500 ? T('aide3') : ''; $('aide').textContent = t; $('aide').hidden = !t; }
+const sens = d => { J.choix = d; }; // -1 = moitié gauche de l'écran, 1 = moitié droite
+function aide() { const p = pr(), n = J.stat.sauts, t = J.gagne || J.stat.t > 600 ? '' : n === 0 ? T('aide1') : n < 4 ? T('aide2') : J.s.y < -260 && J.s.y > -420 && p.record > -500 ? T('aide3') : ''; $('aide').textContent = t; $('aide').hidden = !t; }
 function toast(t, rouge) { const e = $('toast'); e.textContent = t; e.className = rouge ? 'rouge vu' : 'vu'; toastT = 1.8; }
 
 const hms = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, z = x => String(x).padStart(2, '0'); return h ? `${h} h ${z(m)}` : `${m}:${z(s % 60)}`; }, metres = y => Math.max(0, Math.round(-y / M_PX)) + ' m';
@@ -554,29 +548,29 @@ function menu() { garde(); SON.jauge(null); J.mode = 'menu'; J.gagne = false; ap
 function pause() { if (J.mode !== 'jeu' || J.gagne) return; garde(); appui = null; J.charge = 0; SON.jauge(null); J.mode = 'pause'; feuille('pause'); }
 const revient = () => feuille(J.mode === 'pause' ? 'pause' : 'menu');
 $('feuille').addEventListener('click', e => { const q = e.target.closest('[data-a]'); if (!q) return; SON.init(); SON.fx('clic'); const [a, n] = q.dataset.a.split(':');
-  ({ continuer: () => lance(false), neuf: () => { pr().partie = null; J.choix = 1; lance(true); }, 'neuf?': () => feuille('neuf'), profils: () => feuille('profils'), reglages: () => feuille('reglages'), reprendre: () => { J.mode = 'jeu'; feuille(null); }, menu, retour: revient,
+  ({ continuer: () => lance(false), neuf: () => { pr().partie = null; lance(true); }, 'neuf?': () => feuille('neuf'), profils: () => feuille('profils'), reglages: () => feuille('reglages'), reprendre: () => { J.mode = 'jeu'; feuille(null); }, menu, retour: revient,
     bas: () => { D.set[n] = !D.set[n]; J.voirJauge = D.set.jauge; ecrit(); if (n === 'vib') vibre(30); feuille('reglages'); }, langue: () => { D.set.lang = D.set.lang === 'fr' ? 'en' : 'fr'; langue(); ecrit(); feuille('reglages'); },
     prof: () => { D.cur = +n; ecrit(); feuille('menu'); }, creer: () => { const t = $('nom').value.trim(); D.profs.push(profil(t || 'Profil ' + (D.profs.length + 1))); D.cur = D.profs.length - 1; ecrit(); feuille('menu'); },
     'sup?': () => { aSup = +n; feuille('sup'); }, sup: () => { D.profs.splice(aSup, 1); if (D.cur >= aSup && D.cur > 0) D.cur--; ecrit(); feuille('profils'); } })[a]?.(); });
 $('feuille').addEventListener('input', e => { const k = e.target.dataset.v; if (!k) return; const v = e.target.value / 10, o = k === 'sfx' ? 'sOn' : 'mOn'; D.set[o] = v > 0; if (v) D.set[k] = v; Object.assign(SON.V, D.set); SON.init(); SON.regle(); ecrit(); });
 $('feuille').addEventListener('change', e => { if (e.target.dataset.v === 'sfx') SON.fx('mur'); });
-function langue() { document.documentElement.lang = D.set.lang; $('g').ariaLabel = T('gauche'); $('d').ariaLabel = T('droite'); }
+function langue() { document.documentElement.lang = D.set.lang; }
 
-// Commandes : flèches = côté ; n'importe où ailleurs = charge
-$('app').addEventListener('pointerdown', e => { if (e.target.closest('#feuille')) return; e.preventDefault(); SON.init(); const q = e.target.closest('button');
-  if (q) { if (q.id === 'g') sens(-1); else if (q.id === 'd') sens(1); else if (q.id === 'pause') pause(); return; }
-  if (J.mode === 'jeu' && !appui) { appui = e.pointerId; try { $('app').setPointerCapture(e.pointerId); } catch (x) { } } });
+// Commandes : la moitié d'écran touchée donne le côté, la durée de l'appui donne la hauteur
+document.addEventListener('pointerdown', e => { if (e.target.closest('#feuille')) return; e.preventDefault(); SON.init(); const q = e.target.closest('button');
+  if (q) { if (q.id === 'pause') pause(); return; }
+  if (J.mode === 'jeu' && !appui) { const r = $('app').getBoundingClientRect(); sens(e.clientX < r.left + r.width / 2 ? -1 : 1); appui = e.pointerId; try { $('app').setPointerCapture(e.pointerId); } catch (x) { } } });
 addEventListener('pointerup', e => { if (e.pointerId === appui) relache(); });
 addEventListener('pointercancel', e => { if (e.pointerId === appui) { appui = null; J.charge = 0; SON.jauge(null); } });
 addEventListener('contextmenu', e => { if (!e.target.closest('input')) e.preventDefault(); });
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.key === 'Escape') return J.mode === 'pause' ? (J.mode = 'jeu', feuille(null)) : pause(); if (J.mode !== 'jeu') return; if (e.key === 'ArrowLeft') sens(-1); else if (e.key === 'ArrowRight') sens(1); else if (e.key === ' ') { e.preventDefault(); SON.init(); if (!e.repeat && !appui) appui = 'clavier'; } });
-addEventListener('keyup', e => { if (e.key === ' ' && appui === 'clavier') relache(); });
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.key === 'Escape') return J.mode === 'pause' ? (J.mode = 'jeu', feuille(null)) : pause(); if (J.mode !== 'jeu') return; const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); SON.init(); if (!e.repeat && !appui) { sens(d); appui = e.key; } } });
+addEventListener('keyup', e => { if (e.key === appui) relache(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (J.mode === 'jeu') { if (J.gagne) garde(); else pause(); } } }); addEventListener('pagehide', garde);
 
 function taille() { // plus petite mesure disponible : sur certains téléphones 100dvh dépasse l'écran visible
   const v = window.visualViewport, saisie = document.activeElement && document.activeElement.tagName === 'INPUT', h = Math.min(innerHeight, document.documentElement.clientHeight || 1e9, v && v.scale === 1 && !saisie ? v.height : 1e9), l = Math.min(innerWidth, Math.round(h * .62));
-  const A = $('app').style; A.height = h + 'px'; A.width = l + 'px'; const band = J.mode === 'menu' && 0 || Math.max(76, Math.min(104, h * .125)); A.setProperty('--band', band + 'px'); A.setProperty('--u', l / 180 + 'px');
-  H = Math.max(200, Math.min(440, Math.round((h - band) / (l / 180)))); const c = $('vue'); c.width = 180; c.height = H; P = { w: 180, h: H, c, g: c.getContext('2d') }; Object.setPrototypeOf(P, Px.prototype); }
+  const A = $('app').style; A.height = h + 'px'; A.width = l + 'px'; 
+  H = Math.max(200, Math.min(455, Math.round(h / (l / 180)))); const c = $('vue'); c.width = 180; c.height = H; P = { w: 180, h: H, c, g: c.getContext('2d') }; Object.setPrototypeOf(P, Px.prototype); }
 addEventListener('resize', taille); if (window.visualViewport) visualViewport.addEventListener('resize', taille);
 function boucle(ms) {
   requestAnimationFrame(boucle); image((ms - avant) / 1000 || 0); avant = ms; }
@@ -592,7 +586,7 @@ function image(dt) {
     $('alt').textContent = metres(J.s.y); if (J.gagne && Math.random() < dt * 40) J.grains.push({ x: 10 + Math.random() * 160, y: J.cam - 4, vx: 0, vy: 40, c: ['#ffcf4a', '#ff5c93', '#5ff2e2', '#8dff6a'][Math.random() * 4 | 0], vie: 4, t: 2, lent: 1 });
     if (toastT > 0 && (toastT -= dt) <= 0) $('toast').className = '';
   } else if (J.mode === 'menu') { // la caméra parcourt la montagne
-    const u = (J.t * 26) % 14600; J.cam = 44 - H - (u < 7300 ? Math.max(0, u - 60) : 14600 - u); }
+    const u = (J.t * 26) % 14600; J.cam = 58 - H - (u < 7300 ? Math.max(0, u - 60) : 14600 - u); }
   J.grains = J.grains.filter(p => { p.vie -= dt; p.x += p.vx * dt; p.y += p.vy * dt; if (!p.lent) p.vy += 220 * dt; return p.vie > 0; }); J.traine.forEach(p => p.a -= dt * 4); J.traine = J.traine.filter(p => p.a > 0);
   const cam = J.cam; if (secousse > 0) { secousse -= dt; J.cam += Math.sin(J.t * 90) * secousse * 9; } RENDU.image(P, J, H); J.cam = cam;
   const a = J.mode === 'jeu' ? Math.abs(J.M.souffle(J.s.y)) : 0; SON.vent(a); SON.ambiance(RENDU.OR[RENDU.rang(J.mode === 'menu' ? 0 : J.s.y)], J.mode !== 'pause');
