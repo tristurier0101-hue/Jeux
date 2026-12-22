@@ -377,25 +377,29 @@ const chord = a => a.forEach((f, i) => tone(f, .5, "triangle", .07, i * .09));
 /* ---------- Partie ---------- */
 let lv = 0, L, P, W, blocks, dug, order, done = 0, hero, view, hour, left, phase, tick = 0, pan = 0, hold = 0, holdT = 0, caret, sel = null, hist = [], pop = null, msgT = 0;
 const allSigns = () => cost(P) + cost(W);
-function say(t, s = 5) { $("msg").textContent = t; $("msg").style.opacity = t ? 1 : 0; msgT = s; }
+/* Guide du niveau : 10 s de jour à chaque matin. Un message ponctuel passe devant, puis le guide revient pour le temps qui lui reste. */
+const GUIDE = 10; let guideT = 0;
+const show = t => { if (t) $("msg").textContent = t; $("msg").style.opacity = t ? 1 : 0; };
+const guide = () => lv === 1 && save.rep ? "Trop large pour douze signes. Répète ce que tu écris avec ×." : L.intro;
+function say(t, s = 5) { show(t); msgT = s; }
 function keep() { save.txt[lv] = { p: P, w: W }; store(); }
 function load(i) {
   lv = i; L = parseLevel(LEVELS[i]);
   const t = JSON.parse(JSON.stringify(save.txt[i] || { p: [], w: [] })); P = t.p; W = t.w;
   hist = []; caret = { list: P, i: P.length }; sel = null; pop = null;
   $("name").textContent = (i + 1) + ". " + L.name;
-  dawn(true); draw2(); say(L.intro, 9);
+  dawn(true); draw2(); say("", 0); show(guide());
 }
 function dawn(first) {
   const b = build(L, P, W);
   blocks = new Set(); dug = new Set(); order = b.order; done = 0; view = { x: L.start[0], y: L.start[1] };
   hero = { x: L.start[0], y: L.start[1], face: 1 }; hour = 0; left = new Set(L.embers.map(String));
-  phase = "dawn"; tick = first ? -.2 : -.5; hold = 0; pan = 0;
+  phase = "dawn"; tick = first ? -.2 : -.5; hold = 0; pan = 0; guideT = GUIDE; if (msgT <= 0) show(guide());
 }
 function night(txt) {
   if (phase !== "day") return;
   phase = "night"; tick = 0; hold = 0; tone(196, .7, "sine", .09); tone(131, .9, "sine", .09, .15);
-  if (txt) say(txt, 4);
+  guideT = 0; say(txt || "", txt ? 3 : 0);
 }
 const doorOpen = () => left.size === 0 && frameOK(L, blocks, dug);
 function walk(dx) {
@@ -444,7 +448,7 @@ function win() {
     : early ? "C'est parfait : avec les signes que tu connais, on ne peut pas faire plus court." : "C'est le texte le plus court que je connaisse.";
   if (lv === 1 && save.best[0] > LEVELS[0].par) note += "</p><p>Tu sais maintenant répéter. Si tu veux, rejoue le niveau 1 : il passe en " + LEVELS[0].par + " signes au lieu de " + save.best[0] + ".";
   setTimeout(() => card(`<h2>${last ? "Le jour continue" : "Porte franchie"}</h2><p>Tu as construit ce monde avec <b>${sg}</b>.${old && old < n ? " Ton record : " + old + "." : ""}</p><p>${note}</p>${last ? "<p>Tu as franchi les douze portes. Il reste à chercher les textes les plus courts.</p>" : ""}`,
-    [...(n > goal ? [["Faire plus court", () => { dawn(true); }]] : []), last ? ["Choisir un niveau", menu, 1] : ["Niveau suivant", () => load(lv + 1), 1]]), 700);
+    [...(n > goal ? [["Faire plus court", () => { say("", 0); dawn(true); }]] : []), last ? ["Choisir un niveau", menu, 1] : ["Niveau suivant", () => load(lv + 1), 1]]), 700);
 }
 
 /* ---------- Fenêtres ---------- */
@@ -509,7 +513,7 @@ function settings() {
 function restart() {
   const had = P.length + W.length; if (had) snap();
   P = []; W = []; caret = { list: P, i: 0, root: "p" }; sel = null; pop = null; keep();
-  dawn(true); draw2(); say(had ? "Le carnet est vide. Annuler te rend ton texte." : L.intro, 6);
+  dawn(true); draw2(); if (had) say("Le carnet est vide. Annuler te rend ton texte.", 3); else { say("", 0); show(guide()); }
 }
 function menu() {
   hold = 0;
@@ -643,13 +647,14 @@ addEventListener("pointerup", () => drag = null);
 function coach() {
   if (lv !== 0 || save.best[0]) return;
   const c = build(L, P, W).cells, ok = [5, 6, 7, 8].every(x => c.some(q => q[0] === x && q[1] === 7));
+  if (ok || c.length) guideT = 0;
   if (ok) say("Le pont de demain est écrit. Touche Dormir.", 60);
   else if (c.length) say("Une flèche déplace la plume, un carré pose un bloc. Continue jusqu'à l'autre bord.", 60);
 }
 
 /* ---------- Commandes ---------- */
 for (const [id, d] of [["wl", -1], ["wr", 1]]) {
-  $(id).addEventListener("pointerdown", e => { e.preventDefault(); hold = d; holdT = .28; walk(d); if (lv === 0 && !save.best[0] && hero.x >= 4 && !P.length) say("Écris un bloc avec le carré : la plume attend au bord du ravin.", 60); });
+  $(id).addEventListener("pointerdown", e => { e.preventDefault(); hold = d; holdT = .28; walk(d); if (lv === 0 && !save.best[0] && hero.x >= 4 && !P.length) guideT = 0, say("Écris un bloc avec le carré : la plume attend au bord du ravin.", 60); });
   for (const v of ["pointerup", "pointerleave", "pointercancel"]) $(id).addEventListener(v, () => hold = 0);
   $(id).addEventListener("contextmenu", e => e.preventDefault());
 }
@@ -682,8 +687,9 @@ function frame(t) {
   const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; clock += dt; update(dt); if (VW) paint(); requestAnimationFrame(frame);
 }
 function update(dt) {
-  if (msgT > 0 && (msgT -= dt) <= 0) $("msg").style.opacity = 0;
+  if (msgT > 0 && (msgT -= dt) <= 0) show(guideT > 0 ? guide() : "");
   if ($("veil").classList.contains("on")) return;
+  if (phase === "day" && msgT <= 0 && guideT > 0 && (guideT -= dt) <= 0) show("");
   tick += dt;
   if (phase === "dawn") {
     const per = Math.min(.09, 1.4 / Math.max(1, order.length));
