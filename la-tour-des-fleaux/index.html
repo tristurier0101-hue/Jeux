@@ -427,6 +427,29 @@ const TT = {
     ] },
 };
 const ORDER = ['archer', 'glace', 'poison', 'canon', 'feu', 'mine', 'vent', 'eclair', 'mortier', 'sniper', 'totem', 'laser'];
+/* ---------- Niveaux 4, 5 et fusion : calculés à partir du niveau 3 ---------- */
+const LMAX = 4, LFUS = 5; // t.lvl : 0 à 4 = niveaux 1 à 5, 5 = tour fusionnée
+const UPG = {
+  cost: [1.8, 3], power: [2, 3.8, 10], // prix (× prix du niveau 3) et dégâts (× niveau 3) ; la fusion vaut plus que deux tours de niveau 5
+  mul: { dmg: 'power', dps: 'power', burn: 'power', poison: 'power', napalm: 'power', clusterDmg: 'power', explode: 'power', income: [1.6, 2.4, 6], intMax: [1.6, 2.4, 6], ap: [1.5, 2, 3], every: [0.92, 0.85, 0.75] },
+  add: { range: [0.2, 0.4, 0.7], splash: [0.1, 0.2, 0.4], slow: [0.05, 0.1, 0.15], freeze: [0.05, 0.1, 0.15], stun: [0.1, 0.2, 0.3], brittle: [0.1, 0.2, 0.4], pvuln: [0.05, 0.1, 0.2], mark: [0.1, 0.2, 0.4],
+    shred: [1, 2, 3], chain: [1, 2, 4], beams: [0, 1, 2], pierceLine: [1, 2, 4], cluster: [0, 1, 2], stacks: [1, 2, 3], max: [3, 6, 10], push: [0.5, 1, 1.5], interest: [0.01, 0.02, 0.03], bounty: [0.1, 0.2, 0.35],
+    bDmg: [0.15, 0.3, 0.6], bRate: [0.07, 0.15, 0.3], bRange: [0.05, 0.1, 0.2], rampMax: [0, 0.5, 1], crit: [0.05, 0.1, 0.2], critX: [0, 0.5, 1] },
+};
+for (const D of Object.values(TT)) for (const b of D.br) {
+  const L3 = b.lv[1];
+  for (let i = 0; i < 3; i++) {
+    const o = {};
+    for (const [k, v] of Object.entries(L3)) {
+      const m = UPG.mul[k] === 'power' ? UPG.power : UPG.mul[k], a = UPG.add[k];
+      if (typeof v !== 'number' || (!m && !a) || (k === 'chain' && v === 1)) o[k] = v; // l'éclair unique de « Surcharge » reste unique
+      else if (m) { const w = v * m[i]; o[k] = k === 'every' ? Math.round(w * 10) / 10 : w >= 100 ? Math.round(w / 5) * 5 : Math.round(w); }
+      else o[k] = Math.round((v + a[i]) * 100) / 100;
+    }
+    b.lv.push(o);
+  }
+  for (const k of UPG.cost) b.cost.push(Math.round(b.cost[1] * k / 10) * 10);
+}
 const MODES = ['premier', 'fort', 'proche', 'dernier'];
 const MODE_TXT = { premier: 'Le 1er', fort: 'Le + fort', proche: 'Le + proche', dernier: 'Le dernier' };
 const statOf = (type, lvl, br) => lvl === 0 ? TT[type].base : TT[type].br[br].lv[lvl - 1];
@@ -867,7 +890,10 @@ function setLang(l) { SET.lang = l; saveSet(); TRC.clear(); document.title = tr(
     'Les chiffres suivent la vague et la carte choisies (+ et −). L\'armure ne réduit que les dégâts physiques (flèches, boulets) ; au moins 30 % passent toujours.':
       'Numbers follow the chosen wave and map (+ and −). Armor only reduces physical damage (arrows, cannonballs); at least 30% always gets through.',
     'Évolution : toutes les 10 vagues (11, 21, 31), +20 % de PV et +1 d\'armure (casque, armure, puis élite).': 'Evolution: every 10 waves (11, 21, 31), +20% health and +1 armor (helmet, armor, then elite).',
-    'Au niveau 2, on choisit une voie parmi 3 (définitif) ; le niveau 3 la renforce.': 'At level 2, you pick one of 3 paths (permanent); level 3 makes it stronger.',
+    'La voie se choisit au niveau 2 et reste définitive.': 'You pick the path at level 2, and it is permanent.',
+    'Deux tours de niveau 5 identiques (même voie) fusionnent en une seule et libèrent une place.': 'Two identical level 5 towers (same path) merge into one and free up a spot.',
+    'Fusion': 'Merge', 'Fusion\n2 tours niv. 5': 'Merge\n2 lv. 5 towers', 'Fusion !': 'Merged!', 'Fusion · jeu en pause': 'Merge · game paused', 'Garder': 'Keep', 'Retirer': 'Remove', '✕ Annuler': '✕ Cancel',
+    'Touche la tour à retirer : elle rejoint la tour à garder et sa place se libère.': 'Tap the tower to remove: it joins the tower you keep and frees up its spot.',
     // capacités des monstres (bestiaire)
     'Le monstre de base : ni rapide, ni solide, mais il arrive en nombre.': 'The basic monster: neither fast nor tough, but it comes in numbers.',
     'Presque 2 fois plus rapide qu\'un gobelin, mais fragile. Il arrive en meute serrée.': 'Almost twice as fast as a goblin, but fragile. It comes in tight packs.',
@@ -941,7 +967,7 @@ function setLang(l) { SET.lang = l; saveSet(); TRC.clear(); document.title = tr(
     [/^Niv\. (\d+) \(\+(\d+) or\) : /, 'Lv. $1 (+$2 gold): '],
     [/^Construire\n💰/, 'Build\n💰'], [/^Pas assez\nd'or \((\d+)\)$/, 'Not enough\ngold ($1)'], [/^Vendre\n\+(\d+) or$/, 'Sell\n+$1 gold'],
     [/^Rapporte (\d+) or à chaque fin de vague$/, 'Earns $1 gold at the end of every wave'],
-    [/^Coût total : (\d+) or$/, 'Total cost: $1 gold'], [/^💰 (\d+) or$/, '💰 $1 gold'], [/^(\d+) or$/, '$1 gold'],
+    [/^Coût total au niveau 5 : (\d+) or$/, 'Total cost at level 5: $1 gold'], [/^Fusion : /, 'Merge: '], [/^Tour fusionnée : /, 'Merged tower: '], [/^Tour fusionnée/, 'Merged tower'], [/^💰 (\d+) or$/, '💰 $1 gold'], [/^(\d+) or$/, '$1 gold'],
     [/^Apparaît à la vague (\d+)(.*)$/, (m, w, r) => 'Appears at wave ' + w + (r === ', puis une vague sur 2' ? ', then every other wave' : r === ', puis rarement' ? ', then rarely' : r)],
     [/^Naît d'un slime \(dès la vague (\d+)\)$/, 'Born from a slime (from wave $1)'],
     [/^Boss des vagues (.+)$/, 'Boss of waves $1'],
@@ -1045,7 +1071,7 @@ function continueGame() {
   if (s) restore(s); else newGame(menuMap);
 }
 function startNew(mapId) { askFullscreen(); clearSave(); newGame(mapId); }
-function quitToMenu() { if (G.vs) { leaveVersus(); return; } saveGame(); G.sel = null; menuMap = G.map; screen = 'title'; menuPage = 'levels'; menuConfirm = false; }
+function quitToMenu() { if (G.vs) { leaveVersus(); return; } saveGame(); G.sel = null; G.fuse = null; menuMap = G.map; screen = 'title'; menuPage = 'levels'; menuConfirm = false; }
 window.addEventListener('pagehide', () => { if (G && !G.over) saveGame(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G && !G.over) saveGame(); });
 
@@ -1367,11 +1393,11 @@ function build(c, r, type) {
   return true;
 }
 function upCost(t, br) {
-  if (t.lvl >= 2) return 0;
+  if (t.lvl >= LMAX) return 0;
   return TT[t.type].br[t.lvl === 0 ? br : t.br].cost[t.lvl];
 }
 function upgrade(t, br) {
-  if (t.lvl >= 2) return;
+  if (t.lvl >= LMAX) return;
   if (t.lvl === 0 && (br == null || br < 0)) return;
   const cost = upCost(t, br);
   if (G.gold < cost) return;
@@ -1380,6 +1406,21 @@ function upgrade(t, br) {
   t.lvl++; t.tgts = []; t.ramp = 1; G.pickBr = -1;
   G.fx.push({ kind: 'ring', x: t.x, y: t.y, r0: 0.3, r1: 0.9, t: 0, life: 0.4, col: '#ffd84a' });
   burst(t.x, t.y, '#ffd84a', 12); sfx('upgrade');
+}
+// Fusion : deux tours de niveau 5, même type et même spécialisation. t reste en place, o disparaît et libère sa place.
+const fuseMates = t => t && t.lvl === LMAX ? G.towers.filter(o => o !== t && o.lvl === LMAX && o.type === t.type && o.br === t.br) : [];
+function startFuse(t) { if (fuseMates(t).length) { G.sel = t; G.fuse = t; G.dragging = false; } } // G.fuse met le jeu en pause
+function endFuse() { G.fuse = null; }
+function fuse(t, o) {
+  if (!fuseMates(t).includes(o)) return false;
+  G.towers = G.towers.filter(q => q !== o); G.occ.delete(o.c + ',' + o.r);
+  t.lvl = LFUS; t.invested += o.invested; t.dmgDone += o.dmgDone; t.tgts = []; t.ramp = 1; t.stoneT = 0;
+  G.fuse = null;
+  burst(o.x, o.y, '#ffd84a', 16);
+  G.fx.push({ kind: 'beam', x: o.x, y: o.y, x2: t.x, y2: t.y, t: 0, life: 0.5, col: '#ffe36b' });
+  for (const [r1, life, col] of [[1.1, 0.5, '#ffd84a'], [1.7, 0.8, '#ff3b5b']]) G.fx.push({ kind: 'ring', x: t.x, y: t.y, r0: 0.3, r1, t: 0, life, col });
+  burst(t.x, t.y, '#ffffff', 22); addText(t.x, t.y - 0.6, 'Fusion !', '#ffe36b', 1.4, 0.45); sfx('upgrade');
+  return true;
 }
 function sell(t) {
   const v = Math.floor(t.invested * CFG.sellRate);
@@ -1676,7 +1717,7 @@ let last = performance.now(), acc = 0;
 const DT = 1 / 60;
 function frame(now) {
   const real = Math.min(0.1, (now - last) / 1000); last = now;
-  if (screen === 'play' && !G.paused) {
+  if (screen === 'play' && !G.paused && !G.fuse) {
     acc += real * G.speed;
     let n = 0;
     while (acc >= DT && n < 12 && screen === 'play') { if (VS) vsStep(DT); else step(DT); acc -= DT; n++; }
@@ -2054,7 +2095,7 @@ function drawAmbient(under) {
     // ronds dans l'eau du marais
     if (AMB.ponds) for (const [x, y, r] of AMB.ponds) { const k = (((t * 0.5 + x * 7.3 + y) % 2) + 2) % 2 / 2, [sx, sy] = S(x, y); ctx.strokeStyle = 'rgba(220,250,255,' + (0.5 * (1 - k)) + ')'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(sx, sy, r * T * k * 0.8, r * T * k * 0.45, 0, 0, TAU); ctx.stroke(); }
     waterAnim(t);
-    critUpdate(G && G.paused ? 0 : dt * (G ? G.speed || 1 : 1)); critDraw(false);
+    critUpdate(G && (G.paused || G.fuse) ? 0 : dt * (G ? G.speed || 1 : 1)); critDraw(false);
     // décor de la carte
     MAP.decor.forEach(([x, y, em], i) => { const k = DECOR_KIND[em]; const [sx, sy] = S(x + 0.5, y + 0.5); if (k) drawDecorItem(ctx, k, sx, sy, T, t, i * 1.7); else { ctx.font = efont(T * 0.72); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(em, sx, sy); } });
     ctx.restore(); return;
@@ -2273,7 +2314,7 @@ function napSprites() {
   gr.addColorStop(0, 'rgba(255,170,60,0.9)'); gr.addColorStop(0.5, 'rgba(255,90,20,0.35)'); gr.addColorStop(1, 'rgba(255,60,0,0)'); h.fillStyle = gr; h.fillRect(0, 0, 64, 64); NAP.glow = c;
 }
 function drawNapalmZones(zones, T) {
-  const now = performance.now() / 1000; NAP.dt = G.paused ? 0 : Math.min(0.05, now - (NAP.last || now)) * (G.speed || 1); NAP.last = now;
+  const now = performance.now() / 1000; NAP.dt = G.paused || G.fuse ? 0 : Math.min(0.05, now - (NAP.last || now)) * (G.speed || 1); NAP.last = now;
   if (!zones.length) return; if (!NAP.flame) napSprites();
   const flames = [];
   for (const z of zones) {
@@ -2601,28 +2642,220 @@ const TOW4 = (() => {
     merlon(e, 0); merlon(0, e); merlon(e, e);
     return { topY: sy + size * 0.14 - (Hh + 0.17) * s };
   }
-  const cache = new Map(), NY = 32, NF = 8;
+  const cache = new Map(), NY = 32, NF = 8, MAXPX = 24e6; let px = 0; // 24 Mpx = 96 Mo au plus
+  const ANIMF = { feu: 1, eclair: 1, vent: 1, totem: 1, glace: 1, laser: 1 }; // tours fusionnées animées
   function draw(type, lvl, br, sx, sy, size, ang, sel, glow, time) {
-    let yaw = 0.6;
+    const up = lvl >= 3; if (up) size *= lvl === 3 ? 1 : 0.94; // même emprise au sol que les tours classiques
+    let yaw = up ? 0.05 : 0.6;
     if (AIM[type] && ang != null) { const [ax, ay] = L.trans ? [Math.sin(ang), Math.cos(ang)] : [Math.cos(ang), Math.sin(ang)]; yaw = Math.atan2(2 * ay - ax / 0.866, ax / 0.866 + 2 * ay); }
-    const yi = AIM[type] ? ((Math.round(yaw / TAU * NY) % NY) + NY) % NY : 0, fr = ANIM[type] ? Math.floor((time || 0) * NF) % NF : 0;
+    const yi = AIM[type] ? ((Math.round(yaw / TAU * NY) % NY) + NY) % NY : 0, fr = (lvl === 5 ? ANIMF : ANIM)[type] ? Math.floor((time || 0) * NF) % NF : 0;
     const sz = Math.round(size * DPR), key = type + '|' + lvl + '|' + yi + '|' + fr + '|' + sz;
     let it = cache.get(key);
     if (!it) {
-      if (cache.size > 700) cache.clear();
-      const Wc = Math.ceil(sz * 1.5), Hc = Math.ceil(sz * 2.0), ox = Wc / 2, oy = Math.round(sz * 1.35);
+      const Wc = Math.ceil(sz * (up ? 1.9 : 1.5)), Hc = Math.ceil(sz * (up ? 2.75 : 2.0)), ox = Wc / 2, oy = Math.round(sz * (up ? 2.1 : 1.35));
+      px += Wc * Hc; for (const [k, o] of cache) { if (px <= MAXPX) break; px -= o.cv.width * o.cv.height; cache.delete(k); }
       const cv2 = document.createElement('canvas'); cv2.width = Wc; cv2.height = Hc; const g = cv2.getContext('2d');
-      const r = body(g, type, lvl, ox, oy, sz, yi / NY * TAU, fr / NF);
+      const r = (up ? TOWX.body : body)(g, type, lvl, ox, oy, sz, yi / NY * TAU, fr / NF);
       it = { cv: cv2, ox, oy, topY: (r.topY - oy) / DPR }; cache.set(key, it);
     }
     if (sel) { ctx.strokeStyle = '#ffe36b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(sx, sy + size * 0.16, size * 0.62, size * 0.36, 0, 0, TAU); ctx.stroke(); }
     ctx.drawImage(it.cv, sx - it.ox / DPR, sy - it.oy / DPR, it.cv.width / DPR, it.cv.height / DPR);
     // bulle de l'arme + niveaux
     glyphBubble(ctx, type, sx + size * 0.42, sy + it.topY - size * 0.02, Math.max(7, size * 0.24), time);
-    for (let i = 0; i <= lvl; i++) { ctx.fillStyle = '#ffd84a'; ctx.strokeStyle = '#3a2a00'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(sx - size * 0.2 + i * size * 0.2, sy + size * 0.6, Math.max(2, size * 0.07), 0, TAU); ctx.fill(); ctx.stroke(); }
+    if (lvl === 5) TOWX.badge(ctx, sx, sy + size * 0.66, Math.max(4, size * 0.15));
+    else for (let i = 0; i <= lvl; i++) { ctx.fillStyle = '#ffd84a'; ctx.strokeStyle = '#3a2a00'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(sx - size * (up ? lvl * 0.09 : 0.2) + i * size * (up ? 0.18 : 0.2), sy + size * 0.6, Math.max(2, size * 0.07), 0, TAU); ctx.fill(); ctx.stroke(); }
     if (glow) { ctx.fillStyle = '#3fd15a'; ctx.beginPath(); ctx.moveTo(sx - size * 0.45, sy + it.topY - size * 0.12); ctx.lineTo(sx - size * 0.33, sy + it.topY + size * 0.02); ctx.lineTo(sx - size * 0.57, sy + it.topY + size * 0.02); ctx.closePath(); ctx.fill(); }
   }
-  return { draw, clear: () => cache.clear() };
+  return { draw, clear: () => { cache.clear(); px = 0; } };
+})();
+
+// Tours améliorées : niveau 4 (lvl 3), niveau 5 (lvl 4), tour fusionnée (lvl 5) avec une arme propre à chaque type
+const TOWX = (() => {
+  const T2 = Math.PI * 2, C = 0.866;
+  const GLOW = { archer: '#ffd76a', canon: '#ff8a2f', glace: '#8fe6ff', feu: '#ff6a1f', poison: '#8dff5a', eclair: '#c9a6ff', vent: '#a8fff0', mine: '#ffe36b', mortier: '#ff5a3a', sniper: '#ff3b5b', totem: '#ff8af0', laser: '#7ff6ff' };
+  const GOLD = '#e8b32e', GOLD2 = '#ffd84a', STEEL = '#b8c2cc', DARK = '#23262c', WOOD = '#8b5a2b', NIGHT = '#2a2540', IRON = '#4a4f58';
+  const PAL = {
+    3: { r: '#46506a', l: '#6b7896', top: '#8a96b4', joint: 'rgba(15,20,40,0.55)', trim: GOLD2, mr: '#46506a', ml: '#76849f', mt: '#a9b6d0' },
+    4: { r: '#231d33', l: '#3f3657', top: '#584c78', joint: 'rgba(0,0,0,0.6)', trim: GOLD2, mr: '#a87a14', ml: '#e8b32e', mt: '#ffe889' },
+  };
+  const mix = (a, b, k) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), A = p(a), B = p(b); return '#' + A.map((x, i) => Math.round(x + (B[i] - x) * k).toString(16).padStart(2, '0')).join(''); };
+  // ---- primitives (mêmes conventions que ISO3 : x avant, y côté, z haut)
+  const sub = (a, b) => a.map((x, i) => x - b[i]), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const norm = a => { const n = Math.hypot(...a) || 1; return a.map(x => x / n); };
+  function prism(p0, p1, r0, r1, n, col, o = {}) {
+    const a = norm(sub(p1, p0)), b = norm(cross(a, Math.abs(a[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])), c = cross(a, b), rot = o.rot || 0, faces = [];
+    const ring = (p, r) => Array.from({ length: n }, (_, i) => { const t = rot + i / n * T2; return p.map((x, k) => x + (b[k] * Math.cos(t) + c[k] * Math.sin(t)) * r); });
+    const R0 = r0 > 0 ? ring(p0, r0) : null, R1 = r1 > 0 ? ring(p1, r1) : null;
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; faces.push({ pts: R0 && R1 ? [R0[i], R0[j], R1[j], R1[i]] : R0 ? [R0[i], R0[j], p1] : [p0, R1[j], R1[i]], col }); }
+    if (R0) faces.push({ pts: R0.slice().reverse(), col }); if (R1) faces.push({ pts: R1, col: o.top || col });
+    return { faces, glow: o.glow };
+  }
+  const cyl = (p0, p1, r, col, o) => prism(p0, p1, r, r, (o && o.n) || 12, col, o);
+  const box = (x, y, z, lx, ly, lz, col, o) => prism([x - lx / 2, y, z + lz / 2], [x + lx / 2, y, z + lz / 2], 1, 1, 4, col, o) && (() => { const X = [x - lx / 2, x + lx / 2], Y = [y - ly / 2, y + ly / 2], Z = [z, z + lz], q = (a, b, c) => [X[a], Y[b], Z[c]]; const c2 = (o && o.top) || col;
+    return { faces: [{ pts: [q(0,0,1), q(1,0,1), q(1,1,1), q(0,1,1)], col: c2 }, { pts: [q(1,0,0), q(1,1,0), q(1,1,1), q(1,0,1)], col }, { pts: [q(0,0,0), q(0,0,1), q(0,1,1), q(0,1,0)], col }, { pts: [q(0,1,0), q(0,1,1), q(1,1,1), q(1,1,0)], col }, { pts: [q(0,0,0), q(1,0,0), q(1,0,1), q(0,0,1)], col }], glow: o && o.glow }; })();
+  const sph = (p, r, col, o) => ({ sphere: true, p, r, col, glow: o && o.glow, hi: o && o.hi });
+  const line = (p0, p1, col, w) => ({ line: true, p0, p1, col, w });
+  const gem = (x, y, z, r, h, col, gl, n) => [prism([x, y, z - h * 0.45], [x, y, z], 0, r, n || 6, mix(col, '#000000', 0.12), { glow: gl }), prism([x, y, z], [x, y, z + h * 0.55], r, 0, n || 6, mix(col, '#ffffff', 0.35))];
+  const ringPts = (r, z, col, w, n = 20, t0 = 0, span = T2) => Array.from({ length: n }, (_, i) => { const a = t0 + i / n * span, b = t0 + (i + 1) / n * span; return line([Math.cos(a) * r, Math.sin(a) * r, z], [Math.cos(b) * r, Math.sin(b) * r, z], col, w); });
+
+  // ---- les 12 armes fusionnées, une silhouette nouvelle par type
+  function mega(type, t) {
+    const P = [], G = GLOW[type]; let a;
+    switch (type) {
+      case 'archer': // grande baliste à trois traits
+        P.push(cyl([0, 0, 0], [0, 0, 0.3], 0.26, NIGHT, { n: 8 }), box(0.05, 0, 0.3, 1.45, 0.34, 0.14, '#7a2a2a', { top: '#a33a34' }));
+        for (const [z, w] of [[0.46, 0.95], [0.68, 0.7]]) for (const s of [-1, 1]) {
+          P.push(prism([0.6, 0, z], [0.42, s * w * 0.6, z + 0.03], 0.075, 0.06, 6, GOLD), prism([0.42, s * w * 0.6, z + 0.03], [0.08, s * w, z + 0.05], 0.06, 0.02, 6, GOLD2), line([0.08, s * w, z + 0.05], [-0.5, 0, z + 0.04], '#fff6d8', 0.03));
+        }
+        for (const [y, z] of [[-0.13, 0.52], [0.13, 0.52], [0, 0.76]]) P.push(cyl([-0.45, y, z], [0.8, y, z], 0.035, '#f3e6bd', { n: 6 }), prism([0.8, y, z], [1.12, y, z], 0.1, 0, 4, G, { glow: G }));
+        break;
+      case 'canon': // double canon du dragon
+        P.push(box(-0.05, 0, 0, 0.85, 0.95, 0.16, NIGHT));
+        for (const s of [-1, 1]) { P.push(cyl([-0.05, s * 0.5, 0.24], [-0.05, s * 0.6, 0.24], 0.24, GOLD, { n: 12 }));
+          P.push(sph([-0.5, s * 0.24, 0.46], 0.24, '#343a48'), cyl([-0.48, s * 0.24, 0.46], [0.85, s * 0.24, 0.6], 0.21, '#343a48', { n: 14 }));
+          for (const x of [-0.25, 0.15, 0.5]) P.push(cyl([x, s * 0.24, 0.46 + (x + 0.48) * 0.105], [x + 0.09, s * 0.24, 0.47 + (x + 0.48) * 0.105], 0.245, GOLD2, { n: 14 }));
+          P.push(prism([0.82, s * 0.24, 0.597], [1.02, s * 0.24, 0.618], 0.23, 0.29, 14, GOLD, { top: '#3a1206' }), cyl([1.0, s * 0.24, 0.62], [1.035, s * 0.24, 0.622], 0.18, G, { n: 12, top: '#fff0b0', glow: G })); }
+        break;
+      case 'glace': // couronne de glace
+        P.push(cyl([0, 0, 0], [0, 0, 0.14], 0.62, '#3d6da8', { n: 8, top: '#a5dcff' }));
+        for (let i = 0; i < 7; i++) { a = i / 7 * T2 + 0.3; const c = Math.cos(a), s = Math.sin(a), h = 0.55 + (i % 2) * 0.22; P.push(prism([c * 0.46, s * 0.46, 0.1], [c * 0.62, s * 0.62, h * 0.7], 0.08, 0.13, 6, '#7cc4f5'), prism([c * 0.62, s * 0.62, h * 0.7], [c * 0.76, s * 0.76, h * 1.25], 0.13, 0, 6, '#dff6ff')); }
+        P.push(...gem(0, 0, 0.98 + 0.05 * Math.sin(t * T2), 0.3, 1.45, '#8fdcff', G));
+        break;
+      case 'poison': // alambic : grand chaudron et fioles
+        P.push(cyl([0, 0, 0], [0, 0, 0.14], 0.5, GOLD, { n: 8 }), prism([0, 0, 0.12], [0, 0, 0.62], 0.4, 0.58, 14, '#33283f'), cyl([0, 0, 0.6], [0, 0, 0.7], 0.6, GOLD2, { n: 14 }), cyl([0, 0, 0.7], [0, 0, 0.72], 0.5, '#5ad62a', { n: 14, top: '#8dff5a', glow: G }));
+        for (const b of [0, 2.1, 4.2]) { const c = Math.cos(b), s = Math.sin(b); P.push(cyl([c * 0.5, s * 0.5, 0.42], [c * 0.86, s * 0.86, 0.55], 0.09, GOLD, { n: 8 }), sph([c * 0.95, s * 0.95, 0.6], 0.15, '#6fe03a', { glow: G, hi: '#f2ffd8' })); }
+        for (const [x, y, z, r] of [[-0.18, -0.12, 0.8, 0.17], [0.16, 0.1, 0.84, 0.14], [0.02, -0.02, 1.08, 0.12], [-0.05, 0.12, 1.32, 0.07]]) P.push(sph([x, y, z + 0.04 * Math.sin(t * T2 + r * 40)], r, '#8dff5a', { hi: '#ffffff', glow: '#5ad62a' }));
+        break;
+      case 'feu': // volcan
+        P.push(prism([0, 0, 0], [0, 0, 0.62], 0.72, 0.34, 9, '#3a2430', { top: '#ffb52f' }));
+        for (const b of [0.1, 0.8, 1.5, 2.6, 5.3]) { const c = Math.cos(b), s = Math.sin(b); P.push(prism([c * 0.36, s * 0.36, 0.62], [c * 0.75, s * 0.75, 0.04], 0.07, 0.035, 5, '#ff7a1f', { glow: G })); }
+        for (let i = 0; i < 6; i++) { a = i / 6 * T2 + 0.4; const h = 0.62 + 0.14 * Math.sin(t * T2 + i * 2); P.push(prism([Math.cos(a) * 0.2, Math.sin(a) * 0.2, 0.6], [Math.cos(a) * 0.32, Math.sin(a) * 0.32, 0.6 + h], 0.17, 0, 7, i % 2 ? '#ffb52f' : '#ff5a1f', { glow: '#ff7a1f' })); }
+        P.push(prism([0, 0, 0.6], [0, 0, 1.62 + 0.08 * Math.sin(t * T2)], 0.24, 0, 7, '#ffd23f', { glow: '#ff8a2f' }));
+        break;
+      case 'eclair': // réacteur à foudre : trois bobines et un orbe
+        P.push(cyl([0, 0, 0], [0, 0, 0.12], 0.68, '#3a2a62', { n: 10, top: '#5a45a0' }));
+        for (let i = 0; i < 3; i++) { a = i / 3 * T2 + 0.26; const c = Math.cos(a) * 0.56, s = Math.sin(a) * 0.56; P.push(cyl([c, s, 0.1], [c, s, 0.72], 0.07, '#b8732f', { n: 8 })); for (const z of [0.2, 0.38, 0.56]) P.push(cyl([c, s, z], [c, s, z + 0.07], 0.17, GOLD, { n: 12 })); P.push(sph([c, s, 0.8], 0.13, '#b89aff', { glow: G, hi: '#ffffff' })); 
+          let q = [c, s, 0.82]; for (let k = 1; k <= 4; k++) { const f = k / 4, n = [c * (1 - f) + (k < 4 ? 0.1 * Math.sin(i * 9 + k * 7 + t * 40) : 0), s * (1 - f) + (k < 4 ? 0.1 * Math.cos(i * 5 + k * 5 + t * 40) : 0), 0.82 + 0.33 * f]; P.push(line(q, n, '#ffffff', 0.045)); q = n; } }
+        P.push(sph([0, 0, 1.18], 0.34, '#8a5cff', { glow: G, hi: '#ffffff' }));
+        break;
+      case 'vent': // double rotor
+        P.push(cyl([0, 0, 0], [0, 0, 0.12], 0.5, GOLD, { n: 10 }), cyl([0, 0, 0], [0, 0, 1.1], 0.1, '#e9f4f4', { n: 8 }));
+        for (const [z, R, d, n] of [[0.45, 1.05, 1, 4], [0.95, 0.75, -1, 4]]) for (let i = 0; i < n; i++) { a = i / n * T2 + d * t * T2 / n + z; const c = Math.cos(a), s = Math.sin(a), f = [[0, 0, z], [c * R - s * 0.26, s * R + c * 0.26, z + 0.08], [c * R, s * R, z + 0.02], [c * 0.35 + s * 0.08, s * 0.35 - c * 0.08, z - 0.02]]; P.push({ faces: [{ pts: f, col: z > 0.7 ? '#e8fffa' : '#8fe0d2' }, { pts: f.slice().reverse(), col: '#5fb3a6' }] }); }
+        P.push(...ringPts(1.08, 0.5, '#d8fff8', 0.035, 14, 0, T2 * 0.6), ...ringPts(0.8, 1.0, '#ffffff', 0.035, 12, 2, T2 * 0.6), sph([0, 0, 1.2], 0.17, '#7fe8dc', { glow: G, hi: '#ffffff' }));
+        break;
+      case 'mine': // trésor royal
+        P.push(box(0, 0, 0, 1.1, 0.8, 0.42, '#6b2430', { top: '#3a1016' }));
+        for (const x of [-0.42, 0, 0.42]) P.push(box(x, 0.4, 0, 0.1, 0.05, 0.46, GOLD2)); for (const y of [-0.3, 0.3]) P.push(box(0.56, y, 0, 0.05, 0.1, 0.46, GOLD2));
+        for (let i = 0; i < 22; i++) { a = i * 2.4; const r = 0.42 * Math.sqrt(i / 22); P.push(sph([Math.cos(a) * r * 1.15, Math.sin(a) * r * 0.85, 0.46 + (0.42 - r) * 0.85], 0.12, '#f1c232', { hi: '#fff6b0' })); }
+        P.push(...gem(0.3, 0.12, 0.72, 0.1, 0.3, '#ff3b5b', '#ff3b5b'), ...gem(-0.28, 0.2, 0.7, 0.1, 0.3, '#3fb8ff', '#3fb8ff'));
+        P.push(cyl([0, 0, 1.0], [0, 0, 1.14], 0.24, GOLD2, { n: 10, glow: G })); for (let i = 0; i < 5; i++) { a = i / 5 * T2 + 0.3; P.push(prism([Math.cos(a) * 0.21, Math.sin(a) * 0.21, 1.14], [Math.cos(a) * 0.27, Math.sin(a) * 0.27, 1.38], 0.08, 0, 4, GOLD2), sph([Math.cos(a) * 0.27, Math.sin(a) * 0.27, 1.4], 0.04, '#ff3b5b')); }
+        break;
+      case 'mortier': // batterie de trois mortiers
+        P.push(cyl([0, 0, 0], [0, 0, 0.2], 0.72, '#4a2a22', { n: 8, top: '#6b4030' }), cyl([0, 0, 0.13], [0, 0, 0.2], 0.75, GOLD, { n: 8 }));
+        for (const [y, x] of [[-0.42, -0.08], [0.42, -0.08], [0, 0.1]]) { P.push(prism([x - 0.15, y, 0.18], [x + 0.25, y, 1.02], 0.24, 0.27, 12, '#3a3d46', { top: '#3a1206' }), cyl([x + 0.03, y, 0.56], [x + 0.07, y, 0.64], 0.285, GOLD2, { n: 12 }), cyl([x + 0.22, y, 0.96], [x + 0.26, y, 1.04], 0.3, GOLD, { n: 12 }), cyl([x + 0.26, y, 1.04], [x + 0.27, y, 1.06], 0.2, G, { n: 12, top: '#ffd08a', glow: G })); }
+        break;
+      case 'sniper': // canon à rail
+        for (const b of [Math.PI, 2, -2]) P.push(cyl([0, 0, 0.5], [Math.cos(b) * 0.6, Math.sin(b) * 0.6, 0], 0.05, GOLD, { n: 6 }));
+        P.push(sph([0, 0, 0.5], 0.17, NIGHT), box(-0.4, 0, 0.42, 0.75, 0.26, 0.28, '#7a1f2c', { top: '#b5303f' }));
+        for (const s of [-1, 1]) P.push(box(0.65, s * 0.11, 0.48, 1.45, 0.07, 0.17, '#343a48', { top: STEEL }));
+        P.push(cyl([-0.05, 0, 0.56], [1.42, 0, 0.56], 0.05, G, { n: 8, glow: G }));
+        for (const x of [0.2, 0.65, 1.1]) P.push(box(x, 0, 0.44, 0.09, 0.34, 0.26, GOLD2));
+        P.push(cyl([-0.4, 0, 0.86], [0.2, 0, 0.86], 0.12, '#15171b', { n: 12, top: '#9fe0ff' }), cyl([0.14, 0, 0.86], [0.2, 0, 0.86], 0.15, GOLD, { n: 12, top: '#9fe0ff' }), sph([1.48, 0, 0.56], 0.09, '#ff6b80', { glow: G, hi: '#ffffff' }));
+        break;
+      case 'totem': // grand tambour de guerre
+        for (const s of [-1, 1]) P.push(cyl([-0.05 * s, s * 0.62, 0], [-0.05 * s, s * 0.62, 0.42], 0.24, '#8a2a7a', { n: 12, top: '#f6e8c8' }), cyl([-0.05 * s, s * 0.62, 0.36], [-0.05 * s, s * 0.62, 0.43], 0.26, GOLD, { n: 12, top: '#f6e8c8' }));
+        P.push(cyl([0, 0, 0], [0, 0, 0.78], 0.46, '#c22a3a', { n: 16 })); for (const z of [0.02, 0.36, 0.7]) P.push(cyl([0, 0, z], [0, 0, z + 0.09], 0.49, GOLD2, { n: 16, top: '#fff0d0' }));
+        P.push(...ringPts(0.32, 0.81, G, 0.05, 16));
+        for (const s of [-1, 1]) { const k = 0.1 * Math.sin(t * T2) * s; P.push(cyl([-0.35, s * 0.45, 1.4], [0.02, s * 0.13, 0.9 + k], 0.04, WOOD, { n: 6 }), sph([0.02, s * 0.13, 0.9 + k], 0.1, '#ff8af0', { glow: G, hi: '#ffffff' })); }
+        break;
+      case 'laser': // grand prisme flottant
+        P.push(cyl([0, 0, 0], [0, 0, 0.16], 0.6, '#1f5a66', { n: 8, top: '#3fb0b8' }), cyl([0, 0, 0.16], [0, 0, 0.24], 0.4, GOLD, { n: 8 }));
+        P.push(...gem(0, 0, 0.95, 0.4, 1.35, '#4fe6f2', G, 4));
+        for (let i = 0; i < 3; i++) { a = i / 3 * T2 + 0.4 + t * T2 / 3; const c = Math.cos(a) * 0.72, s = Math.sin(a) * 0.72; P.push(...gem(c, s, 0.85, 0.1, 0.42, ['#ff6bd0', '#ffe36b', '#8dff5a'][i], ['#ff6bd0', '#ffe36b', '#8dff5a'][i], 4)); }
+        P.push(...ringPts(0.72, 0.85, '#ffffff', 0.025, 24));
+        break;
+    }
+    return P;
+  }
+  // arme normale recolorée selon le palier
+  const RE = { 3: { '#4a4f58': '#33436e', '#23262c': '#e8b32e', '#8b5a2b': '#37507e', '#6b4421': '#2a3a60', '#5a4a2a': '#33436e', '#3c3a34': '#2f3c60' }, 4: { '#4a4f58': '#e8b32e', '#23262c': '#e8b32e', '#8b5a2b': '#5a3a8a', '#6b4421': '#3f2a66', '#5a4a2a': '#3f2a66', '#3c3a34': '#d9a425', '#2a2d33': '#e8b32e', '#5a2a1a': '#5a3a8a', '#b8c2cc': '#ffd84a', '#3a4036': '#4a3470', '#3a2d25': '#4a3470', '#b8323a': '#6a3aa8' } };
+  function weapon(type, lvl, t) { const m = RE[lvl]; const P = ISO3.weapon(type, t); for (const p of P) { if (p.faces) p.faces.forEach(f => f.col = m[f.col] || f.col); if (p.col) p.col = m[p.col] || p.col; } return P; }
+
+  function halo(g, x, y, r, col, a) { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, col + a); gr.addColorStop(1, col + '00'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, T2); g.fill(); }
+
+  function body(g, type, lvl, sx, sy, size, yaw, t) {
+    const D = TT[type], G = GLOW[type], s = size * 0.42, F = lvl === 5, n = lvl - 1; // n : 2 = niveau 4, 3 = niveau 5
+    const P3 = (u, v, h) => [sx + (u - v) * C * s, sy + size * 0.14 + (u + v) * 0.5 * s - h * s];
+    const path = pts => { g.beginPath(); pts.forEach((p, k) => { const [x, y] = P3(...p); k ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath(); };
+    const poly = (pts, col) => { g.fillStyle = col; path(pts); g.fill(); };
+    const R = (prims, h, sc, yw) => ISO3.render(g, prims, P3, { u: 0, v: 0, h: h || 0, s: sc || 1, yaw: yw || 0, k: s });
+    const oval = (r, col, w, h = 0) => { const [x, y] = P3(0, 0, h); g.strokeStyle = col; g.lineWidth = w * s; g.beginPath(); g.ellipse(x, y, r * 1.2247 * s, r * 0.7071 * s, 0, 0, T2); g.stroke(); };
+    // sol : ombre puis cercle runique
+    { const [x, y] = P3(0.06, 0.06, 0); g.fillStyle = 'rgba(0,0,0,0.33)'; g.beginPath(); g.ellipse(x, y, (F ? 1.36 : 1.2) * s, (F ? 0.8 : 0.72) * s, 0, 0, T2); g.fill(); }
+    if (n >= 3) { const [x, y] = P3(0, 0, 0); g.save(); g.translate(x, y); g.scale(1, 0.58); halo(g, 0, 0, (F ? 1.75 : 1.65) * s, G, 'aa'); g.restore(); g.save(); g.shadowColor = G; g.shadowBlur = s * 0.3; oval(1.16, G, 0.05); g.restore(); }
+
+    if (!F) {
+      const A = 0.76, Hh = 1.32 + (n - 2) * 0.24, p = PAL[lvl];
+      const face = (fn, uF) => { g.save(); const [ox, oy] = P3(0, 0, 0); g.translate(ox, oy); if (uF) g.transform(-C * s, 0.5 * s, 0, -s, C * s * A, 0.5 * s * A); else g.transform(C * s, 0.5 * s, 0, -s, -C * s * A, 0.5 * s * A); fn(); g.restore(); };
+      const turret = (u, v, h, r) => { const roof = n === 3 ? GOLD : D.col; R([cyl([u, v, 0], [u, v, h], r, p.l, { n: 10 })]); R([cyl([u, v, h - 0.06], [u, v, h + 0.06], r + 0.05, GOLD2, { n: 10 })]); R([prism([u, v, h + 0.06], [u, v, h + 0.06 + r * 2.9], r + 0.07, 0, 10, n === 3 ? GOLD : mix(D.col, '#ffffff', 0.12))]);
+        R(n === 3 ? gem(u, v, h + 0.34 + r * 2.9, 0.1, 0.46, G, G, 4) : [sph([u, v, h + 0.08 + r * 2.9], 0.05, GOLD2)]);
+        const [x, y] = P3(u + r * 0.7, v + r * 0.7, h * 0.72); g.fillStyle = G; g.save(); g.shadowColor = G; g.shadowBlur = s * 0.2; g.beginPath(); g.ellipse(x, y, 0.045 * s, 0.1 * s, 0, 0, T2); g.fill(); g.restore(); };
+      if (n === 3) turret(-A, -A, Hh + 0.6, 0.2);
+      // soubassement évasé
+      const B = A + 0.1; poly([[B, -B, 0], [B, B, 0], [B, B, 0.16], [B, -B, 0.16]], p.r); poly([[-B, B, 0], [B, B, 0], [B, B, 0.16], [-B, B, 0.16]], p.l); poly([[-B, -B, 0.16], [B, -B, 0.16], [B, B, 0.16], [-B, B, 0.16]], p.trim);
+      poly([[A, -A, 0.16], [A, A, 0.16], [A, A, Hh], [A, -A, Hh]], p.r); poly([[-A, A, 0.16], [A, A, 0.16], [A, A, Hh], [-A, A, Hh]], p.l);
+      for (const uF of [true, false]) face(() => {
+        g.strokeStyle = p.joint; g.lineWidth = 0.035;
+        for (let h = 0.38, k = 0; h < Hh - 0.05; h += 0.22, k++) { g.beginPath(); g.moveTo(-A, h); g.lineTo(A, h); g.stroke(); for (let x = -A + 0.2 + (k % 2) * 0.27; x < A; x += 0.55) { g.beginPath(); g.moveTo(x, h); g.lineTo(x, h + 0.22); g.stroke(); } }
+        // chaînages d'angle dorés
+        g.fillStyle = uF ? '#b98a1c' : GOLD2; for (let h = 0.16, k = 0; h < Hh - 0.1; h += 0.22, k++) { const w = k % 2 ? 0.1 : 0.17; g.fillRect(-A, h, w, 0.2); g.fillRect(A - w, h, w, 0.2); }
+        g.fillStyle = p.trim; g.fillRect(-A, Hh - 0.13, 2 * A, 0.13);
+        if (!uF) { // grande bannière
+          g.fillStyle = D.col; g.beginPath(); g.moveTo(-0.3, Hh - 0.13); g.lineTo(0.3, Hh - 0.13); g.lineTo(0.3, 0.45); g.lineTo(0, 0.28); g.lineTo(-0.3, 0.45); g.closePath(); g.fill(); g.strokeStyle = GOLD2; g.lineWidth = 0.055; g.stroke();
+          g.fillStyle = G; g.save(); g.shadowColor = G; g.shadowBlur = s * 0.35; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * T2 + Math.PI / 2, r = i % 2 ? 0.08 : 0.19; g.lineTo(Math.cos(a) * r, 0.82 + Math.sin(a) * r); } g.closePath(); g.fill(); g.restore();
+        } else { // porte et runes lumineuses
+          g.save(); g.shadowColor = G; g.shadowBlur = s * 0.4; g.fillStyle = G; g.fillRect(-0.13, 0.2, 0.26, 0.38); g.beginPath(); g.ellipse(0, 0.58, 0.13, 0.12, 0, 0, T2); g.fill();
+          g.strokeStyle = G; g.lineWidth = 0.065; for (const x of [-0.42, 0.42]) { g.beginPath(); g.moveTo(x, 0.5); g.lineTo(x, 1.1); g.moveTo(x - 0.1, 0.95); g.lineTo(x, 1.1); g.lineTo(x + 0.1, 0.95); g.moveTo(x - 0.1, 0.66); g.lineTo(x + 0.1, 0.8); g.stroke(); } g.restore(); }
+      }, uF);
+      poly([[-A, -A, Hh], [A, -A, Hh], [A, A, Hh], [-A, A, Hh]], p.top); const I = A - 0.2; poly([[-I, -I, Hh], [I, -I, Hh], [I, I, Hh], [-I, I, Hh]], n === 3 ? mix(D.col, '#000000', 0.25) : D.col);
+      const merlon = (u, v) => { const m = 0.12, z = Hh + 0.2; poly([[u - m, v - m, z], [u + m, v - m, z], [u + m, v + m, z], [u - m, v + m, z]], p.mt); poly([[u + m, v - m, Hh], [u + m, v + m, Hh], [u + m, v + m, z], [u + m, v - m, z]], p.mr); poly([[u - m, v + m, Hh], [u + m, v + m, Hh], [u + m, v + m, z], [u - m, v + m, z]], p.ml); };
+      const e = A - 0.1; for (const u of [-e, 0, e]) merlon(u, -e); merlon(-e, 0); merlon(-e, e);
+      { const h = Hh + (n === 3 ? 0.22 : 0.02); turret(-A, A, h, 0.17); turret(A, -A, h, 0.17); }
+      if (n < 3) { const [x, y] = P3(-e, -e, Hh + 0.2); g.strokeStyle = '#6b4a10'; g.lineWidth = s * 0.06; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - s); g.stroke(); const w = Math.sin(t * T2) * s * 0.06; g.fillStyle = GOLD2; g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s * 0.55, y - s * 0.86 + w); g.lineTo(x, y - s * 0.66); g.fill(); }
+      { const [x, y] = P3(0, 0, Hh + 0.4); halo(g, x, y, s * (0.7 + n * 0.15), G, '99'); }
+      R(weapon(type, lvl, t), Hh, 0.86 + n * 0.08, yaw);
+      merlon(e, 0); merlon(0, e); merlon(e, e);
+      
+      return { topY: sy + size * 0.14 - (Hh + 0.2) * s };
+    }
+    // ---- citadelle fusionnée : deux étages à huit pans, à la couleur de la tour
+    const wall = mix(D.col, '#ffffff', 0.08), wall2 = mix(D.col, '#ffffff', 0.24), H1 = 0.8, H2 = 1.78, r1 = 1.04, r2 = 0.84, rot = Math.PI / 8;
+    const vtx = (r, h) => Array.from({ length: 8 }, (_, i) => { const a = rot + i * T2 / 8; return [Math.cos(a) * r, Math.sin(a) * r, h]; });
+    const drum = (r0, r, h0, h1, col) => { const a = vtx(r0, h0), b = vtx(r, h1); for (let i = 0; i < 8; i++) { const j = (i + 1) % 8, m = (rot + (i + 0.5) * T2 / 8), vis = Math.cos(m) + Math.sin(m); if (vis < -0.01) continue; const k = 0.6 + 0.42 * Math.max(0, Math.sin(m)) + 0.1 * Math.max(0, Math.cos(m)); poly([a[i], a[j], b[j], b[i]], mix('#000000', col, Math.min(1, k))); } };
+    const cap = (r, h, col) => poly(vtx(r, h), col);
+    const each = fn => { for (let i = 0; i < 8; i++) { const m = rot + (i + 0.5) * T2 / 8; if (Math.cos(m) + Math.sin(m) > 0.1) fn(m); } };
+    drum(1.13, 1.13, 0, 0.12, GOLD); cap(1.13, 0.12, GOLD2); drum(r1 + 0.02, r1 - 0.04, 0.12, H1, wall);
+    // nervures dorées + verrières lumineuses
+    const rib = (r0, r, h0, h1) => { const a = vtx(r0, h0), b = vtx(r, h1); for (let i = 0; i < 8; i++) if (a[i][0] + a[i][1] > -0.45) { const [x0, y0] = P3(...a[i]), [x1, y1] = P3(...b[i]); g.strokeStyle = GOLD2; g.lineWidth = s * 0.075; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); } };
+    const win = (r, h0, h1, w) => each(m => { const q = r * Math.cos(T2 / 16) + 0.005, c = Math.cos(m), si = Math.sin(m), at = (k, h) => [c * q - si * k, si * q + c * k, h]; g.save(); g.shadowColor = G; g.shadowBlur = s * 0.4; poly([at(-w, h0), at(w, h0), at(w, h1 - w * 1.2), at(0, h1), at(-w, h1 - w * 1.2)], G); g.restore(); poly([at(-w * 0.4, h0 + 0.05), at(w * 0.4, h0 + 0.05), at(0, h1 - w * 0.8)], '#ffffff'); });
+    rib(r1 + 0.02, r1 - 0.04, 0.12, H1); win(r1 - 0.02, 0.26, 0.68, 0.12);
+    drum(r1 + 0.05, r1 + 0.05, H1 - 0.07, H1 + 0.03, GOLD); cap(r1 + 0.05, H1 + 0.03, mix(wall2, '#ffffff', 0.25));
+    // pylônes d'énergie derrière / côtés
+    const pyl = (a, h) => { const u = Math.cos(a) * 1.0, v = Math.sin(a) * 1.0; R([prism([u, v, H1], [u, v, h], 0.13, 0.08, 6, wall2)]); R([cyl([u, v, h - 0.05], [u, v, h + 0.03], 0.13, GOLD2, { n: 6 })]); R(gem(u, v, h + 0.28, 0.12, 0.5, G, G, 4)); };
+    const A4 = Math.PI / 4; pyl(A4 * 5, H2 + 0.35); pyl(A4 * 3.35, H2 - 0.05); pyl(A4 * 6.65, H2 - 0.05);
+    drum(r2, r2 - 0.04, H1 + 0.03, H2, wall2); rib(r2, r2 - 0.04, H1 + 0.03, H2); win(r2 - 0.02, 1.0, 1.55, 0.13);
+    drum(r2 + 0.02, r2 + 0.14, H2 - 0.12, H2 + 0.04, GOLD); cap(r2 + 0.14, H2 + 0.04, GOLD2); cap(r2 + 0.02, H2 + 0.04, mix(D.col, '#000000', 0.35));
+    { const [x, y] = P3(0, 0, H2 + 0.45); halo(g, x, y, s * 1.35, G, 'aa'); }
+    R(mega(type, t), H2 + 0.04, 1.12, yaw);
+    return { topY: sy + size * 0.14 - (H2 + 0.2) * s };
+  }
+  function badge(g, x, y, r) { // écusson de la tour fusionnée
+    g.lineJoin = 'round'; g.lineWidth = Math.max(1, r * 0.2); g.strokeStyle = '#ffd84a';
+    for (const k of [-1, 1]) { const X = x + k * r * 1.5; g.fillStyle = '#ff3b5b'; g.beginPath(); g.moveTo(X, y - r * 0.75); g.lineTo(X + r * 0.6, y); g.lineTo(X, y + r * 0.75); g.lineTo(X - r * 0.6, y); g.closePath(); g.fill(); g.stroke(); }
+    g.fillStyle = '#5a1030'; g.beginPath(); g.moveTo(x - r, y - r * 0.8); g.lineTo(x + r, y - r * 0.8); g.lineTo(x + r, y + r * 0.2); g.lineTo(x, y + r * 1.05); g.lineTo(x - r, y + r * 0.2); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#ffe36b'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * T2 - Math.PI / 2, q = r * (i % 2 ? 0.26 : 0.62); g.lineTo(x + Math.cos(a) * q, y - r * 0.02 + Math.sin(a) * q); } g.closePath(); g.fill();
+  }
+  return { body, badge };
 })();
 
 function drawTowerIcon(type, lvl, br, sx, sy, size, ang, sel, glow) {
@@ -3915,7 +4148,7 @@ function drawTowerPanel(t) {
   ctx.fillStyle = '#ffffff'; ctx.font = font(14.5, true);
   ctx.fillText(D.name + (t.lvl > 0 ? ' · ' + D.br[t.br].name : ''), px + pad + 36, py + pad + 8, pw - 2 * pad - 36 - 44);
   ctx.font = font(11.5, true); ctx.fillStyle = '#ffd84a';
-  ctx.fillText('Niveau ' + (t.lvl + 1) + '/3  ' + '★'.repeat(t.lvl + 1) + '☆'.repeat(2 - t.lvl) + (t.bDmg > 1 || t.bRate > 1 ? '   🥁 boostée' : ''), px + pad + 36, py + pad + 23);
+  ctx.fillText((t.lvl === LFUS ? 'Tour fusionnée' : 'Niveau ' + (t.lvl + 1) + '/5  ' + '★'.repeat(t.lvl + 1) + '☆'.repeat(LMAX - t.lvl)) + (t.bDmg > 1 || t.bRate > 1 ? '   🥁 boostée' : ''), px + pad + 36, py + pad + 23);
   backBtn(px + pw - pad - 40, py + pad, 40, 30);
   let y = py + pad + 34;
   const bottomH = 36, by = py + ph - pad - bottomH;
@@ -3945,7 +4178,7 @@ function drawTowerPanel(t) {
     const f = fitLines(dtxt, iw, Math.max(1, Math.floor((by - 3 - y) / 12)), 12, 10);
     drawLines(f, tx, y, G.pickBr >= 0 ? '#ffe9a0' : '#cfe3f5');
   } else {
-    const nextTxt = t.lvl === 1 ? 'Niveau 3 : ' + statsLine(statOf(t.type, 2, t.br)) : '';
+    const nextTxt = t.lvl < LFUS ? (t.lvl === LMAX ? 'Fusion : ' : 'Niveau ' + (t.lvl + 2) + ' : ') + statsLine(statOf(t.type, t.lvl + 1, t.br)) : '';
     const nInfo = 1, nNext = nextTxt ? 2 : 0, nStat = Math.max(1, Math.floor(room / 13) - nInfo - nNext);
     const fS = fitLines(statTxt, iw, nStat, 12, 10);
     y += drawLines(fS, tx, y, '#9fd0ff');
@@ -3954,16 +4187,52 @@ function drawTowerPanel(t) {
   }
   const hasMode = canTarget(t), n = hasMode ? 3 : 2, bw = (pw - 2 * pad - (n - 1) * 5) / n;
   let upLabel, upOk = false, upFn = null;
-  if (t.lvl >= 2) upLabel = 'Niveau max';
+  if (t.lvl === LFUS) upLabel = 'Niveau max';
+  else if (t.lvl === LMAX) { upOk = fuseMates(t).length > 0; upLabel = upOk ? 'Fusion' : 'Fusion\n2 tours niv. 5'; upFn = () => startFuse(t); }
   else if (choosing) {
     if (G.pickBr < 0) upLabel = 'Choisis une voie ↑';
     else { const c = upCost(t, G.pickBr); upLabel = 'Prendre ' + D.br[G.pickBr].name + '\n💰' + c; upOk = G.gold >= c; upFn = () => upgrade(t, G.pickBr); }
-  } else { const c = upCost(t); upLabel = 'Niveau 3\n💰' + c; upOk = G.gold >= c; upFn = () => upgrade(t); }
-  button(px + pad, by, bw, bottomH, upLabel, upFn, { disabled: !upOk, bg: '#21a35a', fs: 13 });
+  } else { const c = upCost(t); upLabel = 'Niveau ' + (t.lvl + 2) + '\n💰' + c; upOk = G.gold >= c; upFn = () => upgrade(t); }
+  button(px + pad, by, bw, bottomH, upLabel, upFn, { disabled: !upOk, bg: t.lvl === LMAX ? '#b8326a' : '#21a35a', fs: 13 });
   button(px + pad + bw + 5, by, bw, bottomH, 'Vendre\n+' + Math.floor(t.invested * CFG.sellRate) + ' or', () => sell(t), { bg: '#b0453a', fs: 13 });
   if (hasMode) button(px + pad + 2 * (bw + 5), by, bw, bottomH, '🎯 Cible\n' + MODE_TXT[t.mode], () => {
     t.mode = MODES[(MODES.indexOf(t.mode) + 1) % MODES.length]; t.tgts = [];
   }, { bg: '#5b4bb0', fs: 13 });
+}
+
+/* ---------- Fusion : jeu en pause, on touche la tour à retirer ---------- */
+function tagOver(txt, x, y, bg, col) {
+  ctx.font = font(11.5, true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const w = ctx.measureText(txt).width + 14, cx = Math.max(L.field.x + w / 2 + 2, Math.min(L.field.x + L.field.w - w / 2 - 2, x));
+  ctx.fillStyle = bg; rr(cx - w / 2, y - 10, w, 20, 8); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke(); ctx.fillStyle = col; ctx.fillText(txt, cx, y + 0.5);
+}
+function drawFuse(T) {
+  const t = G.fuse, mates = fuseMates(t), p = 0.5 + 0.5 * Math.sin(performance.now() / 220);
+  ctx.fillStyle = 'rgba(6,12,20,0.62)'; ctx.fillRect(L.field.x, L.field.y, L.field.w, L.field.h);
+  for (const o of [t, ...mates].sort((a, b) => S(a.x, a.y)[1] - S(b.x, b.y)[1])) {
+    const [sx, sy] = S(o.x, o.y), keep = o === t;
+    ctx.fillStyle = keep ? 'rgba(255,216,74,0.35)' : 'rgba(255,70,80,' + (0.25 + 0.3 * p) + ')'; ctx.strokeStyle = keep ? '#ffd84a' : '#ff5a6a'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(sx, sy + T * 0.14, T * (0.62 + (keep ? 0 : 0.06 * p)), T * (0.4 + (keep ? 0 : 0.04 * p)), 0, 0, TAU); ctx.fill(); ctx.stroke();
+    drawTower(o, false);
+  }
+  for (const o of mates) { const [sx, sy] = S(o.x, o.y); tagOver('Retirer', sx, Math.max(L.field.y + 12, sy - T * 1.35 - 3 * p), '#b0303f', '#fff'); }
+  { const [sx, sy] = S(t.x, t.y); tagOver('Garder', sx, Math.max(L.field.y + 12, sy - T * 1.35), '#8a6410', '#fff'); }
+}
+function drawFusePanel(t) {
+  const D = TT[t.type], { px, py, pw, ph } = panelRect(), pad = 6, tx = px + pad + 2, iw = pw - 2 * pad - 4, by = py + ph - pad - 40;
+  panelBg(px, py, pw, ph);
+  glyphBubble(ctx, t.type, px + pad + 15, py + pad + 15, 14, G.time);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.font = font(14.5, true);
+  ctx.fillText(D.name + ' · ' + D.br[t.br].name, px + pad + 36, py + pad + 8, pw - 2 * pad - 40);
+  ctx.font = font(11.5, true); ctx.fillStyle = '#ffd84a'; ctx.fillText('Fusion · jeu en pause', px + pad + 36, py + pad + 23);
+  let y = py + pad + 36;
+  y += drawLines(fitLines('Touche la tour à retirer : elle rejoint la tour à garder et sa place se libère.', iw, isLand() ? 4 : 2, 13.5, 11), tx, y, '#ffffff', true) + 4;
+  drawLines(fitLines('Tour fusionnée : ' + statsLine(statOf(t.type, LFUS, t.br)), iw, Math.max(1, Math.floor((by - 3 - y) / 13)), 12, 10), tx, y, '#ffe9a0');
+  button(px + pad, by, pw - 2 * pad, 40, '✕ Annuler', endFuse, { bg: '#5a3340', fs: 15 });
+}
+function fuseTap(x, y) { // la tour candidate la plus proche du doigt, base ou sommet
+  let best = null, bd = 0.6 * L.T;
+  for (const o of fuseMates(G.fuse)) { const [sx, sy] = S(o.x, o.y); for (const k of [0, 0.45, 0.9, 1.35]) { const d = Math.hypot(sx - x, sy - k * L.T - y); if (d < bd) { bd = d; best = o; } } }
+  if (best) fuse(G.fuse, best); else sfx('deny');
 }
 
 /* ---------- HUD (haut) : vies, or, vague, vitesse, lancer, pause ---------- */
@@ -4436,16 +4705,18 @@ function codexTower(x, y, w, h, land) {
   let cx = x + 66 + ctx.measureText('💰 ' + T.cost + ' or').width + 10;
   for (const tg of T.tags || []) { ctx.font = font(11.5, true); const cw = ctx.measureText(tg).width + 14; if (cx + cw > x + w - 6) break; cx += chip(tg, cx, y + 32, tg.includes('✗') ? '#7a3a3a' : '#2f5d7a', 11.5) + 5; }
   const sumCost = br => T.cost + br.cost[0] + br.cost[1];
-  const parts = [{ t: T.desc, gap: 4 }, { t: 'Niveau 1 : ' + statsLine(T.base), c: '#9fe0ff', gap: 8 },
-    { t: 'Au niveau 2, on choisit une voie parmi 3 (définitif) ; le niveau 3 la renforce.', c: '#b9cde0', k: 0.92, gap: 8 }];
-  T.br.forEach(br => {
-    parts.push({ t: br.em + ' ' + br.name, b: 1, c: '#ffe36b', k: 1.05 });
-    parts.push({ t: br.desc, ind: 8 });
-    parts.push({ t: 'Niv. 2 (+' + br.cost[0] + ' or) : ' + statsLine(br.lv[0]), c: '#9fe0ff', ind: 8 });
-    parts.push({ t: 'Niv. 3 (+' + br.cost[1] + ' or) : ' + statsLine(br.lv[1]), c: '#9fe0ff', ind: 8 });
-    parts.push({ t: 'Coût total : ' + sumCost(br) + ' or', c: '#ffd84a', ind: 8, k: 0.9, gap: 8 });
-  });
-  textBlock(parts, x + 12, y + 64, w - 24, h - 72, 13.5);
+  // une voie à la fois : trois boutons pour changer
+  const bw = (w - 24 - 8) / 3, bh = 32, by = y + h - bh - 8;
+  T.br.forEach((b, i) => button(x + 12 + i * (bw + 4), by, bw, bh, b.em + ' ' + b.name, () => { CODEX.br = i; }, { bg: (CODEX.br || 0) === i ? '#2a7d8a' : '#2b3a4a', fs: 12, flat: (CODEX.br || 0) !== i }));
+  const br = T.br[CODEX.br || 0], sum = br.cost.reduce((a, c) => a + c, T.cost);
+  const parts = [{ t: T.desc, gap: 4 }, { t: 'Niveau 1 : ' + statsLine(T.base), c: '#9fe0ff', gap: 7 },
+    { t: br.em + ' ' + br.name, b: 1, c: '#ffe36b', k: 1.05 }, { t: br.desc, gap: 3 },
+    ...[0, 1, 2, 3].map(i => ({ t: 'Niv. ' + (i + 2) + ' (+' + br.cost[i] + ' or) : ' + statsLine(br.lv[i]), c: '#9fe0ff', gap: 2 })),
+    { t: 'Coût total au niveau 5 : ' + sum + ' or', c: '#ffd84a', gap: 7 },
+    { t: 'Fusion : ' + statsLine(br.lv[4]), c: '#ff9ac0', gap: 2 },
+    { t: 'Deux tours de niveau 5 identiques (même voie) fusionnent en une seule et libèrent une place.', c: '#b9cde0', k: 0.92, gap: 6 },
+    { t: 'La voie se choisit au niveau 2 et reste définitive.', c: '#b9cde0', k: 0.92 }];
+  textBlock(parts, x + 12, y + 64, w - 24, by - y - 70, 13.5);
 }
 function drawOver() {
   if (G.vs) { drawVsOver(); return; }
@@ -4539,6 +4810,7 @@ function draw() {
     const k = f.t / f.life, [sx, sy] = S(f.x, f.y);
     if (f.kind === 'p') { ctx.globalAlpha = 1 - k; ctx.fillStyle = f.col; ctx.fillRect(sx - f.size * T, sy - f.size * T, f.size * T * 2, f.size * T * 2); }
     else if (f.kind === 'ring') { ctx.globalAlpha = 1 - k; ctx.strokeStyle = f.col; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(sx, sy, (f.r0 + (f.r1 - f.r0) * k) * T, 0, TAU); ctx.stroke(); }
+    else if (f.kind === 'beam') { const [ex, ey] = S(f.x2, f.y2); ctx.globalAlpha = 1 - k; ctx.strokeStyle = f.col; ctx.lineCap = 'round'; ctx.lineWidth = T * 0.16 * (1 - k) + 1; ctx.beginPath(); ctx.moveTo(sx + (ex - sx) * k, sy + (ey - sy) * k); ctx.lineTo(ex, ey); ctx.stroke(); }
     else if (f.kind === 'swirl') { ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#e8f8ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx, sy, T * 0.35, f.t * 12, f.t * 12 + 4); ctx.stroke(); }
     else if (f.kind === 'ice') { ctx.globalAlpha = 0.6 * (1 - k * 0.5); ctx.fillStyle = '#bfefff'; rr(sx - T * 0.32, sy - T * 0.32, T * 0.64, T * 0.64, T * 0.1); ctx.fill(); }
   }
@@ -4564,15 +4836,16 @@ function draw() {
   }
   G = Gme;
   if (botView) drawBotView();
-  if (screen === 'play') drawNextStrip();
+  if (screen === 'play' && G.fuse) drawFuse(T); else if (screen === 'play') drawNextStrip();
   drawHud();
+  if (G.fuse) ui = []; // pendant la fusion, seuls la carte et « Annuler » répondent
   if (!isLand()) { ctx.fillStyle = '#0b1410'; ctx.fillRect(0, L.field.y + L.field.h, W, H - L.field.y - L.field.h); }
   else { ctx.fillStyle = '#0b1410'; ctx.fillRect(L.field.w, L.hud, W - L.field.w, H - L.hud); }
   if (screen === 'play' && !G.sel && G.wave === 0 && !G.vs) {
     if (!G.towers.length) hint('① Choisis une tour en bas puis touche l\'herbe');
     else hint('② Prêt ? Lance la vague 1 en haut ▲');
   }
-  if (screen === 'play' || screen === 'over') { if (G.sel && G.sel.type) drawTowerPanel(G.sel); else if (VS && VS.tab === 'send') drawSendPanel(); else drawBuildPanel(); }
+  if (screen === 'play' || screen === 'over') { if (G.fuse) drawFusePanel(G.fuse); else if (G.sel && G.sel.type) drawTowerPanel(G.sel); else if (VS && VS.tab === 'send') drawSendPanel(); else drawBuildPanel(); }
   if (screen === 'over') drawOver();
   if (G.paused && screen === 'play') drawPauseMenu();
 }
@@ -4695,8 +4968,9 @@ function botBuild(type) {
   return true;
 }
 function botUpgrade() {
+  for (const t of G.towers) { const m = fuseMates(t); if (m.length) { fuse(t, m[0]); VS.ai.cursor = { x: t.x, y: t.y, t: G.time, txt: 'Fusion !' }; return true; } }
   const P = VS_DIFF[VS.diff];
-  let list = G.towers.filter(t => t.lvl < 2 && t.type !== 'mine');
+  let list = G.towers.filter(t => t.lvl < LMAX && t.type !== 'mine');
   if (!list.length) return false;
   list.sort((a, b) => b.dmgDone - a.dmgDone);
   const t = Math.random() < P.upg ? list[0] : pick(list);
@@ -4839,6 +5113,7 @@ function tap(x, y) {
     if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) { if (b.fn.length === 0 && !b.quiet) sfx('click'); b.fn(); return; }
   }
   if (screen !== 'play') return;
+  if (G.fuse) { fuseTap(x, y); return; }
   if (VS && VS.view === 'bot') { VS.view = 'me'; return; }
   const [lx, ly] = toLogical(x, y);
   if (lx < 0 || ly < 0 || lx > CFG.cols || ly > CFG.rows) { G.sel = null; return; }
@@ -4868,6 +5143,7 @@ cv.addEventListener('contextmenu', ev => ev.preventDefault());
 document.addEventListener('fullscreenchange', () => setTimeout(resize, 60));
 window.addEventListener('keydown', ev => {
   if (screen !== 'play') { if ((ev.key === 'Enter' || ev.key === ' ') && menuPage === 'home' && !VS) continueGame(); return; }
+  if (G.fuse) { if (ev.key === 'Escape') endFuse(); return; }
   if (ev.key === ' ') { ev.preventDefault(); callWave(); }
   else if (ev.key === 'p' || ev.key === 'P') G.paused = !G.paused;
   else if (ev.key === 'f' || ev.key === 'F') G.speed = G.speed === 3 ? 1 : G.speed + 1;
@@ -4875,7 +5151,7 @@ window.addEventListener('keydown', ev => {
 });
 
 // accès pour les tests automatiques
-window.TD = { get G() { return G; }, set G(v) { G = v; }, get VS() { return VS; }, startVersus, vsSend, vsStep, botThink, leaveVersus, set menuPage(v) { menuPage = v; }, get menuPage() { return menuPage; }, set vsDiff(v) { vsDiff = v; }, release, dragTo, placeWhy, newGame, startNew, saveGame, loadSave, restore, quitToMenu, continueGame, tap, build, upgrade, sell, callWave, step, spawnEnemy, draw,
+window.TD = { get G() { return G; }, set G(v) { G = v; }, get VS() { return VS; }, startVersus, vsSend, vsStep, botThink, leaveVersus, fuse, fuseMates, startFuse, endFuse, UPG, set menuPage(v) { menuPage = v; }, get menuPage() { return menuPage; }, set vsDiff(v) { vsDiff = v; }, release, dragTo, placeWhy, newGame, startNew, saveGame, loadSave, restore, quitToMenu, continueGame, tap, build, upgrade, sell, callWave, step, spawnEnemy, draw,
   setMap, posAt, TT, ET, CFG, MAPS, get PATH_LEN() { return PATH_LEN; }, get BLOCK() { return BLOCK; }, get BRIDGES() { return BRIDGES; }, get screen() { return screen; }, L, S, SET, setLang, tr, L10N, SND, sfx };
 
 try { const s = loadSave(); if (s && s.map) menuMap = s.map; } catch (e) { }
