@@ -535,7 +535,7 @@ const UNLOCK = [['gob', 1], ['loup', 3], ['chauve', 5], ['golem', 6], ['slime', 
 const NEWE = [['galopeur', 9], ['voleur', 10], ['gardien', 12], ['taupe', 14], ['etendard', 18], ['follet', 21], ['petri', 26]];
 // Les nouveaux ennemis se renforcent avec la vague (demande de Tristan, 2026-12-22) : k = 0 jusqu'à la vague 20, 1 à la vague 40, 2 dès la vague 60
 const PWK = w => Math.max(0, Math.min(2, (w - 20) / 20));
-const PW = { run: [5, 1], rest: [1.5, -0.25], shield: [0.3, 0.1], shieldN: [3, 1], shieldCd: [6, -1], stone: [4, 1], dig: [5, 1], up: [1.2, -0.1], banR: [1.5, 0.25], banSpd: [1.25, 0.05], banArm: [2, 1], tp: [1.5, 0.5], tpCd: [4, -0.5], steal: [0.15, 0.05], roi: [0.45, 0.025] };
+const PW = { run: [5, 1], rest: [1.5, -0.25], shield: [0.3, 0.1], shieldN: [3, 1], shieldCd: [6, -1], stone: [4, 1], dig: [5, 1], up: [3, -0.25], banR: [1.5, 0.25], banSpd: [1.25, 0.05], banArm: [2, 1], tp: [1.5, 0.5], tpCd: [4, -0.5], steal: [0.15, 0.05], roi: [0.45, 0.025] };
 const pw = (n, w) => { const v = PW[n][0] + PW[n][1] * PWK(w); return n === 'shieldN' || n === 'banArm' ? Math.round(v) : v; };
 const ROI_LIFE = [10, 5, 3, 2, 1, 1];
 const hpMul = w => Math.pow(CFG.hpGrowth, w - 1) * (1 + CFG.hpLinear * (w - 1));
@@ -919,7 +919,7 @@ function setLang(l) { SET.lang = l; saveSet(); TRC.clear(); document.title = tr(
       'Sprints at 3 times its speed for 5 to 7 tiles, then stops for 1 to 1.5 s, out of breath. Frost breaks its sprint, and slow shots hit it while it rests.',
     'Toutes les 4 à 6 s, met une bulle sur lui et sur ses 3 à 5 voisins les plus proches : elle absorbe 30 à 50 % de leurs PV max (6 s au plus). Tue-le en premier.':
       'Every 4 to 6 s, it puts a bubble on itself and its 3 to 5 closest neighbors: it absorbs 30 to 50% of their max health (for up to 6 s). Kill it first.',
-    'Creuse sous le chemin sur 5 à 7 cases (intouchable, on ne voit qu\'un monticule), puis ressort 1 à 1,2 s à découvert.': 'Digs under the path for 5 to 7 tiles (untouchable, you only see a mound), then comes up in the open for 1 to 1.2 s.',
+    'Creuse sous le chemin sur 5 à 7 cases (intouchable, on ne voit qu\'un monticule), puis ressort 2,5 à 3 s à découvert.': 'Digs under the path for 5 to 7 tiles (untouchable, you only see a mound), then comes up in the open for 2.5 to 3 s.',
     'Les monstres à moins de 1,5 à 2 cases de son drapeau vont 25 à 35 % plus vite et gagnent +2 à +4 d\'armure. Cible prioritaire.': 'Monsters within 1.5 to 2 tiles of its banner move 25 to 35% faster and gain +2 to +4 armor. Priority target.',
     'Toutes les 3 à 4 s, il se téléporte 1,5 à 2,5 cases plus loin : les tirs déjà en vol le ratent. Les tirs instantanés (Éclair, Prisme) le touchent sans problème.':
       'Every 3 to 4 s, it teleports 1.5 to 2.5 tiles ahead: shots already in flight miss it. Instant attacks (Lightning, Prism) hit it with no trouble.',
@@ -1251,7 +1251,7 @@ function initEx(e) {
   if (e.type === 'gardien') x.shCd = 1.5;
   if (e.type === 'galopeur') { x.run = pw('run', e.w); x.rest = 0; }
   if (e.type === 'petri') { x.cd = 2; x.gaze = 0; x.done = []; }
-  if (e.type === 'taupe') { x.under = false; x.up = 1; x.left = 0; }
+  if (e.type === 'taupe') { x.under = false; x.up = 2; x.left = 0; }
   if (e.type === 'follet') { x.tp = 4; x.gh = 0; }
   if (e.type === 'roi') x.gen = 0;
 }
@@ -4655,7 +4655,7 @@ const ABIL = {
   galopeur: 'Sprinte à 3 fois sa vitesse sur 5 à 7 cases, puis s\'arrête 1 à 1,5 s, essoufflé. Le Givre casse son sprint, les tirs lents le touchent pendant ses pauses.',
   voleur: 'Ne retire aucune vie : s\'il atteint le château, il vole 15 à 25 % de ton or. Tué, il lâche son sac (prime élevée).',
   gardien: 'Toutes les 4 à 6 s, met une bulle sur lui et sur ses 3 à 5 voisins les plus proches : elle absorbe 30 à 50 % de leurs PV max (6 s au plus). Tue-le en premier.',
-  taupe: 'Creuse sous le chemin sur 5 à 7 cases (intouchable, on ne voit qu\'un monticule), puis ressort 1 à 1,2 s à découvert.',
+  taupe: 'Creuse sous le chemin sur 5 à 7 cases (intouchable, on ne voit qu\'un monticule), puis ressort 2,5 à 3 s à découvert.',
   etendard: 'Les monstres à moins de 1,5 à 2 cases de son drapeau vont 25 à 35 % plus vite et gagnent +2 à +4 d\'armure. Cible prioritaire.',
   follet: 'Toutes les 3 à 4 s, il se téléporte 1,5 à 2,5 cases plus loin : les tirs déjà en vol le ratent. Les tirs instantanés (Éclair, Prisme) le touchent sans problème.',
   petri: 'Rare. Il s\'arrête 1 s et fixe la tour la plus proche (2,5 cases) : elle devient de pierre et ne tire plus pendant 4 à 6 s. Jamais deux fois la même tour.',
