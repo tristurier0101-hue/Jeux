@@ -431,9 +431,9 @@ const ORDER = ['archer', 'glace', 'poison', 'canon', 'feu', 'mine', 'vent', 'ecl
 const LMAX = 4, LFUS = 5; // t.lvl : 0 à 4 = niveaux 1 à 5, 5 = tour fusionnée
 const UPG = {
   cost: [1.8, 3], power: [2, 3.8, 10], // prix (× prix du niveau 3) et dégâts (× niveau 3) ; la fusion vaut plus que deux tours de niveau 5
-  mul: { dmg: 'power', dps: 'power', burn: 'power', poison: 'power', napalm: 'power', clusterDmg: 'power', explode: 'power', income: [1.6, 2.4, 6], intMax: [1.6, 2.4, 6], ap: [1.5, 2, 3], every: [0.92, 0.85, 0.75] },
+  mul: { dmg: 'power', dps: 'power', burn: 'power', poison: 'power', napalm: 'power', clusterDmg: 'power', explode: 'power', income: [1.35, 1.8, 4], intMax: [1.35, 1.8, 4], ap: [1.5, 2, 3], every: [0.92, 0.85, 0.75] },
   add: { range: [0.2, 0.4, 0.7], splash: [0.1, 0.2, 0.4], slow: [0.05, 0.1, 0.15], freeze: [0.05, 0.1, 0.15], stun: [0.1, 0.2, 0.3], brittle: [0.1, 0.2, 0.4], pvuln: [0.05, 0.1, 0.2], mark: [0.1, 0.2, 0.4],
-    shred: [1, 2, 3], chain: [1, 2, 4], beams: [0, 1, 2], pierceLine: [1, 2, 4], cluster: [0, 1, 2], stacks: [1, 2, 3], max: [3, 6, 10], push: [0.5, 1, 1.5], interest: [0.01, 0.02, 0.03], bounty: [0.1, 0.2, 0.35],
+    shred: [1, 2, 3], chain: [1, 2, 4], beams: [0, 1, 2], pierceLine: [1, 2, 4], cluster: [0, 1, 2], stacks: [1, 2, 3], max: [3, 6, 10], push: [0.5, 1, 1.5], interest: [0.01, 0.01, 0.02], bounty: [0.05, 0.1, 0.2],
     bDmg: [0.15, 0.3, 0.6], bRate: [0.07, 0.15, 0.3], bRange: [0.05, 0.1, 0.2], rampMax: [0, 0.5, 1], crit: [0.05, 0.1, 0.2], critX: [0, 0.5, 1] },
 };
 for (const D of Object.values(TT)) for (const b of D.br) {
@@ -516,11 +516,11 @@ const ET = {
   boss4:  { name: 'Spectre de givre', hp: 760, spd: 0.45, gold: 120, r: 0.52, col: '#9fdcff', dark: '#1d3a5c', life: 10, armor: 6, boss: true, slowImm: true, shape: 'boss', info: 'insensible au ralentissement' },
   gardien:  { name: 'Gardien runique', hp: 90, spd: 0.8, gold: 8, r: 0.3, col: '#3fa7ff', dark: '#1a4578', life: 2, armor: 3, info: 'protège ses voisins avec des bulles de bouclier' },
   galopeur: { name: 'Galopeur', hp: 40, spd: 1.0, gold: 5, r: 0.26, col: '#c98a4a', dark: '#8a5a2a', life: 1, info: 'sprinte très vite puis s\'arrête, essoufflé' },
-  petri:    { name: 'Pétrificateur', hp: 120, spd: 0.75, gold: 15, r: 0.28, col: '#8a78a0', dark: '#3a2c48', life: 2, info: 'change une tour en pierre pendant 4 s' },
+  petri:    { name: 'Pétrificateur', hp: 120, spd: 0.75, gold: 15, r: 0.28, col: '#8a78a0', dark: '#3a2c48', life: 2, info: 'change une tour en pierre pendant plusieurs secondes' },
   taupe:    { name: 'Taupe sapeuse', hp: 70, spd: 1.0, gold: 6, r: 0.28, col: '#8a6a42', dark: '#3a2e3a', life: 1, info: 'creuse sous le chemin : intouchable sous terre' },
-  etendard: { name: 'Porte-étendard', hp: 110, spd: 0.85, gold: 10, r: 0.28, col: '#e0453a', dark: '#6a2418', life: 1, armor: 2, info: 'les monstres autour vont plus vite et ont +2 d\'armure' },
-  follet:   { name: 'Feu follet', hp: 45, spd: 1.1, gold: 6, r: 0.25, col: '#9a5cff', dark: '#3a1a70', life: 1, info: 'se téléporte 1,5 case plus loin toutes les 4 s' },
-  voleur:   { name: 'Voleur d\'or', hp: 240, spd: 1.3, gold: 12, r: 0.27, col: '#ffcf3a', dark: '#22222e', life: 0, info: 'vole 15 % de ton or s\'il arrive au château ; tué, il rapporte gros' },
+  etendard: { name: 'Porte-étendard', hp: 110, spd: 0.85, gold: 10, r: 0.28, col: '#e0453a', dark: '#6a2418', life: 1, armor: 2, info: 'les monstres autour vont plus vite et sont mieux blindés' },
+  follet:   { name: 'Feu follet', hp: 45, spd: 1.1, gold: 6, r: 0.25, col: '#9a5cff', dark: '#3a1a70', life: 1, info: 'se téléporte plus loin toutes les 4 s, puis plus souvent' },
+  voleur:   { name: 'Voleur d\'or', hp: 240, spd: 1.3, gold: 12, r: 0.27, col: '#ffcf3a', dark: '#22222e', life: 0, info: 'vole une part de ton or s\'il arrive au château ; tué, il rapporte gros' },
   roi:      { name: 'Roi des slimes', hp: 780, spd: 0.5, gold: 120, r: 0.55, col: '#6bd84a', dark: '#1a3a10', life: 10, armor: 4, boss: true, info: 'se divise en 2, 4, 8, 16, puis 32 slimes' },
   boss2:  { name: 'Colosse d\'obsidienne', hp: 700, spd: 0.5, gold: 120, r: 0.5, col: '#ff7a2f', dark: '#151017', life: 10, armor: 6, boss: true, shape: 'boss' },
 };
@@ -533,6 +533,10 @@ const isHorde = w => w >= 17 && w % 10 === 7; // vagues 17, 27, 37… : horde de
 const evName = (k, ev) => ET[k].name + (ev ? ' ' + EV_NAME[ev] : '');
 const UNLOCK = [['gob', 1], ['loup', 3], ['chauve', 5], ['golem', 6], ['slime', 8], ['sala', 11], ['yeti', 13], ['chaman', 15]];
 const NEWE = [['galopeur', 9], ['voleur', 10], ['gardien', 12], ['taupe', 14], ['etendard', 18], ['follet', 21], ['petri', 26]];
+// Les nouveaux ennemis se renforcent avec la vague (demande de Tristan, 2026-12-22) : k = 0 jusqu'à la vague 20, 1 à la vague 40, 2 dès la vague 60
+const PWK = w => Math.max(0, Math.min(2, (w - 20) / 20));
+const PW = { run: [5, 1], rest: [1.5, -0.25], shield: [0.3, 0.1], shieldN: [3, 1], shieldCd: [6, -1], stone: [4, 1], dig: [5, 1], up: [2, -0.25], banR: [1.5, 0.25], banSpd: [1.25, 0.05], banArm: [2, 1], tp: [1.5, 0.5], tpCd: [4, -0.5], steal: [0.15, 0.05], roi: [0.45, 0.025] };
+const pw = (n, w) => { const v = PW[n][0] + PW[n][1] * PWK(w); return n === 'shieldN' || n === 'banArm' ? Math.round(v) : v; };
 const ROI_LIFE = [10, 5, 3, 2, 1, 1];
 const hpMul = w => Math.pow(CFG.hpGrowth, w - 1) * (1 + CFG.hpLinear * (w - 1));
 
@@ -890,6 +894,7 @@ function setLang(l) { SET.lang = l; saveSet(); TRC.clear(); document.title = tr(
     'Les chiffres suivent la vague et la carte choisies (+ et −). L\'armure ne réduit que les dégâts physiques (flèches, boulets) ; au moins 30 % passent toujours.':
       'Numbers follow the chosen wave and map (+ and −). Armor only reduces physical damage (arrows, cannonballs); at least 30% always gets through.',
     'Évolution : toutes les 10 vagues (11, 21, 31), +20 % de PV et +1 d\'armure (casque, armure, puis élite).': 'Evolution: every 10 waves (11, 21, 31), +20% health and +1 armor (helmet, armor, then elite).',
+    'Il se renforce de la vague 20 à la vague 60 : +40 % de PV et des capacités de plus en plus fortes.': 'It gets stronger from wave 20 to wave 60: +40% health and ever stronger abilities.',
     'La voie se choisit au niveau 2 et reste définitive.': 'You pick the path at level 2, and it is permanent.',
     'Deux tours de niveau 5 identiques (même voie) fusionnent en une seule et libèrent une place.': 'Two identical level 5 towers (same path) merge into one and free up a spot.',
     'Fusion': 'Merge', 'Fusion\n2 tours niv. 5': 'Merge\n2 lv. 5 towers', 'Fusion !': 'Merged!', 'Fusion · jeu en pause': 'Merge · game paused', 'Garder': 'Keep', 'Retirer': 'Remove', '✕ Annuler': '✕ Cancel',
@@ -903,19 +908,19 @@ function setLang(l) { SET.lang = l; saveSet(); TRC.clear(); document.title = tr(
     'Insensible au feu (Brasier, boules de feu, napalm), sauf au Feu sacré du Brasier.': 'Immune to fire (Brazier, fireballs, napalm), except the Brazier\'s Holy Fire.',
     'Insensible au froid : le Givre et les autres ralentissements n\'ont aucun effet.': 'Immune to cold: Frost and other slows have no effect.',
     'Toutes les 5 s, il rend 5 % de leurs PV max aux 5 monstres les plus blessés à moins de 1,6 case.': 'Every 5 s, it restores 5% of their max health to the 5 most wounded monsters within 1.6 tiles.',
-    'Sprinte à 3 fois sa vitesse sur 5 cases, puis s\'arrête 1,5 s, essoufflé. Le Givre casse son sprint, les tirs lents le touchent pendant ses pauses.':
-      'Sprints at 3 times its speed for 5 tiles, then stops for 1.5 s, out of breath. Frost breaks its sprint, and slow shots hit it while it rests.',
-    'Toutes les 6 s, met une bulle sur lui et sur ses 3 voisins les plus proches : elle absorbe 30 % de leurs PV max (6 s au plus). Tue-le en premier.':
-      'Every 6 s, it puts a bubble on itself and its 3 closest neighbors: it absorbs 30% of their max health (for up to 6 s). Kill it first.',
-    'Creuse sous le chemin sur 5 cases (intouchable, on ne voit qu\'un monticule), puis ressort 2 s à découvert.': 'Digs under the path for 5 tiles (untouchable, you only see a mound), then comes up in the open for 2 s.',
-    'Les monstres à moins de 1,5 case de son drapeau vont 25 % plus vite et gagnent +2 d\'armure. Cible prioritaire.': 'Monsters within 1.5 tiles of its banner move 25% faster and gain +2 armor. Priority target.',
-    'Toutes les 4 s, il se téléporte 1,5 case plus loin : les tirs déjà en vol le ratent. Les tirs instantanés (Éclair, Prisme) le touchent sans problème.':
-      'Every 4 s, it teleports 1.5 tiles ahead: shots already in flight miss it. Instant attacks (Lightning, Prism) hit it with no trouble.',
-    'Très rare. Il s\'arrête 1 s et fixe la tour la plus proche (2,5 cases) : elle devient de pierre et ne tire plus pendant 4 s. Jamais deux fois la même tour.':
-      'Very rare. It stops for 1 s and stares at the closest tower (2.5 tiles): the tower turns to stone and stops firing for 4 s. Never the same tower twice.',
-    'Ne retire aucune vie : s\'il atteint le château, il vole 15 % de ton or. Tué, il lâche son sac (prime élevée).': 'Takes no lives: if it reaches the castle, it steals 15% of your gold. Kill it and it drops its bag (big bounty).',
-    'Boss. À sa mort, il se divise en 2 slimes royaux, qui se divisent à leur tour : jusqu\'à 32 petits (63 corps en tout). Chaque enfant a 45 % des PV de son parent et va 12 % plus vite. Les tours de zone sont idéales.':
-      'Boss. When it dies, it splits into 2 royal slimes, which split in turn: up to 32 little ones (63 bodies in all). Each child has 45% of its parent\'s health and moves 12% faster. Splash towers are ideal.',
+    'Sprinte à 3 fois sa vitesse sur 5 à 7 cases, puis s\'arrête 1 à 1,5 s, essoufflé. Le Givre casse son sprint, les tirs lents le touchent pendant ses pauses.':
+      'Sprints at 3 times its speed for 5 to 7 tiles, then stops for 1 to 1.5 s, out of breath. Frost breaks its sprint, and slow shots hit it while it rests.',
+    'Toutes les 4 à 6 s, met une bulle sur lui et sur ses 3 à 5 voisins les plus proches : elle absorbe 30 à 50 % de leurs PV max (6 s au plus). Tue-le en premier.':
+      'Every 4 to 6 s, it puts a bubble on itself and its 3 to 5 closest neighbors: it absorbs 30 to 50% of their max health (for up to 6 s). Kill it first.',
+    'Creuse sous le chemin sur 5 à 7 cases (intouchable, on ne voit qu\'un monticule), puis ressort 1,5 à 2 s à découvert.': 'Digs under the path for 5 to 7 tiles (untouchable, you only see a mound), then comes up in the open for 1.5 to 2 s.',
+    'Les monstres à moins de 1,5 à 2 cases de son drapeau vont 25 à 35 % plus vite et gagnent +2 à +4 d\'armure. Cible prioritaire.': 'Monsters within 1.5 to 2 tiles of its banner move 25 to 35% faster and gain +2 to +4 armor. Priority target.',
+    'Toutes les 3 à 4 s, il se téléporte 1,5 à 2,5 cases plus loin : les tirs déjà en vol le ratent. Les tirs instantanés (Éclair, Prisme) le touchent sans problème.':
+      'Every 3 to 4 s, it teleports 1.5 to 2.5 tiles ahead: shots already in flight miss it. Instant attacks (Lightning, Prism) hit it with no trouble.',
+    'Rare. Il s\'arrête 1 s et fixe la tour la plus proche (2,5 cases) : elle devient de pierre et ne tire plus pendant 4 à 6 s. Jamais deux fois la même tour.':
+      'Rare. It stops for 1 s and stares at the closest tower (2.5 tiles): the tower turns to stone and stops firing for 4 to 6 s. Never the same tower twice.',
+    'Ne retire aucune vie : s\'il atteint le château, il vole 15 à 25 % de ton or. Tué, il lâche son sac (prime élevée).': 'Takes no lives: if it reaches the castle, it steals 15 to 25% of your gold. Kill it and it drops its bag (big bounty).',
+    'Boss. À sa mort, il se divise en 2 slimes royaux, qui se divisent à leur tour : jusqu\'à 32 petits (63 corps en tout). Chaque enfant a 45 à 50 % des PV de son parent et va 12 % plus vite. Les tours de zone sont idéales.':
+      'Boss. When it dies, it splits into 2 royal slimes, which split in turn: up to 32 little ones (63 bodies in all). Each child has 45 to 50% of its parent\'s health and moves 12% faster. Splash towers are ideal.',
     'Boss trapu et très blindé, aux poings de pierre.': 'A stocky, heavily armored boss with stone fists.', 'Boss cornu et couronné, protégé par une armure lourde.': 'A horned, crowned boss protected by heavy armor.',
     'Boss plus rapide et un peu moins solide que les autres.': 'A faster boss, a bit less tough than the others.', 'Boss lent, mais insensible aux ralentissements.': 'A slow boss, but immune to slows.',
     // infos courtes (bannières « Nouveau »)
@@ -923,8 +928,8 @@ function setLang(l) { SET.lang = l; saveSet(); TRC.clear(); document.title = tr(
     'volante : le Canon et le Mortier ne la touchent pas': "flying: the Cannon and Mortar can't hit it", 'insensible au feu': 'immune to fire', 'insensible au froid et au ralentissement': 'immune to cold and slows',
     'soigne jusqu\'à 5 monstres autour de lui (5 % des PV)': 'heals up to 5 monsters around it (5% health)', 'sprinte très vite puis s\'arrête, essoufflé': 'sprints very fast, then stops, out of breath',
     'protège ses voisins avec des bulles de bouclier': 'protects its neighbors with shield bubbles', 'creuse sous le chemin : intouchable sous terre': 'digs under the path: untouchable underground',
-    'les monstres autour vont plus vite et ont +2 d\'armure': 'nearby monsters move faster and get +2 armor', 'se téléporte 1,5 case plus loin toutes les 4 s': 'teleports 1.5 tiles ahead every 4 s',
-    'change une tour en pierre pendant 4 s': 'turns a tower to stone for 4 s', 'vole 15 % de ton or s\'il arrive au château ; tué, il rapporte gros': 'steals 15% of your gold if it reaches the castle; worth a lot when killed',
+    'les monstres autour vont plus vite et sont mieux blindés': 'nearby monsters move faster and are better armored', 'se téléporte plus loin toutes les 4 s, puis plus souvent': 'teleports ahead every 4 s, then more often',
+    'change une tour en pierre pendant plusieurs secondes': 'turns a tower to stone for several seconds', 'vole une part de ton or s\'il arrive au château ; tué, il rapporte gros': 'steals part of your gold if it reaches the castle; worth a lot when killed',
     'se divise en 2, 4, 8, 16, puis 32 slimes': 'splits into 2, 4, 8, 16, then 32 slimes', 'plus rapide, un peu moins solide': 'faster, a bit less tough', 'insensible au ralentissement': 'immune to slows',
     'Vague': 'Wave', 'Recul': 'Knockback', 'insensible': 'immune', 'casqué': 'helmeted', 'casqués': 'helmeted', 'en armure': 'armored', 'd\'élite': 'elite', 'essoufflé': 'out of breath', 'pétrifiée !': 'petrified!', 'sac d\'or !': 'bag of gold!', 'CRITIQUE': 'CRITICAL',
     'Horde ! Une foule de monstres de l\'ancienne génération': 'Horde! A crowd of monsters from the previous generation',
@@ -1083,17 +1088,21 @@ const BOSSES = ['boss2', 'boss', 'boss3', 'boss4', 'roi']; // vagues 5, 10, 15, 
 const bossOf = w => BOSSES[(Math.floor(w / 5) - 1) % BOSSES.length];
 function makeWave(w) {
   const av = UNLOCK.filter(u => w >= u[1]).map(u => u[0]);
+  // dès la vague 20, les premiers monstres (le gobelin surtout) laissent peu à peu la place aux nouveaux (demande de Tristan)
+  const late = Math.max(0, w - 19), WT = { gob: Math.max(0.1, 1 - late * 0.08), loup: Math.max(0.35, 1 - late * 0.04), chauve: Math.max(0.35, 1 - late * 0.04), slime: Math.max(0.5, 1 - late * 0.03) };
+  const pickOld = () => { let r = Math.random() * av.reduce((a, k) => a + (WT[k] || 1), 0); for (const k of av) { r -= WT[k] || 1; if (r <= 0) return k; } return av[av.length - 1]; };
   const fresh = UNLOCK.find(u => u[1] === w);
-  const main = fresh ? fresh[0] : pick(av);
+  const main = fresh ? fresh[0] : pickOld();
   const boss = w % 5 === 0, horde = isHorde(w); // boss toutes les 5 vagues (demande de Tristan)
   let n = 6 + Math.floor(w * 1.4);
   if (boss) n = Math.floor(n * 0.6);
   if (horde) n = Math.floor(n * 2.2);
+  const swap = Math.floor(n * (late ? Math.min(0.6, 0.04 + late * 0.016) : 0)); // part de la vague remplacée par des nouveaux monstres
   const gap = Math.max(0.28, 0.85 - w * 0.01) * (horde ? 0.55 : 1);
   const ev = horde ? Math.max(0, evOf(w) - 1) : evOf(w);
   const out = []; let t = 0;
-  for (let i = 0; i < n; i++) {
-    const ty = Math.random() < (horde ? 0.7 : 0.55) ? main : pick(av);
+  for (let i = 0; i < n - swap; i++) {
+    const ty = Math.random() < (horde ? 0.7 : 0.55 - Math.min(0.25, late * 0.01)) ? main : pickOld();
     out.push({ t, type: ty, ev });
     t += gap * (ty === 'loup' ? 0.6 : (ty === 'golem' || ty === 'yeti') ? 1.5 : 1) * rand(0.8, 1.2);
   }
@@ -1102,13 +1111,19 @@ function makeWave(w) {
   const grp = (type, k) => { const t0 = rand(0.15, 0.7) * t; for (let i = 0; i < k; i++) out.push({ t: t0 + i * 0.25, type, ev }); };
   // plus de nouveaux monstres (demande de Tristan, 2026-12-21)
   const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-  if (w >= 9) grp('galopeur', ri(4, 7));
-  if (w >= 10 && w % 2 === 0) add('voleur', w >= 20 ? ri(1, 2) : 1);
-  if (w >= 12) add('gardien', w >= 22 ? ri(2, 3) : ri(1, 2));
-  if (w >= 14) grp('taupe', ri(3, 5));
-  if (w >= 18) add('etendard', w >= 28 ? 2 : 1);
-  if (w >= 21) add('follet', ri(3, 5));
-  if (w >= 26 && (w === 26 || Math.random() < 0.25)) add('petri', 1); // très rare : un seul, environ une vague sur 4
+  t = Math.max(t, (n - swap / 2) * gap); // les remplaçants s'étalent sur toute la vague
+  if (w >= 9) grp('galopeur', ri(4, 7) + (w >= 25 ? 1 : 0));
+  if (w >= 10 && w % 2 === 0) add('voleur', w >= 20 ? 2 : 1);
+  if (w >= 12) add('gardien', w >= 26 ? ri(3, 4) : w >= 22 ? ri(2, 3) : ri(1, 2));
+  if (w >= 14) grp('taupe', w >= 25 ? ri(4, 6) : ri(3, 5));
+  if (w >= 18) add('etendard', w >= 32 ? 3 : w >= 24 ? 2 : 1);
+  if (w >= 21) add('follet', w >= 25 ? ri(4, 6) : ri(3, 5));
+  if (w >= 26 && (w === 26 || Math.random() < (w >= 40 ? 0.5 : 0.33))) add('petri', w >= 40 ? 2 : 1); // il reste rare
+  for (let left = swap; left > 0;) { // remplaçants : surtout des groupes de galopeurs, taupes et feux follets
+    const r = Math.random(), k = Math.min(left, r < 0.85 ? ri(3, 6) : 1);
+    if (r < 0.35) grp('galopeur', k); else if (r < 0.62) grp('taupe', k); else if (r < 0.85) (w >= 21 ? add('follet', k) : grp('galopeur', k)); else if (r < 0.95) add('gardien', k); else add('etendard', k);
+    left -= k;
+  }
   out.sort((a, b) => a.t - b.t);
   if (boss) out.push({ t: t + 1.5, type: bossOf(w), ev: 0 });
   return out;
@@ -1175,9 +1190,10 @@ function estats(type, w, ev, mapHp) {
   const em = (1 + 0.2 * ev) * (isHorde(w) && !b.boss ? 0.6 : 1); // horde : nombreux mais plus fragiles
   const bf = w % 10 === 5 ? 0.6 : 1; // boss des vagues 5, 15, 25… : version plus légère
   const m = hpMul(w) * (mapHp || 1) * (b.boss ? (1 + 0.5 * (w / 10 - 1)) * bf : 1) * em;
-  return { ev, hp: b.hp * m, spd: b.spd * (1 + Math.min(0.3, w * 0.004)),
+  const nk = NEWE.some(u => u[0] === type) ? PWK(w) : 0; // nouveaux ennemis : +20 % de PV à la vague 40, +40 % à la vague 60 ; prime un peu plus basse, car ils sont plus nombreux
+  return { ev, hp: b.hp * m * (1 + 0.2 * nk), spd: b.spd * (1 + Math.min(0.3, w * 0.004)),
     armor: (b.boss ? Math.min(b.armor, 2 + Math.floor(w / 5)) + Math.floor(w / 8) : b.armor ? b.armor + Math.floor(w / 8) : 0) + ev,
-    life: b.boss && w % 10 === 5 ? 6 : b.life, gold: Math.round(b.gold * (1 + CFG.goldGrowth * (w - 1)) * em * (b.boss && w % 10 === 5 ? 0.6 : 1)) };
+    life: b.boss && w % 10 === 5 ? 6 : b.life, gold: Math.round(b.gold * (1 + CFG.goldGrowth * (w - 1)) * em * (1 - 0.2 * nk) * (b.boss && w % 10 === 5 ? 0.6 : 1)) };
 }
 function spawnEnemy(type, w, d, ev, r) {
   const b = ET[type], es = estats(type, w, ev, MAP.hp);
@@ -1204,7 +1220,7 @@ function placeEnemy(e) {
 function initEx(e) {
   const x = e.ex;
   if (e.type === 'gardien') x.shCd = 1.5;
-  if (e.type === 'galopeur') { x.run = 5; x.rest = 0; }
+  if (e.type === 'galopeur') { x.run = pw('run', e.w); x.rest = 0; }
   if (e.type === 'petri') { x.cd = 2; x.gaze = 0; x.done = []; }
   if (e.type === 'taupe') { x.under = false; x.up = 1.5; x.left = 0; }
   if (e.type === 'follet') { x.tp = 4; x.gh = 0; }
@@ -1213,27 +1229,27 @@ function initEx(e) {
 // pouvoirs des nouveaux ennemis : renvoie le multiplicateur de vitesse
 function specialMove(e, dt, sp) {
   const x = e.ex; let m = 1;
-  if (x.banT > 0) { x.banT -= dt; m *= 1.25; }
+  if (x.banT > 0) { x.banT -= dt; m *= x.banS || 1.25; }
   if (x.shT > 0) { x.shT -= dt; if (x.shT <= 0) x.sh = 0; }
   if (x.gh > 0) x.gh = Math.max(0, x.gh - dt);
   switch (e.type) {
     case 'galopeur':
-      if (x.rest > 0) { x.rest -= dt; if (x.rest <= 0) x.run = 5; return 0; }
-      x.run -= sp * 3 * m * dt; if (x.run <= 0) { x.rest = 1.5; addText(e.x, e.y - 0.45, 'essoufflé', '#8fd8ff', 0.8, 0.26); }
+      if (x.rest > 0) { x.rest -= dt; if (x.rest <= 0) x.run = pw('run', e.w); return 0; }
+      x.run -= sp * 3 * m * dt; if (x.run <= 0) { x.rest = pw('rest', e.w); addText(e.x, e.y - 0.45, 'essoufflé', '#8fd8ff', 0.8, 0.26); }
       return 3 * m;
     case 'gardien':
       x.shCd -= dt;
       if (x.shCd <= 0) {
-        x.shCd = 6; sfx('shield');
-        const near = G.enemies.filter(o => o.alive && o !== e && !o.tun && dist(o.x, o.y, e.x, e.y) < 2).sort((a, b) => dist(a.x, a.y, e.x, e.y) - dist(b.x, b.y, e.x, e.y)).slice(0, 3);
-        for (const o of [e, ...near]) { o.ex.sh = Math.max(o.ex.sh || 0, o.maxHp * 0.3); o.ex.shMax = o.maxHp * 0.3; o.ex.shT = 6; }
+        const sk = pw('shield', e.w); x.shCd = pw('shieldCd', e.w); sfx('shield');
+        const near = G.enemies.filter(o => o.alive && o !== e && !o.tun && dist(o.x, o.y, e.x, e.y) < 2).sort((a, b) => dist(a.x, a.y, e.x, e.y) - dist(b.x, b.y, e.x, e.y)).slice(0, pw('shieldN', e.w));
+        for (const o of [e, ...near]) { o.ex.sh = Math.max(o.ex.sh || 0, o.maxHp * sk); o.ex.shMax = o.maxHp * sk; o.ex.shT = 6; }
         G.fx.push({ kind: 'ring', x: e.x, y: e.y, r0: 0.2, r1: 2, t: 0, life: 0.5, col: '#8fdcff' });
       }
       return m;
     case 'petri':
       if (x.gaze > 0) {
         x.gaze -= dt;
-        if (x.gaze <= 0) { const t = x.tgt; x.tgt = null; if (t && G.towers.includes(t)) { t.stoneT = 4; burst(t.x, t.y, '#d8d0c0', 12); sfx('stone'); addText(t.x, t.y - 0.4, 'pétrifiée !', '#efe6d2', 1, 0.3); } }
+        if (x.gaze <= 0) { const t = x.tgt; x.tgt = null; if (t && G.towers.includes(t)) { t.stoneT = pw('stone', e.w); burst(t.x, t.y, '#d8d0c0', 12); sfx('stone'); addText(t.x, t.y - 0.4, 'pétrifiée !', '#efe6d2', 1, 0.3); } }
         return 0;
       }
       x.cd -= dt;
@@ -1245,13 +1261,13 @@ function specialMove(e, dt, sp) {
       }
       return m;
     case 'taupe':
-      if (x.under) { x.left -= sp * m * dt; if (x.left <= 0) { x.under = false; x.up = 2; burst(e.x, e.y, '#8a6a42', 10); } }
-      else { x.up -= dt; if (x.up <= 0) { x.under = true; x.left = 5; burst(e.x, e.y, '#8a6a42', 10); } }
+      if (x.under) { x.left -= sp * m * dt; if (x.left <= 0) { x.under = false; x.up = pw('up', e.w); burst(e.x, e.y, '#8a6a42', 10); } }
+      else { x.up -= dt; if (x.up <= 0) { x.under = true; x.left = pw('dig', e.w); burst(e.x, e.y, '#8a6a42', 10); } }
       return m;
     case 'follet':
       x.tp -= dt;
       if (x.tp <= 0) {
-        x.tp = 4; sfx('tp'); const d0 = e.d; e.d = Math.min(routeLen(e) - 0.05, e.d + 1.5);
+        x.tp = pw('tpCd', e.w); sfx('tp'); const d0 = e.d; e.d = Math.min(routeLen(e) - 0.05, e.d + pw('tp', e.w));
         if (e.d > d0) { burst(e.x, e.y, '#b07aff', 10); x.gh = 0.35; for (const p of G.projs) if (p.tgt === e) p.tgt = null; placeEnemy(e); burst(e.x, e.y, '#b07aff', 8); }
       }
       return m;
@@ -1274,7 +1290,7 @@ function hurt(e, amt, kind, src, ap, holy) {
   if (!e.alive || amt <= 0) return 0;
   if (kind === 'fire' && e.b.fireImm && !holy) { immune(e); return 0; }
   if (e.arrowImm && src && src.type === 'archer') { immune(e); return 0; }
-  const arm = e.armor + (e.ex.banT > 0 ? 2 : 0);
+  const arm = e.armor + (e.ex.banT > 0 ? e.ex.banA || 2 : 0);
   if (kind === 'phys' && arm > 0) {
     const a = Math.max(0, arm - (ap || 0));
     amt = Math.max(amt * 0.3, amt - a);
@@ -1319,7 +1335,7 @@ function kill(e) {
     const gen = e.ex.gen + 1;
     for (const dd of [-0.25, 0.2]) {
       const c = spawnEnemy('roi', e.w, Math.max(0, Math.min(routeLen(e) - 0.1, e.d + dd)), 0, e.r);
-      c.ex.gen = gen; c.sz = Math.pow(0.74, gen); c.maxHp = c.hp = e.maxHp * 0.45; c.spd = e.spd * 1.12;
+      c.ex.gen = gen; c.sz = Math.pow(0.74, gen); c.maxHp = c.hp = e.maxHp * pw('roi', e.w); c.spd = e.spd * 1.12;
       c.armor = Math.max(0, e.armor - 1); c.life = ROI_LIFE[gen]; c.gold = 2; c.sent = e.sent;
     }
     G.fx.push({ kind: 'ring', x: e.x, y: e.y, r0: 0.1, r1: 0.8, t: 0, life: 0.35, col: '#8de86a' });
@@ -1332,7 +1348,7 @@ function kill(e) {
   enemyGone(e);
 }
 function updateEnemies(dt) {
-  for (const f of G.enemies) if (f.alive && f.type === 'etendard') for (const o of G.enemies) if (o !== f && o.alive && dist(o.x, o.y, f.x, f.y) < 1.5) o.ex.banT = 0.25;
+  for (const f of G.enemies) if (f.alive && f.type === 'etendard') { const R = pw('banR', f.w), sp = pw('banSpd', f.w), ar = pw('banArm', f.w); for (const o of G.enemies) if (o !== f && o.alive && dist(o.x, o.y, f.x, f.y) < R) { o.ex.banT = 0.25; o.ex.banS = sp; o.ex.banA = ar; } }
   for (const e of G.enemies) {
     if (!e.alive) continue;
     e.anim += dt; e.flash = Math.max(0, e.flash - dt); e.immT = Math.max(0, e.immT - dt);
@@ -1359,7 +1375,7 @@ function updateEnemies(dt) {
     }
     if (e.d >= routeLen(e)) {
       e.alive = false;
-      if (e.type === 'voleur') { const st = Math.floor(G.gold * 0.15); G.gold -= st; floatCenter('Le voleur a pris ' + st + ' or !', '#ffcf3a'); sfx('steal'); }
+      if (e.type === 'voleur') { const st = Math.floor(G.gold * pw('steal', e.w)); G.gold -= st; floatCenter('Le voleur a pris ' + st + ' or !', '#ffcf3a'); sfx('steal'); }
       else { G.lives -= e.life != null ? e.life : e.b.life; G.hurtFlash = 0.4; sfx('leak'); }
       enemyGone(e);
       if (G.lives <= 0) { gameOver(); return; }
@@ -3944,7 +3960,7 @@ function drawEnemy(e) {
   else if (e.type === 'taupe' && x.under) st = 'under';
   else if (e.type === 'petri' && x.gaze > 0) st = 'gaze';
   else if (e.type === 'roi' && x.gen) st = 'g' + x.gen;
-  if (e.type === 'etendard') { ctx.save(); ctx.globalAlpha *= 0.22; ctx.fillStyle = '#ff6a4a'; ctx.beginPath(); ctx.ellipse(sx, sy0 + R * 0.6, 1.5 * T, 1.5 * T * 0.55, 0, 0, TAU); ctx.fill(); ctx.restore(); }
+  if (e.type === 'etendard') { ctx.save(); ctx.globalAlpha *= 0.22; ctx.fillStyle = '#ff6a4a'; ctx.beginPath(); ctx.ellipse(sx, sy0 + R * 0.6, pw('banR', e.w) * T, pw('banR', e.w) * T * 0.55, 0, 0, TAU); ctx.fill(); ctx.restore(); }
   if (e.type === 'petri' && x.gaze > 0 && x.tgt) { const [tx, ty] = S(x.tgt.x, x.tgt.y); ctx.save(); ctx.strokeStyle = 'rgba(239,230,210,0.85)'; ctx.shadowColor = '#fff6d8'; ctx.shadowBlur = 10; ctx.lineWidth = Math.max(2, T * 0.08) * (1.2 - x.gaze); ctx.beginPath(); ctx.moveTo(sx, sy - R * 0.5); ctx.lineTo(tx, ty); ctx.stroke(); ctx.restore(); }
   const ga = x.gh > 0 ? 1 - x.gh / 0.35 : 1; if (ga < 1) ctx.globalAlpha *= ga;
   drawEnemyShape(e.b, sx, sy, R, e.face, 0, e.anim, e.flash > 0, e.ev, e.view, st);
@@ -4250,7 +4266,10 @@ function drawPreview(x, y, w, vertical) {
   const lab = (isHorde(G.wave + 1) ? 'Horde ' : 'Vague ') + (G.wave + 1) + ' :';
   ctx.fillText(lab, x, y);
   let cx = x + (vertical ? 0 : ctx.measureText(lab).width + 6), cy = y + (vertical ? 22 : 0);
-  for (const kk in counts) {
+  const rk = q => { const k = q.split('|')[0]; return ET[k].boss ? 0 : NEWE.some(u => u[0] === k) ? 2 : 1; }, keys = Object.keys(counts); // boss d'abord, puis anciens et nouveaux en alternance
+  const A = keys.filter(q => rk(q) === 1).sort((a, b) => counts[b] - counts[a]), B = keys.filter(q => rk(q) === 2).sort((a, b) => counts[b] - counts[a]), order = keys.filter(q => !rk(q));
+  while (A.length || B.length) { if (A.length) order.push(A.shift()); if (B.length) order.push(B.shift()); }
+  for (const kk of order) {
     const [k, evs] = kk.split('|');
     if (!vertical && cx > x + w - 44) break;
     drawEnemyShape(ET[k], cx + 8, cy, ET[k].boss ? 9 : 7, 1, 0, 0, false, +evs);
@@ -4589,18 +4608,18 @@ const ABIL = {
   sala: 'Insensible au feu (Brasier, boules de feu, napalm), sauf au Feu sacré du Brasier.',
   yeti: 'Insensible au froid : le Givre et les autres ralentissements n\'ont aucun effet.',
   chaman: 'Toutes les 5 s, il rend 5 % de leurs PV max aux 5 monstres les plus blessés à moins de 1,6 case.',
-  galopeur: 'Sprinte à 3 fois sa vitesse sur 5 cases, puis s\'arrête 1,5 s, essoufflé. Le Givre casse son sprint, les tirs lents le touchent pendant ses pauses.',
-  voleur: 'Ne retire aucune vie : s\'il atteint le château, il vole 15 % de ton or. Tué, il lâche son sac (prime élevée).',
-  gardien: 'Toutes les 6 s, met une bulle sur lui et sur ses 3 voisins les plus proches : elle absorbe 30 % de leurs PV max (6 s au plus). Tue-le en premier.',
-  taupe: 'Creuse sous le chemin sur 5 cases (intouchable, on ne voit qu\'un monticule), puis ressort 2 s à découvert.',
-  etendard: 'Les monstres à moins de 1,5 case de son drapeau vont 25 % plus vite et gagnent +2 d\'armure. Cible prioritaire.',
-  follet: 'Toutes les 4 s, il se téléporte 1,5 case plus loin : les tirs déjà en vol le ratent. Les tirs instantanés (Éclair, Prisme) le touchent sans problème.',
-  petri: 'Très rare. Il s\'arrête 1 s et fixe la tour la plus proche (2,5 cases) : elle devient de pierre et ne tire plus pendant 4 s. Jamais deux fois la même tour.',
+  galopeur: 'Sprinte à 3 fois sa vitesse sur 5 à 7 cases, puis s\'arrête 1 à 1,5 s, essoufflé. Le Givre casse son sprint, les tirs lents le touchent pendant ses pauses.',
+  voleur: 'Ne retire aucune vie : s\'il atteint le château, il vole 15 à 25 % de ton or. Tué, il lâche son sac (prime élevée).',
+  gardien: 'Toutes les 4 à 6 s, met une bulle sur lui et sur ses 3 à 5 voisins les plus proches : elle absorbe 30 à 50 % de leurs PV max (6 s au plus). Tue-le en premier.',
+  taupe: 'Creuse sous le chemin sur 5 à 7 cases (intouchable, on ne voit qu\'un monticule), puis ressort 1,5 à 2 s à découvert.',
+  etendard: 'Les monstres à moins de 1,5 à 2 cases de son drapeau vont 25 à 35 % plus vite et gagnent +2 à +4 d\'armure. Cible prioritaire.',
+  follet: 'Toutes les 3 à 4 s, il se téléporte 1,5 à 2,5 cases plus loin : les tirs déjà en vol le ratent. Les tirs instantanés (Éclair, Prisme) le touchent sans problème.',
+  petri: 'Rare. Il s\'arrête 1 s et fixe la tour la plus proche (2,5 cases) : elle devient de pierre et ne tire plus pendant 4 à 6 s. Jamais deux fois la même tour.',
   boss2: 'Boss trapu et très blindé, aux poings de pierre.',
   boss: 'Boss cornu et couronné, protégé par une armure lourde.',
   boss3: 'Boss plus rapide et un peu moins solide que les autres.',
   boss4: 'Boss lent, mais insensible aux ralentissements.',
-  roi: 'Boss. À sa mort, il se divise en 2 slimes royaux, qui se divisent à leur tour : jusqu\'à 32 petits (63 corps en tout). Chaque enfant a 45 % des PV de son parent et va 12 % plus vite. Les tours de zone sont idéales.',
+  roi: 'Boss. À sa mort, il se divise en 2 slimes royaux, qui se divisent à leur tour : jusqu\'à 32 petits (63 corps en tout). Chaque enfant a 45 à 50 % des PV de son parent et va 12 % plus vite. Les tours de zone sont idéales.',
 };
 function codexFirst(k) {
   const u = UNLOCK.find(q => q[0] === k); if (u) return 'Apparaît à la vague ' + u[1];
@@ -4683,8 +4702,8 @@ function codexMonster(x, y, w, h, land) {
   // tableau des stats
   let yy = Math.max(sy + 40, y + 126);
   const spdTxt = fmt(es.spd) + ' case/s' + (k === 'galopeur' ? ' (×3 en sprint)' : '');
-  const rows = [['❤️ Points de vie', k === 'roi' ? Math.round(es.hp) + ' (+ ~' + Math.round(es.hp * 3.7) + ' en petits)' : String(Math.round(es.hp))], ['🛡 Armure', es.armor + (es.armor ? ' (−' + es.armor + ' par coup physique)' : '')],
-    ['💨 Vitesse', spdTxt], ['💰 Prime', es.gold + ' or'], ['💔 Vies retirées', b.life === 0 ? '0 (vole 15 % de l\'or)' : String(es.life)]];
+  const rows = [['❤️ Points de vie', k === 'roi' ? Math.round(es.hp) + ' (+ ~' + Math.round(es.hp * (r => r + r ** 2 + r ** 3 + r ** 4 + r ** 5)(2 * pw('roi', wv))) + ' en petits)' : String(Math.round(es.hp))], ['🛡 Armure', es.armor + (es.armor ? ' (−' + es.armor + ' par coup physique)' : '')],
+    ['💨 Vitesse', spdTxt], ['💰 Prime', es.gold + ' or'], ['💔 Vies retirées', b.life === 0 ? '0 (vole ' + Math.round(pw('steal', wv) * 100) + ' % de l\'or)' : String(es.life)]];
   const rh = land ? 20 : 23, half = land && w > 380 ? 0 : 0;
   rows.forEach(([a, v], i) => { const ry = yy + i * rh; ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.09)'; ctx.fillRect(x + 8, ry, w - 16, rh); ctx.font = font(13, true); ctx.fillStyle = '#cfe0ee'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(a, x + 14, ry + rh / 2); ctx.font = font(13, true); ctx.fillStyle = '#fff'; ctx.textAlign = 'right'; ctx.fillText(v, x + w - 14, ry + rh / 2, w * 0.55); });
   yy += rows.length * rh + 8;
@@ -4692,6 +4711,7 @@ function codexMonster(x, y, w, h, land) {
   const parts = [{ t: 'Capacité', b: 1, c: '#ffe36b', k: 1.05 }, { t: ABIL[k] || b.info || '', gap: 6 }];
   if (b.fly) parts.push({ t: 'Tours qui la touchent : ' + air + ' (et toutes les tours près d\'un Tambour qui voit les volants).', c: '#cdb8ff', gap: 6 });
   if (b.boss) parts.push({ t: 'Comme tous les boss : étourdissements et ralentissements 2 fois moins efficaces, la Tornade le repousse 4 fois moins. Il retire ' + b.life + ' vies (6 aux vagues 5, 15, 25…).', c: '#ffb3a8', gap: 6 });
+  if (NEWE.some(u => u[0] === k)) parts.push({ t: 'Il se renforce de la vague 20 à la vague 60 : +40 % de PV et des capacités de plus en plus fortes.', c: '#ffb3a8', gap: 6 });
   if (!b.boss && GEAR_EV.includes(k)) parts.push({ t: 'Évolution : toutes les 10 vagues (11, 21, 31), +20 % de PV et +1 d\'armure (casque, armure, puis élite).', c: '#9fb7cc' });
   parts.push({ t: 'Les chiffres suivent la vague et la carte choisies (+ et −). L\'armure ne réduit que les dégâts physiques (flèches, boulets) ; au moins 30 % passent toujours.', c: '#7f95a8', k: 0.9 });
   textBlock(parts, x + 12, yy, w - 24, y + h - yy - 8, 13.5);
