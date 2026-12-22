@@ -684,6 +684,13 @@ const SND = (() => {
     stone: [300, 1, 0.4, t => { nz(t, 0.002, 0.25, 0.3, 'bandpass', 500, 200, 1.2); osc('square', 90, 60, t, 0.003, 0.2, 0.06, null, { lp: 500 }); }],
     shield: [250, 0, 0.3, t => { osc('sine', 600, 950, t, 0.02, 0.22, 0.08); osc('sine', 900, 1400, t + 0.04, 0.02, 0.2, 0.05); }],
     tp: [150, 0, 0.18, t => osc('sine', 380, 1700, t, 0.005, 0.12, 0.08)],
+    eclat: [120, 1, 0.8, t => { [1175, 1480, 1760, 2349].forEach((f, i) => osc('sine', f, f, t + i * 0.07, 0.003, 0.3, 0.13)); osc('triangle', 294, 587, t, 0.02, 0.4, 0.08); }],
+    freeze: [300, 1, 0.9, t => { nz(t, 0.02, 0.7, 0.2, 'highpass', 2500, 6000); [2093, 1568, 1047].forEach((f, i) => osc('triangle', f, f * 0.98, t + i * 0.09, 0.004, 0.4, 0.12)); }],
+    heal: [300, 1, 0.9, t => [523, 659, 784, 1047, 1319].forEach((f, i) => osc('sine', f, f, t + i * 0.08, 0.01, 0.4, 0.15))],
+    fury: [300, 1, 0.9, t => { osc('sawtooth', 110, 330, t, 0.05, 0.6, 0.14, null, { lp: 1200 }); nz(t, 0.1, 0.6, 0.35, 'bandpass', 400, 1600, 0.8); }],
+    reflux: [300, 1, 0.9, t => { osc('sine', 1400, 160, t, 0.02, 0.7, 0.16); osc('sine', 1100, 120, t + 0.06, 0.02, 0.7, 0.1); nz(t, 0.05, 0.6, 0.25, 'bandpass', 1500, 250, 1.4); }],
+    fall: [300, 1, 0.7, t => { osc('sine', 1300, 220, t, 0.02, 0.55, 0.14); nz(t, 0.3, 0.3, 0.2, 'bandpass', 600, 1800, 0.9); }],
+    meteor: [200, 1, 1.2, t => { nz(t, 0.003, 0.9, 0.6, 'lowpass', 2200, 50); osc('sine', 90, 26, t, 0.004, 0.9, 0.5); }],
     bossDie: [300, 1, 1.4, t => { nz(t, 0.004, 0.9, 0.55, 'lowpass', 2000, 50); osc('sine', 80, 24, t, 0.005, 1.1, 0.5); osc('sawtooth', 220, 55, t, 0.01, 0.6, 0.08, null, { lp: 700 }); }],
     wave: [600, 1, 1, t => { [[220, 0, 0.22], [330, 0.24, 0.55]].forEach(([f, dt, d]) => { osc('sawtooth', f, f, t + dt, 0.04, d, 0.11, null, { lp: 1300 }); osc('sawtooth', f, f, t + dt, 0.04, d, 0.08, null, { lp: 1300, det: 9 }); }); }],
     boss: [900, 1, 1.8, t => { osc('sawtooth', 58, 44, t, 0.15, 1.3, 0.22, null, { lp: 420, q: 4 }); osc('sawtooth', 87, 66, t + 0.05, 0.15, 1.2, 0.12, null, { lp: 500 }); nz(t, 0.2, 1.1, 0.22, 'lowpass', 500, 120); osc('sawtooth', 110, 110, t + 0.9, 0.05, 0.7, 0.1, null, { lp: 900, det: -8 }); }],
@@ -932,9 +939,26 @@ function setLang(l) { SET.lang = l; saveSet(); TRC.clear(); document.title = tr(
     'change une tour en pierre pendant plusieurs secondes': 'turns a tower to stone for several seconds', 'vole une part de ton or s\'il arrive au château ; tué, il rapporte gros': 'steals part of your gold if it reaches the castle; worth a lot when killed',
     'se divise en 2, 4, 8, 16, puis 32 slimes': 'splits into 2, 4, 8, 16, then 32 slimes', 'plus rapide, un peu moins solide': 'faster, a bit less tough', 'insensible au ralentissement': 'immune to slows',
     'Vague': 'Wave', 'Recul': 'Knockback', 'insensible': 'immune', 'casqué': 'helmeted', 'casqués': 'helmeted', 'en armure': 'armored', 'd\'élite': 'elite', 'essoufflé': 'out of breath', 'pétrifiée !': 'petrified!', 'sac d\'or !': 'bag of gold!', 'CRITIQUE': 'CRITICAL',
+    // éclats de fléau et bonus
+    'Gel du temps': 'Time Freeze', 'Purification': 'Purification', 'Fureur': 'Fury', 'Météore': 'Meteor', 'Reflux': 'Reflux', 'Réparation': 'Repair', 'Utiliser': 'Use',
+    'Gel du temps !': 'Time Freeze!', 'Purification !': 'Purification!', 'Fureur !': 'Fury!', 'Météore !': 'Meteor!', 'Reflux !': 'Reflux!', 'Réparation !': 'Repair!',
+    'Fige tous les monstres présents pendant 5 s (2,5 s pour un boss).': 'Freezes every monster on the map for 5 s (2.5 s for a boss).',
+    'Libère les tours pétrifiées, brise les bulles et annule l\'armure pendant 10 s.': 'Frees petrified towers, breaks shields and cancels armor for 10 s.',
+    'Toutes les tours attaquent 2 fois plus vite pendant 12 s.': 'All towers attack twice as fast for 12 s.',
+    'Tombe où tu veux : enlève 40 % des PV max (10 % à un boss). Sans effet dans un tunnel.': 'Falls where you want: removes 40% of max health (10% for a boss). No effect in tunnels.',
+    'Renvoie tous les monstres 6 cases en arrière (2 cases pour un boss).': 'Sends every monster 6 tiles back (2 tiles for a boss).',
+    'Rend 5 vies au château, sans dépasser 20 vies.': 'Restores 5 lives to the castle, up to 20 lives.',
+    'Un seul bonus par vague : attends la suivante.': 'Only one bonus per wave: wait for the next one.', 'Le château est déjà intact.': 'The castle is already intact.', 'Aucun monstre sur le chemin.': 'No monsters on the path.',
+    'Bonus : jeu en pause': 'Bonuses: game paused', 'Touche un bonus pour voir son effet. Un seul par vague.': 'Tap a bonus to see what it does. One per wave.',
+    'Touche l\'endroit où le météore doit tomber. Garde le doigt posé pour viser.': 'Tap where the meteor should fall. Keep your finger down to aim.',
+    'Porteur de fléau ! Tue ce monstre maudit pour gagner un éclat': 'Scourge bearer! Kill this cursed monster to earn a shard',
+    'Tué, il lâche 2 éclats de fléau (1 aux vagues 5, 15, 25…).': 'Drops 2 scourge shards when killed (1 on waves 5, 15, 25…).', 'Tué, il lâche 1 éclat de fléau (une fois par vague).': 'Drops 1 scourge shard when killed (once per wave).',
     'Horde ! Une foule de monstres de l\'ancienne génération': 'Horde! A crowd of monsters from the previous generation',
   });
   const RX = [
+    [/^Un porteur de fléau approche !(?: · (.+))?$/, (m, r) => 'A scourge bearer is coming!' + (r ? ' · ' + tr(r) : '')],
+    [/^Il te manque (\d+) éclats?\.$/, (m, n) => 'You need ' + n + ' more shard' + (n > 1 ? 's.' : '.')],
+    [/^Éclats de fléau gagnés : (\d+) · en réserve : (\d+)$/, 'Scourge shards earned: $1 · in stock: $2'],
     [/^(.+) Au niveau 2 : 3 voies au choix\.$/, (m, d) => tr(d) + ' At level 2: choose 1 of 3 paths.'],
     [/^(\S+) (.+)$/u, (m, e, n) => /\p{Extended_Pictographic}/u.test(e) && NM[n] !== undefined ? e + ' ' + NM[n] : m],
     [/^Nouveau : (.+?)(?: \((.+)\))?$/, (m, n, i) => 'New: ' + nm(n) + (i ? ' (' + tr(i) + ')' : '')],
@@ -1019,6 +1043,7 @@ function newGame(mapId) {
     towers: [], enemies: [], projs: [], fx: [], bolts: [], texts: [], pending: [], zones: [],
     waveLeft: {}, waveTotal: {}, occ: new Map(), breakT: -1, speed: 1, paused: false,
     sel: null, buildType: 'archer', pickBr: -1, banner: null, kills: 0, hurtFlash: 0, next: makeWave(1), best: bestOf(MAP.id),
+    bon: null, bonW: 0, fury: 0, pur: 0, met: null, petW: 0, ecl: 0,
   };
   screen = 'play';
 }
@@ -1031,11 +1056,12 @@ function serialize() {
   return {
     v: 2, map: G.map, gold: G.gold, lives: G.lives, wave: G.wave, time: G.time, breakT: G.breakT, kills: G.kills, speed: G.speed,
     waveLeft: G.waveLeft, waveTotal: G.waveTotal, pending: G.pending, next: G.next,
+    bonW: G.bonW, fury: G.fury, pur: G.pur, met: G.met, petW: G.petW, ecl: G.ecl,
     towers: G.towers.map(t => ({ type: t.type, c: t.c, r: t.r, lvl: t.lvl, br: t.br, invested: t.invested, mode: t.mode, dmgDone: t.dmgDone, cd: t.cd })),
     enemies: G.enemies.filter(e => e.alive).map(e => ({
       type: e.type, w: e.w, ev: e.ev, d: e.d, r: e.r || 0, hp: e.hp, maxHp: e.maxHp, spd: e.spd, armor: e.armor, gold: e.gold,
       slowAmt: e.slowAmt, slowT: e.slowT, stunT: e.stunT, burn: e.burn, burnT: e.burnT, burnSrc: idx(e.burnSrc), burnHoly: !!e.burnHoly, healCd: e.healCd,
-      brittle: e.brittle, mark: e.mark, markT: e.markT, pvuln: e.pvuln, life: e.life, sz: e.sz, sent: !!e.sent,
+      brittle: e.brittle, mark: e.mark, markT: e.markT, pvuln: e.pvuln, life: e.life, sz: e.sz, sent: !!e.sent, port: !!e.port,
       ex: Object.assign({}, e.ex, { tgt: undefined }),
       poison: e.poison.map(p => ({ dps: p.dps, t: p.t, src: idx(p.src) })),
     })),
@@ -1052,7 +1078,8 @@ function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } 
 function restore(s) {
   newGame(s.map || 'lacets');
   Object.assign(G, { gold: s.gold, lives: s.lives, wave: s.wave, time: s.time, breakT: s.breakT, kills: s.kills,
-                     speed: s.speed || 1, waveLeft: s.waveLeft, waveTotal: s.waveTotal || {}, pending: s.pending, next: s.next });
+                     speed: s.speed || 1, waveLeft: s.waveLeft, waveTotal: s.waveTotal || {}, pending: s.pending, next: s.next,
+                     bonW: s.bonW || 0, fury: s.fury || 0, pur: s.pur || 0, met: s.met || null, petW: s.petW || 0, ecl: s.ecl || 0 });
   for (const o of s.towers) {
     if (!TT[o.type]) continue;
     const br = o.br != null ? o.br : (o.lvl > 0 ? 0 : -1); // anciennes sauvegardes : 1re voie
@@ -1066,7 +1093,7 @@ function restore(s) {
     Object.assign(e, { hp: o.hp, maxHp: o.maxHp, spd: o.spd, armor: o.armor, gold: o.gold, slowAmt: o.slowAmt, slowT: o.slowT, stunT: o.stunT || 0,
                        burn: o.burn, burnT: o.burnT, burnSrc: tw(o.burnSrc), burnHoly: !!o.burnHoly, healCd: o.healCd, brittle: o.brittle || 0, mark: o.mark || 0,
                        markT: o.markT || 0, pvuln: o.pvuln || 0, poison: o.poison.map(p => ({ dps: p.dps, t: p.t, src: tw(p.src) })) });
-    if (o.life != null) e.life = o.life; if (o.sz) e.sz = o.sz; if (o.ex) Object.assign(e.ex, o.ex); if (e.ex.gaze > 0) e.ex.gaze = 0;
+    if (o.life != null) e.life = o.life; if (o.sz) e.sz = o.sz; e.port = !!o.port; if (o.ex) Object.assign(e.ex, o.ex); if (e.ex.gaze > 0) e.ex.gaze = 0;
   }
 }
 function continueGame() {
@@ -1076,7 +1103,7 @@ function continueGame() {
   if (s) restore(s); else newGame(menuMap);
 }
 function startNew(mapId) { askFullscreen(); clearSave(); newGame(mapId); }
-function quitToMenu() { if (G.vs) { leaveVersus(); return; } saveGame(); G.sel = null; G.fuse = null; menuMap = G.map; screen = 'title'; menuPage = 'levels'; menuConfirm = false; }
+function quitToMenu() { if (G.vs) { leaveVersus(); return; } saveGame(); G.sel = null; G.fuse = null; G.bon = null; menuMap = G.map; screen = 'title'; menuPage = 'levels'; menuConfirm = false; }
 window.addEventListener('pagehide', () => { if (G && !G.over) saveGame(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G && !G.over) saveGame(); });
 
@@ -1125,6 +1152,7 @@ function makeWave(w) {
     left -= k;
   }
   out.sort((a, b) => a.t - b.t);
+  if (isPortWave(w)) { const c = out.filter(s => ['gob', 'loup', 'chauve', 'golem', 'slime', 'sala', 'yeti', 'chaman'].includes(s.type)); if (c.length) c[Math.floor(c.length / 2)].port = true; }
   if (boss) out.push({ t: t + 1.5, type: bossOf(w), ev: 0 });
   return out;
 }
@@ -1144,7 +1172,7 @@ function startWave() {
   const w = ++G.wave;
   const list = G.next;
   const t0 = G.time + 0.4;
-  for (const s of list) G.pending.push({ t: t0 + s.t, type: s.type, w, ev: s.ev });
+  for (const s of list) G.pending.push({ t: t0 + s.t, type: s.type, w, ev: s.ev, port: s.port });
   G.pending.sort((a, b) => a.t - b.t);
   G.waveLeft[w] = list.length; G.waveTotal[w] = list.length;
   G.breakT = -1;
@@ -1162,6 +1190,7 @@ function startWave() {
   if (isHorde(w)) sub = 'Horde ! Une foule de monstres de l\'ancienne génération';
   if (w % 5 === 0) sub = (ET[bossOf(w)].art || 'Le') + ' ' + ET[bossOf(w)].name + ' arrive !';
   if (nw && !sub.includes(ET[nw[0]].name)) sub += (sub ? ' · nouveau : ' : 'Nouveau : ') + ET[nw[0]].name;
+  if (list.some(s => s.port)) sub = w === PORT.from ? 'Porteur de fléau ! Tue ce monstre maudit pour gagner un éclat' : 'Un porteur de fléau approche !' + (sub ? ' · ' + sub : '');
   G.banner = { txt: 'Vague ' + w, sub, t: 3 };
   sfx(w % 5 === 0 ? 'boss' : 'wave'); if (sub && w % 5 !== 0) setTimeout(() => sfx('news'), 450);
   saveGame();
@@ -1290,7 +1319,7 @@ function hurt(e, amt, kind, src, ap, holy) {
   if (!e.alive || amt <= 0) return 0;
   if (kind === 'fire' && e.b.fireImm && !holy) { immune(e); return 0; }
   if (e.arrowImm && src && src.type === 'archer') { immune(e); return 0; }
-  const arm = e.armor + (e.ex.banT > 0 ? e.ex.banA || 2 : 0);
+  const arm = G.pur > 0 ? 0 : e.armor + (e.ex.banT > 0 ? e.ex.banA || 2 : 0);
   if (kind === 'phys' && arm > 0) {
     const a = Math.max(0, arm - (ap || 0));
     amt = Math.max(amt * 0.3, amt - a);
@@ -1320,7 +1349,7 @@ function kill(e) {
   e.alive = false;
   const g = Math.round(e.gold * bountyMul());
   G.gold += g; G.kills++;
-  addText(e.x, e.y - 0.3, '+' + g, '#ffd84a', 0.8, 0.3);
+  addText(e.x, e.y - 0.3, '+' + g, '#ffd84a', 0.8, 0.3); winEclats(eclatsOf(e), e.x, e.y);
   burst(e.x, e.y, e.b.col, e.b.boss ? 30 : 8); sfx(e.b.boss && !(e.type === 'roi' && e.ex.gen) ? 'bossDie' : (e.type === 'roi' || e.b.split) ? 'squish' : 'pop');
   if (e.burnT > 0 && e.burnSrc && e.burnSrc.lvl > 0 && e.burnSrc.type === 'feu') { // feu sacré : explosion
     const s = st(e.burnSrc);
@@ -1351,10 +1380,11 @@ function updateEnemies(dt) {
   for (const f of G.enemies) if (f.alive && f.type === 'etendard') { const R = pw('banR', f.w), sp = pw('banSpd', f.w), ar = pw('banArm', f.w); for (const o of G.enemies) if (o !== f && o.alive && dist(o.x, o.y, f.x, f.y) < R) { o.ex.banT = 0.25; o.ex.banS = sp; o.ex.banA = ar; } }
   for (const e of G.enemies) {
     if (!e.alive) continue;
-    e.anim += dt; e.flash = Math.max(0, e.flash - dt); e.immT = Math.max(0, e.immT - dt);
+    const fz = e.ex.fz > 0; if (fz) e.ex.fz -= dt; else e.anim += dt; // figé par le Gel du temps
+    e.flash = Math.max(0, e.flash - dt); e.immT = Math.max(0, e.immT - dt);
     e.markT = Math.max(0, e.markT - dt);
     let sp = e.spd;
-    sp *= specialMove(e, dt, sp);
+    if (fz) sp = 0; else sp *= specialMove(e, dt, sp);
     if (e.slowT > 0) { e.slowT -= dt; if (!e.b.slowImm) sp *= 1 - e.slowAmt * (e.b.boss ? 0.5 : 1); }
     if (e.stunT > 0) { e.stunT -= dt; sp = 0; }
     e.d += sp * dt;
@@ -1364,7 +1394,7 @@ function updateEnemies(dt) {
       e.poison = e.poison.filter(p => p.t > 0);
     }
     if (!e.alive) continue;
-    if (e.b.heal) {
+    if (e.b.heal && !fz) {
       e.healCd -= dt;
       if (e.healCd <= 0) {
         e.healCd = 5; // un soin toutes les 5 s (demande de Tristan)
@@ -1483,6 +1513,7 @@ function applyBuffs() {
 }
 function updateTowers(dt) {
   applyBuffs();
+  if (G.fury > 0) for (const t of G.towers) { if (['aura', 'blades', 'beam'].includes(modeOf(t))) t.bDmg *= 2; else t.bRate *= 2; } // Fureur : les tours à dégâts continus doublent leurs dégâts
   for (const t of G.towers) {
     const T = TT[t.type], s = st(t), mode = modeOf(t);
     const range = rangeOf(t), dm = t.bDmg, air = T.air || t.seeAir;
@@ -1710,8 +1741,10 @@ function step(dt) {
   while (G.pending.length && G.pending[0].t <= G.time) {
     const s = G.pending.shift();
     const e = spawnEnemy(s.type, s.w, 0, s.ev, s.sent ? pickRoute(s.w, true) : null);
+    if (s.port && !G.vs) { e.port = true; e.maxHp = e.hp = e.hp * PORT.hp; e.sz = PORT.size; }
     if (s.sent) { e.sent = true; e.gold = Math.round(e.gold * VSCFG.bounty); }
   }
+  if (!G.vs) stepBonus(dt);
   updateTowers(dt);
   updateProjs(dt);
   updateEnemies(dt);
@@ -1733,7 +1766,7 @@ let last = performance.now(), acc = 0;
 const DT = 1 / 60;
 function frame(now) {
   const real = Math.min(0.1, (now - last) / 1000); last = now;
-  if (screen === 'play' && !G.paused && !G.fuse) {
+  if (screen === 'play' && !G.paused && !G.fuse && !G.bon) {
     acc += real * G.speed;
     let n = 0;
     while (acc >= DT && n < 12 && screen === 'play') { if (VS) vsStep(DT); else step(DT); acc -= DT; n++; }
@@ -2111,7 +2144,7 @@ function drawAmbient(under) {
     // ronds dans l'eau du marais
     if (AMB.ponds) for (const [x, y, r] of AMB.ponds) { const k = (((t * 0.5 + x * 7.3 + y) % 2) + 2) % 2 / 2, [sx, sy] = S(x, y); ctx.strokeStyle = 'rgba(220,250,255,' + (0.5 * (1 - k)) + ')'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(sx, sy, r * T * k * 0.8, r * T * k * 0.45, 0, 0, TAU); ctx.stroke(); }
     waterAnim(t);
-    critUpdate(G && (G.paused || G.fuse) ? 0 : dt * (G ? G.speed || 1 : 1)); critDraw(false);
+    critUpdate(G && (G.paused || G.fuse || G.bon) ? 0 : dt * (G ? G.speed || 1 : 1)); critDraw(false);
     // décor de la carte
     MAP.decor.forEach(([x, y, em], i) => { const k = DECOR_KIND[em]; const [sx, sy] = S(x + 0.5, y + 0.5); if (k) drawDecorItem(ctx, k, sx, sy, T, t, i * 1.7); else { ctx.font = efont(T * 0.72); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(em, sx, sy); } });
     ctx.restore(); return;
@@ -2330,7 +2363,7 @@ function napSprites() {
   gr.addColorStop(0, 'rgba(255,170,60,0.9)'); gr.addColorStop(0.5, 'rgba(255,90,20,0.35)'); gr.addColorStop(1, 'rgba(255,60,0,0)'); h.fillStyle = gr; h.fillRect(0, 0, 64, 64); NAP.glow = c;
 }
 function drawNapalmZones(zones, T) {
-  const now = performance.now() / 1000; NAP.dt = G.paused || G.fuse ? 0 : Math.min(0.05, now - (NAP.last || now)) * (G.speed || 1); NAP.last = now;
+  const now = performance.now() / 1000; NAP.dt = G.paused || G.fuse || G.bon ? 0 : Math.min(0.05, now - (NAP.last || now)) * (G.speed || 1); NAP.last = now;
   if (!zones.length) return; if (!NAP.flame) napSprites();
   const flames = [];
   for (const z of zones) {
@@ -3963,7 +3996,10 @@ function drawEnemy(e) {
   if (e.type === 'etendard') { ctx.save(); ctx.globalAlpha *= 0.22; ctx.fillStyle = '#ff6a4a'; ctx.beginPath(); ctx.ellipse(sx, sy0 + R * 0.6, pw('banR', e.w) * T, pw('banR', e.w) * T * 0.55, 0, 0, TAU); ctx.fill(); ctx.restore(); }
   if (e.type === 'petri' && x.gaze > 0 && x.tgt) { const [tx, ty] = S(x.tgt.x, x.tgt.y); ctx.save(); ctx.strokeStyle = 'rgba(239,230,210,0.85)'; ctx.shadowColor = '#fff6d8'; ctx.shadowBlur = 10; ctx.lineWidth = Math.max(2, T * 0.08) * (1.2 - x.gaze); ctx.beginPath(); ctx.moveTo(sx, sy - R * 0.5); ctx.lineTo(tx, ty); ctx.stroke(); ctx.restore(); }
   const ga = x.gh > 0 ? 1 - x.gh / 0.35 : 1; if (ga < 1) ctx.globalAlpha *= ga;
+  if (e.port) drawPorter(e, sx, sy, R);
   drawEnemyShape(e.b, sx, sy, R, e.face, 0, e.anim, e.flash > 0, e.ev, e.view, st);
+  if (e.port) BON.coin(ctx, sx, sy - R * 2, L.T * 0.2);
+  if (x.fz > 0) drawFrozen(e, sx, sy, R);
   if (x.sh > 0) MON.bubble(sx, sy, R, e.anim, 0.35 + 0.55 * Math.min(1, x.sh / (x.shMax || 1)));
   if (e.stunT > 0) { ctx.fillStyle = '#ffe36b'; for (let k = 0; k < 3; k++) { const a = e.anim * 6 + k * 2.1; ctx.beginPath(); ctx.arc(sx + Math.cos(a) * R * 0.8, sy - R * 1.1 + Math.sin(a) * R * 0.25, R * 0.12, 0, TAU); ctx.fill(); } }
   if (e.slowT > 0 && !e.b.slowImm) { ctx.strokeStyle = 'rgba(170,230,255,0.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx, sy, R + 3, 0, TAU); ctx.stroke(); }
@@ -4293,10 +4329,17 @@ function drawHud() {
   ctx.fillStyle = 'rgba(6,12,10,0.94)'; ctx.fillRect(0, 0, W, L.hud);
   const h = L.hud - 12, y = 6, narrow = W < 400, fs = narrow ? 13.5 : 15;
   let x = 6;
+  // largeur restante pour le bouton de vague : sur un petit écran, on retire d'abord le numéro de vague (déjà écrit sur le bouton), puis on abrège l'or
+  const PW = t => { ctx.font = font(fs, true); return ctx.measureText(t).width + fs * 2 + 9; }, big = String(Math.floor(G.gold));
+  const free = (g, w) => W - 108 - 6 - PW(String(Math.max(0, G.lives))) - PW(g) - (G.vs ? 0 : PW(String(ECL.n))) - (w ? PW(String(G.wave)) : 0);
+  const showW = G.vs || free(big, true) >= 88, gTxt = G.gold >= 10000 && free(big, showW) < 88 ? Math.floor(G.gold / 1000) + 'k' : big;
   x += pill(x, y, h, '❤️', String(Math.max(0, G.lives)), G.lives <= 5 ? '#ff6b5a' : '#ffffff', G.lives <= 5 ? 'rgba(255,60,60,0.2)' : null, fs);
-  x += pill(x, y, h, '💰', String(Math.floor(G.gold)), '#ffd84a', null, fs);
+  x += pill(x, y, h, '💰', gTxt, '#ffd84a', null, fs);
   if (G.vs) x += pill(x, y, h, '📈', '+' + fmt(G.income), '#8fffb0', null, fs - 1.5);
-  else x += pill(x, y, h, '🌊', String(G.wave), '#9fe8ff', null, fs);
+  else {
+    if (showW) x += pill(x, y, h, '🌊', String(G.wave), '#9fe8ff', null, fs);
+    const w = eclPill(x, y, h, fs); ui.push({ x: x - 2, y: 0, w: w + 4, h: L.hud, fn: openBonus, ecl: true }); x += w + 5;
+  }
   // à droite : pause, vitesse, lancer la vague
   const bh = h + 2, by = y - 1, pw = 40, sw = 44;
   button(W - 6 - pw, by, pw, bh, '❚❚', () => { G.paused = true; G.toast = null; G.restartAsk = false; }, { bg: '#3a5068', fs: 15, flat: true });
@@ -4523,6 +4566,7 @@ function drawTitle() {
     drawLandscape(0);
     const colW = Math.min(360, W - 40), x = (W - colW) / 2;
     let y = land ? H * 0.1 : H * 0.19;
+    { const hh = 30; ctx.font = font(15, true); const w = ctx.measureText(String(ECL.n)).width + 34; eclPill(W - w - 10, 10, hh, 15); }
     logo(W / 2, y, Math.min(40, W / 10)); y += land ? 30 : 36;
     ctx.font = font(14, true); ctx.fillStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.5)';
     ctx.strokeText('Tower defense · 12 tours · 36 spécialisations', W / 2, y, W - 20); ctx.fillText('Tower defense · 12 tours · 36 spécialisations', W / 2, y, W - 20);
@@ -4709,6 +4753,8 @@ function codexMonster(x, y, w, h, land) {
   yy += rows.length * rh + 8;
   const air = ORDER.filter(q => TT[q].air && !['eco', 'buff'].includes(TT[q].mode)).map(q => TT[q].name).join(', ');
   const parts = [{ t: 'Capacité', b: 1, c: '#ffe36b', k: 1.05 }, { t: ABIL[k] || b.info || '', gap: 6 }];
+  if (b.boss) parts.push({ t: 'Tué, il lâche 2 éclats de fléau (1 aux vagues 5, 15, 25…).', c: '#ffc8ff', gap: 6 });
+  if (k === 'petri') parts.push({ t: 'Tué, il lâche 1 éclat de fléau (une fois par vague).', c: '#ffc8ff', gap: 6 });
   if (b.fly) parts.push({ t: 'Tours qui la touchent : ' + air + ' (et toutes les tours près d\'un Tambour qui voit les volants).', c: '#cdb8ff', gap: 6 });
   if (b.boss) parts.push({ t: 'Comme tous les boss : étourdissements et ralentissements 2 fois moins efficaces, la Tornade le repousse 4 fois moins. Il retire ' + b.life + ' vies (6 aux vagues 5, 15, 25…).', c: '#ffb3a8', gap: 6 });
   if (NEWE.some(u => u[0] === k)) parts.push({ t: 'Il se renforce de la vague 20 à la vague 60 : +40 % de PV et des capacités de plus en plus fortes.', c: '#ffb3a8', gap: 6 });
@@ -4747,10 +4793,220 @@ function drawOver() {
   ctx.fillStyle = '#ff8a7a'; ctx.font = font(Math.min(32, W / 12), true); ctx.fillText('Le bastion est tombé', cx, y); y += 46;
   ctx.fillStyle = '#ffffff'; ctx.font = font(20, true); ctx.fillText(MAP.name + ' · vague ' + G.wave, cx, y); y += 30;
   ctx.font = font(16); ctx.fillStyle = '#cfe3f5'; ctx.fillText('Monstres vaincus : ' + G.kills, cx, y); y += 26;
+  ctx.fillStyle = '#ffc8ff'; ctx.fillText('Éclats de fléau gagnés : ' + (G.ecl || 0) + ' · en réserve : ' + ECL.n, cx, y, W - 20); y += 26;
   ctx.fillStyle = '#ffd84a'; ctx.fillText(G.newBest ? '🏆 Nouveau record !' : '🏆 Record : vague ' + G.best, cx, y); y += 44;
   button(cx - 120, y, 240, 54, '↻ Rejouer sur cette carte', () => startNew(G.map), { bg: '#21a35a', fs: 17 });
   button(cx - 120, y + 64, 240, 44, '☰ Menu d\'accueil', () => { menuMap = G.map; screen = 'title'; menuPage = 'home'; menuConfirm = false; }, { bg: '#3a5068', fs: 16 });
 }
+
+/* =========================================================
+   ÉCLATS DE FLÉAU ET BONUS (demande de Tristan, 2026-12-22)
+   - monnaie rare gardée d'une partie à l'autre, gagnée en solo seulement
+   - un seul bonus par vague
+   ========================================================= */
+const ECL_KEY = 'tdf_eclats';
+const ECL = { n: (() => { try { return Math.max(0, Math.floor(+localStorage.getItem(ECL_KEY)) || 0); } catch (e) { return 0; } })() };
+function saveEcl() { try { localStorage.setItem(ECL_KEY, String(ECL.n)); } catch (e) { } }
+const PORT = { from: 8, every: 6, hp: 3, size: 1.4 }; // porteur de fléau : 1 vague sur 6 à partir de la vague 8, jamais avec un boss
+const isPortWave = w => w >= PORT.from && w % PORT.every === PORT.from % PORT.every && w % 5 !== 0;
+const BONUS = [
+  { k: 'gel', nom: 'Gel du temps', prix: 6, col: '#6fd0ff', txt: 'Fige tous les monstres présents pendant 5 s (2,5 s pour un boss).' },
+  { k: 'pur', nom: 'Purification', prix: 6, col: '#ffd84a', txt: 'Libère les tours pétrifiées, brise les bulles et annule l\'armure pendant 10 s.' },
+  { k: 'fureur', nom: 'Fureur', prix: 8, col: '#ff6a4a', txt: 'Toutes les tours attaquent 2 fois plus vite pendant 12 s.' },
+  { k: 'meteore', nom: 'Météore', prix: 10, col: '#ff9a3a', txt: 'Tombe où tu veux : enlève 40 % des PV max (10 % à un boss). Sans effet dans un tunnel.' },
+  { k: 'reflux', nom: 'Reflux', prix: 12, col: '#c08bff', txt: 'Renvoie tous les monstres 6 cases en arrière (2 cases pour un boss).' },
+  { k: 'soin', nom: 'Réparation', prix: 15, col: '#7dff9a', txt: 'Rend 5 vies au château, sans dépasser 20 vies.' },
+];
+const BMET = { r: 1.5, dmg: 0.4, boss: 0.1, fall: 0.6 };
+function eclatsOf(e) { // éclats lâchés par un monstre tué
+  if (G.vs || e.sent) return 0;
+  let n = e.port ? 1 : 0;
+  if (e.b.boss) { if (e.type !== 'roi' || !e.ex.gen) n += e.w % 10 === 5 ? 1 : 2; } // le Roi des slimes ne paie qu'une fois
+  else if (e.type === 'petri' && G.petW !== e.w) { G.petW = e.w; n += 1; } // une fois par vague
+  return n;
+}
+function winEclats(n, x, y) {
+  if (n <= 0) return;
+  ECL.n += n; G.ecl = (G.ecl || 0) + n; saveEcl();
+  G.fx.push({ kind: 'ecl', n, x, y, t: 0, life: 1.6 }); sfx('eclat');
+}
+function openBonus() { if (!G || G.vs || G.over || G.fuse) return; G.sel = null; G.dragging = false; G.bon = G.bon ? null : { k: null, aim: false, x: null, y: null }; }
+function bonusWhy(b) { // raison qui empêche d'utiliser le bonus, ou ''
+  if (G.bonW === G.wave && G.wave > 0) return 'Un seul bonus par vague : attends la suivante.';
+  if (ECL.n < b.prix) return 'Il te manque ' + (b.prix - ECL.n) + (b.prix - ECL.n > 1 ? ' éclats.' : ' éclat.');
+  if (b.k === 'soin') return G.lives >= CFG.lives ? 'Le château est déjà intact.' : '';
+  if (b.k === 'pur' && G.towers.some(t => t.stoneT > 0)) return '';
+  return G.enemies.some(e => e.alive) ? '' : 'Aucun monstre sur le chemin.';
+}
+function useBonus(k, x, y) {
+  const b = BONUS.find(o => o.k === k);
+  if (!b || G.vs || G.over || bonusWhy(b)) { sfx('deny'); return false; }
+  ECL.n -= b.prix; saveEcl(); G.bonW = G.wave; G.bon = null; G.dragging = false;
+  if (k === 'gel') { for (const e of G.enemies) if (e.alive) e.ex.fz = Math.max(e.ex.fz || 0, e.b.boss ? 2.5 : 5); }
+  else if (k === 'pur') { G.pur = 10; for (const t of G.towers) t.stoneT = 0; for (const e of G.enemies) { e.ex.sh = 0; e.ex.shT = 0; if (e.ex.gaze > 0) { e.ex.gaze = 0; e.ex.tgt = null; } } }
+  else if (k === 'fureur') G.fury = 12;
+  else if (k === 'meteore') G.met = { x, y, t: BMET.fall };
+  else if (k === 'reflux') for (const e of G.enemies) {
+    if (!e.alive) continue;
+    const sd = (e.r ? ROUTES[e.r].sd : SPAWN_D) + 0.4, d0 = e.d;
+    e.d = Math.max(Math.min(e.d, sd), e.d - (e.b.boss ? 2 : 6)); if (e.d < d0) { G.fx.push({ kind: 'swirl', x: e.x, y: e.y, t: 0, life: 0.5 }); placeEnemy(e); }
+  }
+  else if (k === 'soin') { G.lives = Math.min(CFG.lives, G.lives + 5); }
+  G.fx.push({ kind: 'bonus', k, x: 0, y: 0, t: 0, life: 0.8 });
+  sfx(k === 'gel' ? 'freeze' : k === 'reflux' ? 'reflux' : k === 'fureur' ? 'fury' : k === 'meteore' ? 'fall' : 'heal');
+  floatCenter(b.nom + ' !', b.col); saveGame();
+  return true;
+}
+function stepBonus(dt) {
+  if (G.fury > 0) G.fury -= dt;
+  if (G.pur > 0) G.pur -= dt;
+  if (G.met) {
+    G.met.t -= dt;
+    if (G.met.t <= 0) {
+      const { x, y } = G.met; G.met = null;
+      for (const e of G.enemies.slice()) if (e.alive && !e.tun && dist(e.x, e.y, x, y) <= BMET.r) { e.flash = 0.15; hurt(e, e.maxHp * (e.b.boss ? BMET.boss : BMET.dmg), 'magic', null); }
+      G.fx.push({ kind: 'crater', x, y, t: 0, life: 1.4 }); burst(x, y, '#ffb02e', 26); burst(x, y, '#6b4a3c', 18);
+      for (const [r1, life, col] of [[1.5, 0.45, '#ffe36b'], [2.1, 0.7, '#ff7a1f']]) G.fx.push({ kind: 'ring', x, y, r0: 0.3, r1, t: 0, life, col });
+      sfx('meteor');
+    }
+  }
+}
+/* --- dessin --- */
+function drawPorter(e, sx, sy, R) { // aura violette sous le porteur
+  ctx.save(); const a0 = ctx.globalAlpha, t = G.time;
+  const q = ctx.createRadialGradient(sx, sy, 0, sx, sy, R * 2); q.addColorStop(0, 'rgba(224,64,255,0.7)'); q.addColorStop(1, 'rgba(224,64,255,0)'); ctx.fillStyle = q; ctx.beginPath(); ctx.arc(sx, sy, R * 2, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#f0a0ff'; ctx.lineWidth = Math.max(1, R * 0.09); ctx.setLineDash([R * 0.35, R * 0.2]); ctx.lineDashOffset = -t * R; ctx.beginPath(); ctx.ellipse(sx, sy + R * 0.75, R * 1.35, R * 0.5, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = '#ffb0ff';
+  for (let k = 0; k < 6; k++) { const p = (t * 0.7 + k / 6) % 1, x = sx + Math.cos(k * 2.4) * R * 1.2, y = sy + R * (0.8 - p * 2), s = R * 0.13; ctx.globalAlpha = a0 * (1 - p); ctx.beginPath(); ctx.moveTo(x, y - s * 1.6); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s * 1.6); ctx.lineTo(x - s, y); ctx.fill(); }
+  ctx.restore();
+}
+function drawFrozen(e, sx, sy, R) { // bloc de glace autour d'un monstre figé
+  BON.at(ctx, sx, sy, R * 1.25, g => {
+    BON.P(g, [[-0.9, 0.95], [-1.1, 0], [-0.7, -0.95], [0.1, -1.2], [0.85, -0.85], [1.1, 0.1], [0.9, 0.95]], 'rgba(190,240,255,0.45)', '#eaffff', 0.09);
+    BON.P(g, [[-0.7, -0.5], [-0.35, -0.85], [-0.45, 0.1]], 'rgba(255,255,255,0.7)'); BON.L(g, [[0.4, 0.75], [0.75, 0.25]], 'rgba(255,255,255,0.8)', 0.1);
+  });
+}
+function drawFury(t, sx, sy, T) { // flammes au pied d'une tour en fureur
+  const q = ctx.createRadialGradient(sx, sy, 0, sx, sy, T * 0.85); q.addColorStop(0, 'rgba(255,90,32,0.85)'); q.addColorStop(1, 'rgba(255,90,32,0)'); ctx.fillStyle = q; ctx.beginPath(); ctx.arc(sx, sy, T * 0.85, 0, TAU); ctx.fill();
+  for (let k = 0; k < 6; k++) { const a = k * TAU / 6 + t.x, x = sx + Math.cos(a) * T * 0.5, y = sy + T * (0.14 + Math.sin(a) * 0.3), h = T * (0.3 + 0.1 * Math.sin(G.time * 14 + k * 2)); ctx.fillStyle = k % 2 ? '#ffb02e' : '#ff5a1f'; ctx.beginPath(); ctx.moveTo(x - T * 0.09, y); ctx.lineTo(x - T * 0.02, y - h); ctx.lineTo(x + T * 0.09, y); ctx.fill(); }
+}
+function drawBonusFx(T) { // par-dessus la carte
+  const F = L.field, cx = L.ox + L.gw / 2, cy = L.oy + L.gh / 2;
+  const tint = c => { ctx.fillStyle = c; ctx.fillRect(F.x, F.y, F.w, F.h); };
+  let fz = 0; for (const e of G.enemies) if (e.alive && e.ex.fz > fz) fz = e.ex.fz;
+  if (fz > 0) tint('rgba(90,180,255,' + 0.2 * Math.min(1, fz) + ')');
+  if (G.fury > 0) tint('rgba(220,50,10,' + 0.1 * Math.min(1, G.fury) + ')');
+  if (G.pur > 0) tint('rgba(255,225,110,' + 0.14 * Math.min(1, G.pur) + ')');
+  for (const f of G.fx) {
+    const k = f.t / f.life;
+    if (f.kind === 'bonus') { const b = BONUS.find(o => o.k === f.k), r = (0.2 + k * 0.9) * Math.max(L.gw, L.gh) * 0.6; ctx.save(); ctx.beginPath(); ctx.rect(F.x, F.y, F.w, F.h); ctx.clip(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = b.col; ctx.lineWidth = T * 0.3 * (1 - k) + 2; let px = cx, py = cy; if (f.k === 'soin') [px, py] = S(MAP.castle[0], MAP.castle[1]); ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.stroke(); ctx.restore(); if (f.k !== 'meteore') { ctx.globalAlpha = Math.min(1, 2 - 2 * k); BON.icon(ctx, f.k, cx, cy - T * 1.6, T * (0.9 + 0.5 * k)); ctx.globalAlpha = 1; } }
+    else if (f.kind === 'ecl') { const [x, y] = S(f.x, f.y), s = T * 0.3, yy = y - T * (0.5 + 0.8 * Math.sqrt(k)); ctx.globalAlpha = Math.min(1, 2.5 - 2.5 * k); ctx.font = font(T * 0.5, true); ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeStyle = '#1a1024'; ctx.strokeText('+' + f.n, x, yy); ctx.fillStyle = '#ffc8ff'; ctx.fillText('+' + f.n, x, yy); BON.coin(ctx, x + s * 0.9, yy, s); ctx.globalAlpha = 1; }
+  }
+  if (G.met) { const [x, y] = S(G.met.x, G.met.y), k = Math.max(0, G.met.t / BMET.fall); drawAim(x, y, T); BON.icon(ctx, 'meteore', x + k * T * 7 + T * 0.25, y - k * T * 7 - T * 0.25, T * 0.95); }
+  if (G.bon && G.bon.aim && G.bon.x != null) { const [x, y] = S(G.bon.x, G.bon.y); drawAim(x, y, T); }
+  // durées en cours, en haut à droite de la carte
+  let y = F.y + 6;
+  for (const [k, t] of [['gel', fz], ['fureur', G.fury], ['pur', G.pur]]) if (t > 0) { const w = 58, x = F.x + F.w - w - 6; ctx.fillStyle = 'rgba(6,12,10,0.72)'; rr(x, y, w, 26, 13); ctx.fill(); BON.icon(ctx, k, x + 14, y + 13, 9); ctx.font = font(13, true); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(Math.ceil(t) + ' s', x + 27, y + 14); y += 30; }
+}
+function drawCrater(f, T) { const k = f.t / f.life, [x, y] = S(f.x, f.y); ctx.save(); ctx.globalAlpha = (1 - k) * 0.8; const q = ctx.createRadialGradient(x, y, 0, x, y, T * 1.4); q.addColorStop(0, '#ffd84a'); q.addColorStop(0.35, '#ff7a1f'); q.addColorStop(0.7, 'rgba(70,35,20,0.7)'); q.addColorStop(1, 'rgba(70,35,20,0)'); ctx.fillStyle = q; ctx.beginPath(); ctx.arc(x, y, T * 1.4, 0, TAU); ctx.fill(); ctx.restore(); }
+function drawAim(x, y, T) { ctx.fillStyle = 'rgba(255,122,31,0.28)'; ctx.strokeStyle = '#ffe36b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, BMET.r * T, 0, TAU); ctx.fill(); ctx.stroke(); BON.L(ctx, [[x - T * 0.25, y], [x + T * 0.25, y]], '#ffe36b', 3); BON.L(ctx, [[x, y - T * 0.25], [x, y + T * 0.25]], '#ffe36b', 3); }
+function eclPill(x, y, h, fs) { // compteur d'éclats du bandeau : le toucher ouvre les bonus
+  const t = String(ECL.n); ctx.font = font(fs, true); const w = ctx.measureText(t).width + fs * 2 + 4;
+  ctx.fillStyle = G && G.bon ? '#8a2fc0' : '#4a1c68'; rr(x, y, w, h, h / 2); ctx.fill(); ctx.strokeStyle = '#e58bff'; ctx.lineWidth = 2; ctx.stroke();
+  BON.coin(ctx, x + 8 + fs * 0.55, y + h / 2, fs * 0.72);
+  ctx.fillStyle = '#ffe0ff'; ctx.font = font(fs, true); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(t, x + fs * 1.6 + 6, y + h / 2 + 1);
+  return w;
+}
+function drawBonusPanel() {
+  const { px, py, pw, ph } = panelRect(), land = isLand(), B = G.bon; panelBg(px, py, pw, ph);
+  const close = () => { G.bon = null; }, pad = 8, gap = 6, sel = BONUS.find(o => o.k === B.k);
+  if (B.aim) {
+    BON.icon(ctx, 'meteore', px + pw / 2, py + 38, 22);
+    const f = fitLines('Touche l\'endroit où le météore doit tomber. Garde le doigt posé pour viser.', pw - 30, 3, 15, 11, true); ctx.textBaseline = 'top'; ctx.fillStyle = '#ffe36b'; ctx.font = font(f.fs, true); ctx.textAlign = 'center'; f.ls.forEach((l, i) => ctx.fillText(l, px + pw / 2, py + 72 + i * f.lh));
+    button(px + pad, py + ph - 48, pw - 2 * pad, 40, '✕ Annuler', () => { B.aim = false; B.x = null; }, { bg: '#5a3340', fs: 15 }); return;
+  }
+  const top = land ? 118 : 56, cols = land ? 2 : 3, rows = 6 / cols, bw = (pw - 2 * pad - (cols - 1) * gap) / cols, th = Math.min(74, (ph - top - pad - (rows - 1) * gap) / rows);
+  // en-tête : effet du bonus choisi et bouton « Utiliser »
+  button(px + pw - 38, py + 6, 32, land ? 32 : 44, '✕', close, { bg: '#5a3340', flat: true, fs: 15 });
+  const why = sel ? bonusWhy(sel) : '', ubw = 92, tw = land ? pw - 60 : pw - 38 - ubw - 26;
+  if (sel) {
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.font = font(13, true); ctx.fillStyle = sel.col; ctx.fillText(sel.nom, px + 12, py + 6, tw);
+    const f = fitLines(why || sel.txt, tw, land ? 3 : 2, 12.5, 9); drawLines(f, px + 12, py + 23, why ? '#ff9a8a' : '#cfe3f5');
+    const go = () => { if (B.k === 'meteore') { B.aim = true; B.x = null; } else useBonus(B.k); };
+    if (land) button(px + pad, py + 74, pw - 2 * pad, 36, 'Utiliser', go, { disabled: !!why, bg: '#8a2fc0', fs: 15 });
+    else button(px + pw - 38 - ubw - 6, py + 6, ubw, 44, 'Utiliser', go, { disabled: !!why, bg: '#8a2fc0', fs: 15 });
+  } else {
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.font = font(14, true); ctx.fillStyle = '#ffd9ff'; ctx.fillText('Bonus : jeu en pause', px + 12, py + 7);
+    const f = fitLines('Touche un bonus pour voir son effet. Un seul par vague.', pw - 60, land ? 3 : 2, 12.5, 10); drawLines(f, px + 12, py + 26, '#cfe3f5');
+  }
+  BONUS.forEach((o, i) => {
+    const x = px + pad + (i % cols) * (bw + gap), y = py + top + Math.floor(i / cols) * (th + gap), ok = !bonusWhy(o), on = B.k === o.k;
+    ctx.fillStyle = on ? '#4a2a6a' : '#1c2e44'; rr(x, y, bw, th, 10); ctx.fill(); ctx.strokeStyle = on ? '#ffe36b' : ok ? o.col : '#3d5168'; ctx.lineWidth = on ? 3 : 2; ctx.stroke();
+    ctx.globalAlpha = ok ? 1 : 0.5; BON.icon(ctx, o.k, x + 23, y + th * 0.38, th * 0.27);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.font = font(12.5, true); ctx.fillText(o.nom, x + 8, y + th - 10, bw - 14);
+    ctx.textAlign = 'right'; ctx.font = font(17, true); ctx.fillStyle = ECL.n >= o.prix ? '#ffd9ff' : '#ff9a8a'; ctx.fillText(String(o.prix), x + bw - 30, y + th * 0.36); BON.coin(ctx, x + bw - 17, y + th * 0.35, 10.5); ctx.globalAlpha = 1;
+    ui.push({ x, y, w: bw, h: th, fn: () => { B.k = o.k; } });
+  });
+}
+function bonusTap(x, y) { // toucher sur la carte pendant que les bonus sont ouverts
+  if (!G.bon.aim) { G.bon = null; return; }
+  G.dragging = true; bonusDrag(x, y);
+}
+function bonusDrag(x, y) { const [lx, ly] = toLogical(x, y); G.bon.x = Math.max(0, Math.min(CFG.cols, lx)); G.bon.y = Math.max(0, Math.min(CFG.rows, ly)); }
+
+// icônes des bonus et de la monnaie (carré de côté 2 centré en 0,0)
+const BON = (() => {
+  const OUT = '#1a1024';
+  const P = (g, pts, f, s, w) => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); if (f) { g.fillStyle = f; g.fill(); } if (s) { g.strokeStyle = s; g.lineWidth = w || 0.1; g.lineJoin = 'round'; g.stroke(); } };
+  const C = (g, x, y, r, f, s, w) => { g.beginPath(); g.arc(x, y, r, 0, TAU); if (f) { g.fillStyle = f; g.fill(); } if (s) { g.strokeStyle = s; g.lineWidth = w || 0.1; g.stroke(); } };
+  const L = (g, pts, s, w) => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.strokeStyle = s; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.stroke(); };
+  const at = (g, x, y, s, fn) => { g.save(); g.translate(x, y); g.scale(s, s); fn(g); g.restore(); };
+  const glow = (g, r, col) => { const q = g.createRadialGradient(0, 0, 0, 0, 0, r); q.addColorStop(0, col); q.addColorStop(1, col.slice(0, 7) + '00'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); };
+  // --- monnaie A : éclat de fléau (cristal avec un œil) ---
+  const eclat = g => {
+    const T = [0, -1], R1 = [0.62, -0.38], R2 = [0.5, 0.45], B = [0, 1], L2 = [-0.5, 0.45], L1 = [-0.62, -0.38];
+    P(g, [T, R1, R2, B, L2, L1], '#c13bff', OUT, 0.2);
+    P(g, [T, [0, -0.45], L1], '#ff9bf5'); P(g, [T, R1, [0, -0.45]], '#e060ff');
+    P(g, [L1, [0, -0.45], [0, 0.55], L2], '#c83cf5'); P(g, [R1, R2, [0, 0.55], [0, -0.45]], '#8f1fd0');
+    P(g, [L2, [0, 0.55], B], '#7a16b8'); P(g, [R2, [0, 0.55], B], '#54108a');
+    g.fillStyle = '#fff3c4'; g.beginPath(); g.moveTo(-0.42, 0.04); g.quadraticCurveTo(0, -0.34, 0.42, 0.04); g.quadraticCurveTo(0, 0.42, -0.42, 0.04); g.fill(); g.strokeStyle = OUT; g.lineWidth = 0.08; g.stroke();
+    g.fillStyle = OUT; g.beginPath(); g.ellipse(0, 0.04, 0.09, 0.2, 0, 0, TAU); g.fill();
+    P(g, [[-0.4, -0.42], [-0.12, -0.78], [-0.16, -0.5]], '#ffffff');
+  };
+  const IC = {
+    gel: g => { // sablier de glace
+      P(g, [[-0.55, -0.72], [0.55, -0.72], [0.1, 0], [0.55, 0.72], [-0.55, 0.72], [-0.1, 0]], '#d8f6ff', OUT, 0.14);
+      P(g, [[-0.32, -0.42], [0.32, -0.42], [0, -0.03]], '#48b4f0'); P(g, [[-0.42, 0.66], [0.42, 0.66], [0, 0.24]], '#48b4f0'); L(g, [[0, -0.05], [0, 0.3]], '#48b4f0', 0.07);
+      for (const y of [-0.8, 0.8]) P(g, [[-0.7, y - 0.12], [0.7, y - 0.12], [0.7, y + 0.12], [-0.7, y + 0.12]], '#7fd4ff', OUT, 0.1);
+    },
+    meteore: g => {
+      P(g, [[0.95, -0.95], [0.3, -0.62], [0.42, -0.85], [-0.5, -0.1], [0.12, 0.5], [0.85, -0.4], [0.62, -0.3]], '#ff7a1f', OUT, 0.12);
+      P(g, [[0.7, -0.7], [-0.2, -0.05], [0.08, 0.25], [0.5, -0.3]], '#ffd84a');
+      C(g, -0.25, 0.3, 0.55, '#6b4a3c', OUT, 0.12); C(g, -0.36, 0.2, 0.36, '#8d6650'); C(g, -0.45, 0.4, 0.13, '#46302a'); C(g, -0.08, 0.12, 0.1, '#46302a'); C(g, -0.05, 0.5, 0.09, '#46302a');
+    },
+    soin: g => { // château et cœur
+      P(g, [[-0.85, 0.85], [-0.85, -0.5], [-0.58, -0.5], [-0.58, -0.28], [-0.32, -0.28], [-0.32, -0.5], [0.32, -0.5], [0.32, -0.28], [0.58, -0.28], [0.58, -0.5], [0.85, -0.5], [0.85, 0.85]], '#c9c3b6', OUT, 0.14);
+      L(g, [[-0.75, 0.6], [0.75, 0.6]], '#958e80', 0.06);
+      g.beginPath(); g.moveTo(0, 0.68); g.bezierCurveTo(-0.85, 0.1, -0.5, -0.5, 0, -0.12); g.bezierCurveTo(0.5, -0.5, 0.85, 0.1, 0, 0.68); g.fillStyle = '#ff4b5c'; g.fill(); g.strokeStyle = OUT; g.lineWidth = 0.1; g.stroke(); C(g, -0.24, 0.02, 0.09, '#ffc4ca');
+    },
+    fureur: g => { // deux épées dans une flamme
+      g.beginPath(); g.moveTo(0, -1); g.bezierCurveTo(0.2, -0.5, 0.9, -0.3, 0.72, 0.4); g.bezierCurveTo(0.6, 1.05, -0.6, 1.05, -0.72, 0.4); g.bezierCurveTo(-0.82, 0, -0.5, -0.2, -0.45, -0.55); g.bezierCurveTo(-0.2, -0.4, -0.1, -0.6, 0, -1); g.fillStyle = '#e8331f'; g.fill(); g.strokeStyle = OUT; g.lineWidth = 0.13; g.stroke();
+      for (const m of [1, -1]) { g.save(); g.scale(m, 1); g.translate(0, 0.2); g.rotate(0.62); P(g, [[-0.09, 0.3], [-0.09, -0.6], [0, -0.78], [0.09, -0.6], [0.09, 0.3]], '#f4f8ff', OUT, 0.07); P(g, [[-0.25, 0.28], [0.25, 0.28], [0.25, 0.4], [-0.25, 0.4]], '#ffd84a', OUT, 0.06); P(g, [[-0.06, 0.4], [0.06, 0.4], [0.06, 0.65], [-0.06, 0.65]], '#7a4a22', OUT, 0.05); g.restore(); }
+    },
+    pur: g => { // soleil purificateur
+      for (let k = 0; k < 8; k++) { g.save(); g.rotate(k * Math.PI / 4); P(g, [[-0.17, -0.55], [0, k % 2 ? -0.85 : -1], [0.17, -0.55]], '#ffcf3a', OUT, 0.08); g.restore(); }
+      C(g, 0, 0, 0.56, '#fff2b0', OUT, 0.12); L(g, [[0, -0.32], [0, 0.32]], '#e09a10', 0.17); L(g, [[-0.32, 0], [0.32, 0]], '#e09a10', 0.17);
+    },
+    reflux: g => { // portail et flèche de retour
+      C(g, 0.12, 0, 0.8, '#4a1880', OUT, 0.13);
+      g.lineCap = 'round'; for (const [r, c] of [[0.6, '#a14dff'], [0.36, '#e0a5ff']]) { g.strokeStyle = c; g.lineWidth = 0.13; g.beginPath(); g.arc(0.12, 0, r, 0.4, 4.6); g.stroke(); }
+      P(g, [[0.95, -0.2], [-0.2, -0.2], [-0.2, -0.52], [-0.98, 0.02], [-0.2, 0.56], [-0.2, 0.24], [0.95, 0.24]], '#ffe36b', OUT, 0.12);
+    },
+  };
+  const coin = (g, x, y, s) => at(g, x, y, s, eclat);
+  const icon = (g, k, x, y, s) => at(g, x, y, s, IC[k]);
+  return { coin, icon, at, glow, P, C, L, OUT };
+})();
 
 /* =========================================================
    RENDU PRINCIPAL
@@ -4780,12 +5036,13 @@ function draw() {
   }
   for (const e of G.enemies) if (e.tun) drawEnemy(e);
   if (bridgeCache) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bridgeCache, 0, 0); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+  for (const f of G.fx) if (f.kind === 'crater') drawCrater(f, T);
   drawNapalmZones(G.zones, T); // napalm au premier plan, par-dessus les ponts (demande de Tristan) ; les monstres et les tours restent dessus
   { const items = [];
     for (const t of G.towers) items.push([S(t.x, t.y)[1] + L.T * 0.2, t, 1]);
     for (const e of G.enemies) if (!e.b.fly && !e.tun) items.push([S(e.x, e.y)[1], e, 0]);
     items.sort((a, b) => a[0] - b[0]);
-    for (const [, o, k] of items) k ? drawTower(o, G.sel === o) : drawEnemy(o); }
+    for (const [, o, k] of items) { if (k && G.fury > 0 && !(o.stoneT > 0) && o.type !== 'mine') { const [fx, fy] = S(o.x, o.y); drawFury(o, fx, fy, T); } k ? drawTower(o, G.sel === o) : drawEnemy(o); } }
   for (const p of G.projs) {
     const [sx, sy] = S(p.x, p.y);
     if (p.lob) {
@@ -4855,9 +5112,11 @@ function draw() {
     ctx.globalAlpha = 1;
   }
   G = Gme;
+  if (!G.vs) drawBonusFx(T);
   if (botView) drawBotView();
-  if (screen === 'play' && G.fuse) drawFuse(T); else if (screen === 'play') drawNextStrip();
+  if (screen === 'play' && G.fuse) drawFuse(T); else if (screen === 'play' && !G.bon) drawNextStrip();
   drawHud();
+  if (G.bon) ui = ui.filter(b => b.ecl); // bonus ouverts : seuls le compteur, le panneau et la carte répondent
   if (G.fuse) ui = []; // pendant la fusion, seuls la carte et « Annuler » répondent
   if (!isLand()) { ctx.fillStyle = '#0b1410'; ctx.fillRect(0, L.field.y + L.field.h, W, H - L.field.y - L.field.h); }
   else { ctx.fillStyle = '#0b1410'; ctx.fillRect(L.field.w, L.hud, W - L.field.w, H - L.hud); }
@@ -4865,7 +5124,7 @@ function draw() {
     if (!G.towers.length) hint('① Choisis une tour en bas puis touche l\'herbe');
     else hint('② Prêt ? Lance la vague 1 en haut ▲');
   }
-  if (screen === 'play' || screen === 'over') { if (G.fuse) drawFusePanel(G.fuse); else if (G.sel && G.sel.type) drawTowerPanel(G.sel); else if (VS && VS.tab === 'send') drawSendPanel(); else drawBuildPanel(); }
+  if (screen === 'play' || screen === 'over') { if (G.fuse) drawFusePanel(G.fuse); else if (G.bon) drawBonusPanel(); else if (G.sel && G.sel.type) drawTowerPanel(G.sel); else if (VS && VS.tab === 'send') drawSendPanel(); else drawBuildPanel(); }
   if (screen === 'over') drawOver();
   if (G.paused && screen === 'play') drawPauseMenu();
 }
@@ -5134,6 +5393,7 @@ function tap(x, y) {
   }
   if (screen !== 'play') return;
   if (G.fuse) { fuseTap(x, y); return; }
+  if (G.bon) { bonusTap(x, y); return; }
   if (VS && VS.view === 'bot') { VS.view = 'me'; return; }
   const [lx, ly] = toLogical(x, y);
   if (lx < 0 || ly < 0 || lx > CFG.cols || ly > CFG.rows) { G.sel = null; return; }
@@ -5145,11 +5405,13 @@ function tap(x, y) {
 }
 // on peut faire glisser le doigt pour ajuster l'emplacement (aperçu vert ou rouge)
 function dragTo(x, y) {
+  if (G && G.bon && G.dragging && G.bon.x != null) { bonusDrag(x, y); return; }
   if (!G || !G.dragging || !G.sel || G.sel.type) return;
   const [lx, ly] = toLogical(x, y); G.sel = spotAt(Math.max(0, Math.min(CFG.cols, lx)), Math.max(0, Math.min(CFG.rows, ly)));
 }
 function release() {
   if (!G || !G.dragging) return; G.dragging = false;
+  if (G.bon) { if (G.bon.aim && G.bon.x != null) useBonus('meteore', G.bon.x, G.bon.y); return; }
   if (G.sel && !G.sel.type && G.sel.why) { sfx('deny'); addText(G.sel.x, G.sel.y - 0.3, G.sel.why, '#ff7a6a', 1.4, 0.36); G.sel = null; }
 }
 cv.addEventListener('pointerdown', ev => { ev.preventDefault(); SND.init(); tap(ev.clientX, ev.clientY); });
@@ -5157,13 +5419,15 @@ window.addEventListener('keydown', () => SND.init());
 // le plein écran doit être demandé quand le doigt se lève (règle des navigateurs)
 cv.addEventListener('pointerup', () => { release(); if (fsWanted) doFullscreen(); });
 cv.addEventListener('pointermove', ev => { if (G && G.dragging) dragTo(ev.clientX, ev.clientY); });
-cv.addEventListener('pointercancel', () => release());
+cv.addEventListener('pointercancel', () => { if (G && G.bon) { G.bon.x = null; G.dragging = false; } release(); });
 cv.addEventListener('click', () => { if (fsWanted) doFullscreen(); });
 cv.addEventListener('contextmenu', ev => ev.preventDefault());
 document.addEventListener('fullscreenchange', () => setTimeout(resize, 60));
 window.addEventListener('keydown', ev => {
   if (screen !== 'play') { if ((ev.key === 'Enter' || ev.key === ' ') && menuPage === 'home' && !VS) continueGame(); return; }
   if (G.fuse) { if (ev.key === 'Escape') endFuse(); return; }
+  if (G.bon) { if (ev.key === 'Escape' || ev.key === 'b' || ev.key === 'B') G.bon = null; return; }
+  if (ev.key === 'b' || ev.key === 'B') { openBonus(); return; }
   if (ev.key === ' ') { ev.preventDefault(); callWave(); }
   else if (ev.key === 'p' || ev.key === 'P') G.paused = !G.paused;
   else if (ev.key === 'f' || ev.key === 'F') G.speed = G.speed === 3 ? 1 : G.speed + 1;
@@ -5171,7 +5435,7 @@ window.addEventListener('keydown', ev => {
 });
 
 // accès pour les tests automatiques
-window.TD = { get G() { return G; }, set G(v) { G = v; }, get VS() { return VS; }, startVersus, vsSend, vsStep, botThink, leaveVersus, fuse, fuseMates, startFuse, endFuse, UPG, set menuPage(v) { menuPage = v; }, get menuPage() { return menuPage; }, set vsDiff(v) { vsDiff = v; }, release, dragTo, placeWhy, newGame, startNew, saveGame, loadSave, restore, quitToMenu, continueGame, tap, build, upgrade, sell, callWave, step, spawnEnemy, draw,
+window.TD = { ECL, BONUS, useBonus, openBonus, isPortWave, get G() { return G; }, set G(v) { G = v; }, get VS() { return VS; }, startVersus, vsSend, vsStep, botThink, leaveVersus, fuse, fuseMates, startFuse, endFuse, UPG, set menuPage(v) { menuPage = v; }, get menuPage() { return menuPage; }, set vsDiff(v) { vsDiff = v; }, release, dragTo, placeWhy, newGame, startNew, saveGame, loadSave, restore, quitToMenu, continueGame, tap, build, upgrade, sell, callWave, step, spawnEnemy, draw,
   setMap, posAt, TT, ET, CFG, MAPS, get PATH_LEN() { return PATH_LEN; }, get BLOCK() { return BLOCK; }, get BRIDGES() { return BRIDGES; }, get screen() { return screen; }, L, S, SET, setLang, tr, L10N, SND, sfx };
 
 try { const s = loadSave(); if (s && s.map) menuMap = s.map; } catch (e) { }
