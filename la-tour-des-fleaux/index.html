@@ -544,12 +544,40 @@ const hpMul = w => Math.pow(CFG.hpGrowth, w - 1) * (1 + CFG.hpLinear * (w - 1));
    CANVAS & MISE EN PAGE
    ========================================================= */
 const cv = document.getElementById('c');
-const ctx = cv.getContext('2d');
+let ctx = cv.getContext('2d'); // « let » : drawStone dessine un instant dans une autre image
 let W = 0, H = 0, DPR = 1;
 const L = {};
 let mapCache = null, bridgeCache = null;
+// Résolution adaptative : pleine netteté par défaut, réduite par paliers seulement si l'appareil n'arrive pas à suivre.
+const QUAL = (() => {
+  const LEVELS = [1, 0.8, 0.65, 0.5], SLOW = 26, GOOD = 19, SPAN = 2000; // ms par image ; durée d'une mesure
+  let lvl = 0, buf = [], sum = 0, slow = 0, good = 0, before = 0, from = 0, settle = false, off = false, probe = 0, noUp = false;
+  const scale = () => { const d = Math.min(3, window.devicePixelRatio || 1); return Math.max(Math.min(1, d), d * LEVELS[lvl]); }; // jamais sous 1 pixel par point
+  function set(n) { lvl = n; buf = []; sum = 0; slow = good = 0; settle = true; resize(); MON.clear(); TOW4.clear(); }
+  function skip() { buf = []; sum = 0; settle = true; } // pause, menu ou retour dans l'appli : la mesure en cours ne compte pas
+  function feed(ms) {
+    if (off) return;
+    buf.push(ms); sum += ms;
+    if (sum < SPAN || buf.length < 4) return;
+    const med = buf.sort((a, b) => a - b)[buf.length >> 1]; buf = []; sum = 0;
+    if (settle) { settle = false; return; } // la première mesure après un changement sert seulement à se stabiliser
+    if (before) { // la baisse a-t-elle servi ?
+      const gain = med < before * 0.92; before = 0;
+      if (!gain && med > SLOW) { off = true; set(from); return; } // non (écran bridé à 30 images/s, par exemple) : on rend la netteté
+    }
+    if (probe) probe--;
+    slow = med > SLOW ? slow + 1 : 0; good = med < GOOD ? good + 1 : 0;
+    if (slow >= 2 && lvl < LEVELS.length - 1) {
+      const d = scale(); lvl++; const lower = scale() < d - 0.01; lvl--;
+      if (!lower) return;
+      if (probe) noUp = true; // remontée trop tôt : on reste en bas
+      before = med; from = lvl; set(lvl + 1);
+    } else if (good >= 15 && lvl > 0 && !noUp) { probe = 10; set(lvl - 1); } // 30 s bien fluides : on essaie plus net
+  }
+  return { scale, feed, skip, get lvl() { return lvl; }, get off() { return off; } };
+})();
 function resize() {
-  DPR = Math.min(3, window.devicePixelRatio || 1); // pleine résolution de l'écran (net sur les téléphones à ~2,8)
+  DPR = QUAL.scale(); // pleine résolution de l'écran (net sur les téléphones à ~2,8)
   W = window.innerWidth; H = window.innerHeight;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   layout();
@@ -1765,7 +1793,9 @@ function gameOver() {
 let last = performance.now(), acc = 0;
 const DT = 1 / 60;
 function frame(now) {
-  const real = Math.min(0.1, (now - last) / 1000); last = now;
+  const raw = now - last, real = Math.min(0.1, raw / 1000); last = now;
+  const live = screen === 'play' && !G.paused && !G.fuse && !G.bon && raw < 3000;
+  if (live) QUAL.feed(raw); else QUAL.skip();
   if (screen === 'play' && !G.paused && !G.fuse && !G.bon) {
     acc += real * G.speed;
     let n = 0;
@@ -2910,6 +2940,19 @@ const TOWX = (() => {
 function drawTowerIcon(type, lvl, br, sx, sy, size, ang, sel, glow) {
   TOW4.draw(type, lvl, br, sx, sy, size * 1.12, ang, sel, glow, G ? G.time : 0);
 }
+const STONE = new WeakMap();
+function drawStone(t, sx, sy, size) { // tour pétrifiée : image grise calculée une seule fois
+  const key = t.lvl + '|' + size + '|' + DPR; let s = STONE.get(t);
+  if (!s || s.key !== key) {
+    const w = Math.ceil(size * 2.6), h = Math.ceil(size * 4), c = document.createElement('canvas'); c.width = Math.ceil(w * DPR); c.height = Math.ceil(h * DPR);
+    const g = c.getContext('2d'), main = ctx; g.scale(DPR, DPR); ctx = g;
+    try { drawTowerIcon(t.type, t.lvl, t.br, w / 2, h * 0.72, size, canTarget(t) ? t.ang : null, false, false); } finally { ctx = main; }
+    const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; const q = o.getContext('2d');
+    q.drawImage(c, 0, 0); q.globalCompositeOperation = 'saturation'; q.fillStyle = '#808080'; q.fillRect(0, 0, o.width, o.height); q.globalCompositeOperation = 'destination-in'; q.drawImage(c, 0, 0);
+    s = { key, c: o, w, h }; STONE.set(t, s);
+  }
+  ctx.drawImage(s.c, sx - s.w / 2, sy - s.h * 0.72, s.w, s.h);
+}
 function drawTower(t, sel) {
   const T = L.T, [sx, sy] = S(t.x, t.y);
   if (modeOf(t) === 'aura' && t.active > 0) {
@@ -2920,9 +2963,8 @@ function drawTower(t, sel) {
     ctx.strokeStyle = 'rgba(220,255,230,0.35)'; ctx.lineWidth = 2;
     for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(sx, sy, rangeOf(t) * T * (0.4 + k * 0.25), t.ang + k * 2, t.ang + k * 2 + 1.2); ctx.stroke(); }
   }
-  if (t.stoneT > 0) ctx.filter = 'grayscale(1) brightness(0.9) contrast(1.15)';
-  drawTowerIcon(t.type, t.lvl, t.br, sx, sy, T * 0.84, canTarget(t) ? t.ang : null, sel, t.bDmg > 1 || t.bRate > 1);
-  if (t.stoneT > 0) { ctx.filter = 'none'; ctx.strokeStyle = 'rgba(40,30,20,0.8)'; ctx.lineWidth = Math.max(1, T * 0.03); ctx.beginPath(); ctx.moveTo(sx - T * 0.15, sy - T * 0.3); ctx.lineTo(sx - T * 0.05, sy - T * 0.12); ctx.lineTo(sx - T * 0.13, sy + T * 0.02); ctx.moveTo(sx + T * 0.12, sy - T * 0.22); ctx.lineTo(sx + T * 0.06, sy - T * 0.02); ctx.stroke(); }
+  if (t.stoneT > 0) drawStone(t, sx, sy, T * 0.84); else drawTowerIcon(t.type, t.lvl, t.br, sx, sy, T * 0.84, canTarget(t) ? t.ang : null, sel, t.bDmg > 1 || t.bRate > 1);
+  if (t.stoneT > 0) { ctx.strokeStyle = 'rgba(40,30,20,0.8)'; ctx.lineWidth = Math.max(1, T * 0.03); ctx.beginPath(); ctx.moveTo(sx - T * 0.15, sy - T * 0.3); ctx.lineTo(sx - T * 0.05, sy - T * 0.12); ctx.lineTo(sx - T * 0.13, sy + T * 0.02); ctx.moveTo(sx + T * 0.12, sy - T * 0.22); ctx.lineTo(sx + T * 0.06, sy - T * 0.02); ctx.stroke(); }
 }
 
 /* =========================================================
@@ -5435,7 +5477,7 @@ window.addEventListener('keydown', ev => {
 });
 
 // accès pour les tests automatiques
-window.TD = { ECL, BONUS, useBonus, openBonus, isPortWave, get G() { return G; }, set G(v) { G = v; }, get VS() { return VS; }, startVersus, vsSend, vsStep, botThink, leaveVersus, fuse, fuseMates, startFuse, endFuse, UPG, set menuPage(v) { menuPage = v; }, get menuPage() { return menuPage; }, set vsDiff(v) { vsDiff = v; }, release, dragTo, placeWhy, newGame, startNew, saveGame, loadSave, restore, quitToMenu, continueGame, tap, build, upgrade, sell, callWave, step, spawnEnemy, draw,
+window.TD = { QUAL, ECL, BONUS, useBonus, openBonus, isPortWave, get G() { return G; }, set G(v) { G = v; }, get VS() { return VS; }, startVersus, vsSend, vsStep, botThink, leaveVersus, fuse, fuseMates, startFuse, endFuse, UPG, set menuPage(v) { menuPage = v; }, get menuPage() { return menuPage; }, set vsDiff(v) { vsDiff = v; }, release, dragTo, placeWhy, newGame, startNew, saveGame, loadSave, restore, quitToMenu, continueGame, tap, build, upgrade, sell, callWave, step, spawnEnemy, draw,
   setMap, posAt, TT, ET, CFG, MAPS, get PATH_LEN() { return PATH_LEN; }, get BLOCK() { return BLOCK; }, get BRIDGES() { return BRIDGES; }, get screen() { return screen; }, L, S, SET, setLang, tr, L10N, SND, sfx };
 
 try { const s = loadSave(); if (s && s.map) menuMap = s.map; } catch (e) { }
