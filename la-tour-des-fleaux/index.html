@@ -1218,8 +1218,18 @@ function continueGame() {
   if (s) restore(s); else newGame(menuMap, menuGoal());
 }
 const menuGoal = () => SET.solo === 'inf' ? '' : menuDif();
-const menuDif = () => DIFFS[SET.dif] ? SET.dif : 'facile';
-function startNew(mapId, dif) { askFullscreen(); clearSave(); newGame(mapId, dif); }
+// DÉBLOCAGE (demande de Tristan, 2026-12-27) : sur chaque carte, une difficulté s'ouvre quand la précédente est réussie.
+// Réussir une difficulté vaut aussi pour celles d'en dessous (niveaux gagnés avant cette règle).
+const difDone = (id, k) => { const ks = Object.keys(DIFFS); return ks.slice(ks.indexOf(k)).some(q => lvlBest(id, q) >= DIFFS[q].w); };
+const difOpen = (id, k) => { const i = Object.keys(DIFFS).indexOf(k); return i <= 0 || difDone(id, Object.keys(DIFFS)[i - 1]); };
+const difFor = (id, k) => { const ks = Object.keys(DIFFS); let i = Math.max(0, ks.indexOf(k)); while (!difOpen(id, ks[i])) i--; return ks[i]; }; // k, ou la plus haute difficulté ouverte
+const menuDif = () => difFor(menuMap, SET.dif);
+let menuLock = null; // difficulté bloquée que le joueur vient de toucher : { map, k }
+function lockTxt(k) {
+  const ks = Object.keys(DIFFS), p = tr(DIFFS[ks[ks.indexOf(k) - 1]].name), n = tr(DIFFS[k].name);
+  return SET.lang === 'en' ? '🔒 ' + n + ' is locked: clear ' + p + ' on this map first.' : '🔒 ' + n + ' est bloqué : réussis d\'abord ' + p + ' sur cette carte.';
+}
+function startNew(mapId, dif) { askFullscreen(); clearSave(); newGame(mapId, DIFFS[dif] ? difFor(mapId, dif) : dif); }
 function quitToMenu() { if (G.vs) { leaveVersus(); return; } saveGame(); G.sel = null; G.fuse = null; G.bon = null; menuMap = G.map; screen = 'title'; menuPage = 'levels'; menuConfirm = false; }
 window.addEventListener('pagehide', () => { if (G && !G.over) saveGame(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G && !G.over) saveGame(); });
@@ -1946,7 +1956,9 @@ function gameOver() {
   clearSave();
 }
 function victory() { // niveau fini : toutes les vagues sont passées
-  G.over = G.win = true; setLvlBest(G.map, G.dif, G.goal);
+  G.over = G.win = true;
+  const ks = Object.keys(DIFFS), nx = DIFFS[G.dif] ? ks[ks.indexOf(G.dif) + 1] : null, shut = nx && !difOpen(G.map, nx);
+  setLvlBest(G.map, G.dif, G.goal); G.unl = shut && difOpen(G.map, nx) ? nx : null;
   screen = 'over'; G.sel = null; sfx('win'); clearSave();
 }
 let last = performance.now(), acc = 0;
@@ -4803,14 +4815,14 @@ function drawMapCards(rx, yy, colW, availH) {
     if (menuPage === 'levels' && SET.solo === 'inf') { const b = bestOf(m.id); if (b) { ctx.font = font(10.5, true); const tx = '🏆' + b, w2 = ctx.measureText(tx).width + 8; ctx.fillStyle = 'rgba(0,0,0,0.6)'; rr(x + tw - w2 - 5, y + 6, w2, 16, 6); ctx.fill(); ctx.fillStyle = '#ffd84a'; ctx.textAlign = 'center'; ctx.fillText(tx, x + tw - 5 - w2 / 2, y + 14.5); } }
     else if (menuPage === 'levels') { // une pastille par difficulté, allumée quand elle est réussie
       const ds = Object.keys(DIFFS), st = 14, x0 = x + tw - 6 - ds.length * st; ctx.fillStyle = 'rgba(0,0,0,0.65)'; rr(x0 - 2, y + 6, ds.length * st + 4, 16, 8); ctx.fill();
-      ds.forEach((k, q) => { const won = lvlBest(m.id, k) >= DIFFS[k].w, cx = x0 + st / 2 + q * st, cy = y + 14; ctx.beginPath(); ctx.arc(cx, cy, 5, 0, TAU); if (won) { ctx.fillStyle = DIFFS[k].col; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(cx - 2.4, cy + 0.2); ctx.lineTo(cx - 0.6, cy + 2); ctx.lineTo(cx + 2.6, cy - 2); ctx.stroke(); } else { ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1.2; ctx.stroke(); } });
+      ds.forEach((k, q) => { const won = difDone(m.id, k), cx = x0 + st / 2 + q * st, cy = y + 14; ctx.beginPath(); ctx.arc(cx, cy, 5, 0, TAU); if (won) { ctx.fillStyle = DIFFS[k].col; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(cx - 2.4, cy + 0.2); ctx.lineTo(cx - 0.6, cy + 2); ctx.lineTo(cx + 2.6, cy - 2); ctx.stroke(); } else { ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1.2; ctx.stroke(); } });
     }
-    ui.push({ x, y, w: tw, h: th, fn: () => { menuMap = m.id; menuConfirm = false; } });
+    ui.push({ x, y, w: tw, h: th, fn: () => { menuMap = m.id; menuConfirm = false; menuLock = null; } });
   });
   yy += rows * th + (rows - 1) * gap + 8;
   const m = MAPS.find(q => q.id === menuMap) || MAPS[0];
   ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.font = font(15, true); ctx.fillStyle = '#ffe36b'; ctx.fillText(m.name, rx + 2, yy);
-  if (menuPage === 'levels') { const nw = ctx.measureText(m.name).width, k = menuDif(), v = lvlBest(m.id, k); if (SET.solo === 'inf') chip('♾ Sans fin', rx + nw + 10, yy - 1, '#2a5d8f', 11); else if (v) chip(v >= DIFFS[k].w ? '✅ Réussi' : 'Meilleur : ' + v + '/' + DIFFS[k].w, rx + nw + 10, yy - 1, v >= DIFFS[k].w ? DIFFS[k].col : '#2a5d8f', 11); }
+  if (menuPage === 'levels') { const nw = ctx.measureText(m.name).width, k = menuDif(), v = lvlBest(m.id, k); if (SET.solo === 'inf') chip('♾ Sans fin', rx + nw + 10, yy - 1, '#2a5d8f', 11); else if (v || difDone(m.id, k)) chip(difDone(m.id, k) ? '✅ Réussi' : 'Meilleur : ' + v + '/' + DIFFS[k].w, rx + nw + 10, yy - 1, difDone(m.id, k) ? DIFFS[k].col : '#2a5d8f', 11); }
   yy += 20;
   const f = fitLines(m.desc, colW - 4, 3, 13, 10.5); yy += drawLines(f, rx + 2, yy, '#b9cde0') + 6;
   return yy;
@@ -4845,8 +4857,11 @@ function drawSettings(x, y, w) {
 }
 function difPicker(x, y, w) { // choix de la difficulté + ses règles ; renvoie la hauteur
   const ks = Object.keys(DIFFS), g = 5, dw = (w - g * (ks.length - 1)) / ks.length, cur = menuDif();
-  ks.forEach((k, i) => { const on = k === cur, bx = x + i * (dw + g); button(bx, y, dw, 36, DIFFS[k].name, () => { SET.dif = k; saveSet(); menuConfirm = false; }, { bg: on ? DIFFS[k].col : '#2b3a4a', fs: 14, flat: !on }); if (on) { ctx.strokeStyle = '#ffe36b'; ctx.lineWidth = 2.5; rr(bx, y, dw, 36, 12); ctx.stroke(); } });
-  const f = fitLines(difTxt(cur), w - 4, 2, 12.5, 10); return 42 + drawLines(f, x + 2, y + 42, '#ffe9b0') + 4;
+  ks.forEach((k, i) => { const on = k === cur, open = difOpen(menuMap, k), bx = x + i * (dw + g);
+    if (open) button(bx, y, dw, 36, DIFFS[k].name, () => { SET.dif = k; saveSet(); menuConfirm = false; menuLock = null; }, { bg: on ? DIFFS[k].col : '#2b3a4a', fs: 14, flat: !on });
+    else { ctx.globalAlpha = 0.6; button(bx, y, dw, 36, '🔒 ' + tr(DIFFS[k].name), () => { menuLock = { map: menuMap, k }; menuConfirm = false; }, { bg: '#1c2733', fs: 13, flat: true }); ctx.globalAlpha = 1; } if (on) { ctx.strokeStyle = '#ffe36b'; ctx.lineWidth = 2.5; rr(bx, y, dw, 36, 12); ctx.stroke(); } });
+  const lk = menuLock && menuLock.map === menuMap && !difOpen(menuMap, menuLock.k) ? menuLock.k : null;
+  const f = fitLines(lk ? lockTxt(lk) : difTxt(cur), w - 4, 2, 12.5, 10); return 42 + drawLines(f, x + 2, y + 42, lk ? '#ffb09a' : '#ffe9b0') + 4;
 }
 function backToHome(x, y) { button(x, y, 96, 36, '← Retour', () => { menuPage = 'home'; menuConfirm = false; }, { bg: '#2b3a4a', fs: 14, flat: true }); }
 function logo(cx, y, size) {
@@ -5094,7 +5109,7 @@ function drawOver() {
   if (G.vs) { drawVsOver(); return; }
   ctx.fillStyle = G.win ? 'rgba(6,34,16,0.82)' : 'rgba(30,6,6,0.8)'; ctx.fillRect(0, 0, W, H);
   block(0, 0, W, H);
-  const cx = W / 2; let y = H * 0.24;
+  const cx = W / 2, low = H < 480; let y = H * (low ? 0.12 : 0.24); // écran bas (paysage) : tout remonte, boutons côte à côte
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = G.win ? '#8dffa0' : '#ff8a7a'; ctx.font = font(Math.min(32, W / 12), true); ctx.fillText(G.win ? '🏁 Niveau terminé !' : 'Le bastion est tombé', cx, y, W - 20); y += 46;
   ctx.fillStyle = '#ffffff'; ctx.font = font(20, true); ctx.fillText(MAP.name + ' · vague ' + waveTxt(G.wave), cx, y); y += 30;
@@ -5102,8 +5117,9 @@ function drawOver() {
   ctx.font = font(16); ctx.fillStyle = '#cfe3f5'; ctx.fillText('Monstres vaincus : ' + G.kills, cx, y); y += 26;
   ctx.fillStyle = '#ffc8ff'; ctx.fillText('Éclats de fléau gagnés : ' + (G.ecl || 0) + ' · en réserve : ' + ECL.n, cx, y, W - 20); y += 26;
   ctx.fillStyle = '#ffd84a'; ctx.fillText(G.win ? '❤️ Vies restantes : ' + G.lives : G.goal ? '🏁 Vagues passées : ' + (G.wave - 1) + '/' + G.goal + ' · meilleur : ' + lvlBest(G.map, G.dif) + '/' + G.goal : G.newBest ? '🏆 Nouveau record !' : '🏆 Record : vague ' + G.best, cx, y, W - 20); y += 44;
-  button(cx - 120, y, 240, 54, '↻ Rejouer sur cette carte', () => loading(() => startNew(G.map, G.dif)), { bg: '#21a35a', fs: 17 });
-  button(cx - 120, y + 64, 240, 44, '☰ Menu d\'accueil', () => { menuMap = G.map; screen = 'title'; menuPage = 'home'; menuConfirm = false; }, { bg: '#3a5068', fs: 16 });
+  if (G.unl) { ctx.font = font(17, true); ctx.fillStyle = '#8dffa0'; const n = tr(DIFFS[G.unl].name); ctx.fillText(SET.lang === 'en' ? '🔓 ' + n + ' difficulty unlocked!' : '🔓 Difficulté débloquée : ' + n, cx, y - 14, W - 20); y += 18; }
+  button(low ? cx - 246 : cx - 120, y, 240, 54, '↻ Rejouer sur cette carte', () => loading(() => startNew(G.map, G.dif)), { bg: '#21a35a', fs: 17 });
+  button(low ? cx + 6 : cx - 120, low ? y : y + 64, 240, low ? 54 : 44, '☰ Menu d\'accueil', () => { menuMap = G.map; screen = 'title'; menuPage = 'home'; menuConfirm = false; }, { bg: '#3a5068', fs: 16 });
 }
 
 /* =========================================================
