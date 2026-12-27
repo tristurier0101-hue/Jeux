@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#14241a">
 <title>La Tour des Fléaux – Tower defense</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="claude:search" content="Jeu de tower defense 2D pour téléphone : des monstres suivent un long chemin et le joueur construit douze tours (archers, canon, givre, brasier, éclair, venin, tireur d'élite, mortier, prisme laser, tornade, mine d'or, tambour). Au niveau 2, chaque tour se spécialise dans une voie parmi trois. Trois cartes au choix (lacets, tunnels sous les ponts, spirale), plein écran, sauvegarde de la partie.">
 <style>
   html,body{margin:0;height:100%;background:#0e1a14;overflow:hidden;touch-action:none;
@@ -677,7 +680,7 @@ const LOAD = { on: true, end: 0, fs: false, el: document.getElementById('load'),
 function loading(fn) { // affiche l'écran, laisse le plein écran s'installer, fait le travail, dessine, puis enlève l'écran
   if (LOAD.on) return;
   LOAD.on = true; LOAD.fs = false; LOAD.txt.textContent = tr('Chargement…'); LOAD.el.classList.add('on');
-  const el = document.documentElement, wait = !isFull() && !!(el.requestFullscreen || el.webkitRequestFullscreen); if (wait) askFullscreen();
+  const el = document.documentElement, wait = !isFull() && !appFull() && !!(el.requestFullscreen || el.webkitRequestFullscreen); if (wait) askFullscreen();
   const t0 = performance.now();
   const work = () => {
     try { fn(); fsWanted = false; clearTimeout(resizeT); resize(); draw(); } catch (e) { console.error(e); }
@@ -693,7 +696,7 @@ function pressFx(b) { // éclat bref sur le bouton touché
 function doFullscreen() {
   fsWanted = false;
   const el = document.documentElement;
-  if (document.fullscreenElement || document.webkitFullscreenElement) return;
+  if (isFull() || appFull()) return;
   const f = el.requestFullscreen || el.webkitRequestFullscreen;
   if (!f) return;
   try { const pr = f.call(el, { navigationUI: 'hide' }); if (pr && pr.then) pr.then(() => { LOAD.fs = 'ok'; }, () => { LOAD.fs = 'non'; }); else LOAD.fs = 'ok'; } catch (e) { LOAD.fs = 'non'; }
@@ -704,6 +707,8 @@ function toggleFullscreen() {
   } else askFullscreen();
 }
 const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+// Appli installée : le manifest l'ouvre déjà en plein écran. Le redemander ferait revenir le message du navigateur.
+const appFull = () => !isFull() && matchMedia('(display-mode: fullscreen)').matches;
 
 /* =========================================================
    ÉTAT DU JEU
@@ -4892,8 +4897,9 @@ function drawTitle() {
     const hw = (colW - 10) / 2, ch2 = land ? 40 : 46;
     button(x, y, hw, ch2, '📖 Bestiaire', () => { menuPage = 'codex'; CODEX.tab = 'mon'; }, { bg: '#b06a1e', fs: 16 });
     button(x + hw + 10, y, hw, ch2, '🏰 Les tours', () => { menuPage = 'codex'; CODEX.tab = 'tow'; }, { bg: '#2a7d8a', fs: 16 }); y += ch2 + g;
-    button(x, y, hw, 38, '⚙️ Paramètres', () => { menuPage = 'settings'; }, { bg: '#3a5068', fs: 15 });
-    button(x + hw + 10, y, hw, 38, isFull() ? '⤢ Quitter le plein écran' : '⛶ Plein écran', toggleFullscreen, { bg: '#2b3a4a', fs: 13, flat: true });
+    const app = appFull(); // dans l'appli, pas de bouton plein écran
+    button(x, y, app ? colW : hw, 38, '⚙️ Paramètres', () => { menuPage = 'settings'; }, { bg: '#3a5068', fs: 15 });
+    if (!app) button(x + hw + 10, y, hw, 38, isFull() ? '⤢ Quitter le plein écran' : '⛶ Plein écran', toggleFullscreen, { bg: '#2b3a4a', fs: 13, flat: true });
     return;
   }
   drawLandscape(0.78);
@@ -5774,6 +5780,7 @@ setMap(menuMap);
 document.title = tr(TITLE_FR); document.documentElement.lang = SET.lang;
 resize();
 draw(); LOAD.ready = true; LOAD.on = false; LOAD.el.classList.remove('on');
+if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => { }); // jouer sans réseau
 requestAnimationFrame(frame);
 </script>
 </body>

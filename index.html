@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0f1a28">
 <title>Mes jeux</title>
-<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="claude:search" content="Page d'accueil qui regroupe sept petits jeux pour téléphone : un tower defense (en 2D et en vue isométrique), un jeu de plateforme, un labyrinthe à bille piloté par l'inclinaison, un jeu de réflexion à boucle temporelle, un jeu de tir spatial avec gestion d'usines et un jeu de survie contre des virus. Chaque carte permet de lancer le jeu ou de copier son lien.">
@@ -36,17 +35,17 @@
 <body>
 <main>
   <h1>Mes jeux</h1>
-  <p class="sub">Touche « Jouer » pour lancer un jeu, ou « Copier le lien » pour le coller dans Chrome.</p>
+  <p class="sub">Touche « Jouer » pour lancer un jeu, ou « Copier le lien » pour le coller dans ton navigateur.</p>
   <div id="list"></div>
   <section class="help">
-    <h2>Installer « Mes jeux » comme une appli</h2>
-    <p><button id="install" class="play" type="button" hidden>📲 Installer l'appli</button></p>
+    <h2>Installer un jeu comme une appli</h2>
+    <p>Disponible pour l'instant : <strong>La Tour des Fléaux</strong>. Les autres jeux suivront.</p>
     <ol>
-      <li>Ouvre cette page dans Chrome.</li>
-      <li>Touche le menu ⋮ en haut à droite.</li>
+      <li>Touche « Jouer » sur le jeu.</li>
+      <li>Touche le menu ⋮ du navigateur.</li>
       <li>Choisis « Installer l'application » (ou « Ajouter à l'écran d'accueil »).</li>
     </ol>
-    <p>L'appli se met à jour toute seule : elle charge toujours la dernière version des jeux.</p>
+    <p>Utilise toujours le même navigateur : ta progression y est enregistrée.</p>
   </section>
 </main>
 <script>
@@ -62,12 +61,8 @@
     { name: 'Bille Gyro', desc: 'Labyrinthe à bille : incline ton téléphone pour la guider.', url: BASE + 'bille-gyro/', art: 'https://claude.ai/artifact/KfP1HkXdhTFCihpAAGwKiG' },
     { name: 'Sentier des Brumes', desc: 'Aventure en plateforme : sauts, monstres et checkpoints.', url: BASE + 'sentier-des-brumes/', art: 'https://claude.ai/artifact/SfD6xLRFzS2zAN4Y4maS1y' },
   ];
-  // Appli installable : service worker + bouton d'installation
+  // Jouer sans réseau. Chaque jeu a sa propre appli : cette page n'est plus installable (elle engloberait les autres).
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-  let deferred = null; const ib = document.getElementById('install');
-  addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; ib.hidden = false; });
-  ib.addEventListener('click', async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; ib.hidden = true; });
-  addEventListener('appinstalled', () => { ib.hidden = true; });
   const list = document.getElementById('list');
   GAMES.forEach((g, i) => {
     const c = document.createElement('section'); c.className = 'card';
