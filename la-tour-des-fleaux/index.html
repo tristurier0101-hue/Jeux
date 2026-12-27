@@ -5111,6 +5111,14 @@ function codexTower(x, y, w, h, land) {
     { t: 'La voie se choisit au niveau 2 et reste définitive.', c: '#b9cde0', k: 0.92 }];
   textBlock(parts, x + 12, y + 64, w - 24, by - y - 70, 13.5);
 }
+// NIVEAU SUIVANT (demande de Tristan, 2026-12-27) : après une victoire, la difficulté au-dessus sur la même carte ;
+// après l'expert, la carte suivante en Facile. Après la dernière carte : la première dont l'expert n'est pas réussi, ou rien si tout est réussi.
+function nextLevel() {
+  if (!G.win || !DIFFS[G.dif]) return null;
+  const ks = Object.keys(DIFFS), k = ks[ks.indexOf(G.dif) + 1]; if (k) return { map: G.map, dif: k };
+  const i = MAPS.findIndex(m => m.id === G.map), m = MAPS[i + 1] || MAPS.find(m => !difDone(m.id, 'expert'));
+  return m ? { map: m.id, dif: ks[0] } : null;
+}
 function drawOver() {
   if (G.vs) { drawVsOver(); return; }
   ctx.fillStyle = G.win ? 'rgba(6,34,16,0.82)' : 'rgba(30,6,6,0.8)'; ctx.fillRect(0, 0, W, H);
@@ -5124,8 +5132,23 @@ function drawOver() {
   ctx.fillStyle = '#ffc8ff'; ctx.fillText('Éclats de fléau gagnés : ' + (G.ecl || 0) + ' · en réserve : ' + ECL.n, cx, y, W - 20); y += 26;
   ctx.fillStyle = '#ffd84a'; ctx.fillText(G.win ? '❤️ Vies restantes : ' + G.lives : G.goal ? '🏁 Vagues passées : ' + (G.wave - 1) + '/' + G.goal + ' · meilleur : ' + lvlBest(G.map, G.dif) + '/' + G.goal : G.newBest ? '🏆 Nouveau record !' : '🏆 Record : vague ' + G.best, cx, y, W - 20); y += 44;
   if (G.unl) { ctx.font = font(17, true); ctx.fillStyle = '#8dffa0'; const n = tr(DIFFS[G.unl].name); ctx.fillText(SET.lang === 'en' ? '🔓 ' + n + ' difficulty unlocked!' : '🔓 Difficulté débloquée : ' + n, cx, y - 14, W - 20); y += 18; }
-  button(low ? cx - 246 : cx - 120, y, 240, 54, '↻ Rejouer sur cette carte', () => loading(() => startNew(G.map, G.dif)), { bg: '#21a35a', fs: 17 });
-  button(low ? cx + 6 : cx - 120, low ? y : y + 64, 240, low ? 54 : 44, '☰ Menu d\'accueil', () => { menuMap = G.map; screen = 'title'; menuPage = 'home'; menuConfirm = false; }, { bg: '#3a5068', fs: 16 });
+  const nx = nextLevel(), en = SET.lang === 'en';
+  if (G.win && G.dif === 'expert') { // toute la carte est réussie
+    ctx.font = font(low ? 16 : 17, true); ctx.fillStyle = '#8dffa0';
+    const a = nx ? (en ? ['🏆 Every difficulty level', 'on this map is cleared!'] : ['🏆 Tous les niveaux de difficulté', 'de cette carte sont réussis !'])
+      : (en ? ['🏆 Every map is cleared', 'at every difficulty!'] : ['🏆 Toutes les cartes sont réussies', 'dans toutes les difficultés !']);
+    if (low) { ctx.fillText(a.join(' '), cx, y - 14, W - 20); y += 18; } else { ctx.fillText(a[0], cx, y - 10, W - 20); ctx.fillText(a[1], cx, y + 12, W - 20); y += 44; }
+  }
+  const replay = [en ? '↻ Play this map again' : '↻ Rejouer sur cette carte', () => loading(() => startNew(G.map, G.dif)), nx ? '#2a7de1' : '#21a35a'];
+  const home = ['☰ Menu d\'accueil', () => { menuMap = G.map; screen = 'title'; menuPage = 'home'; menuConfirm = false; }, '#3a5068'];
+  const bs = [replay, home];
+  if (nx) {
+    const same = nx.map === G.map, m = tr(MAPS.find(m => m.id === nx.map).name), d = tr(DIFFS[nx.dif].name);
+    bs.unshift([same ? (en ? '▶ Next level: ' : '▶ Niveau suivant : ') + d : (en ? '▶ Next map\n' : '▶ Carte suivante\n') + m + ' · ' + d,
+      () => loading(() => { menuMap = nx.map; SET.dif = nx.dif; saveSet(); startNew(nx.map, nx.dif); }), '#21a35a']);
+  }
+  if (low) { const g = 10, bw = Math.min(240, (W - 24 - g * (bs.length - 1)) / bs.length); let x = cx - (bw * bs.length + g * (bs.length - 1)) / 2; for (const b of bs) { button(x, y, bw, 54, b[0], b[1], { bg: b[2], fs: 16 }); x += bw + g; } }
+  else { const bw = Math.min(280, W - 40); bs.forEach((b, i) => { const h = b === home ? 44 : 54; button(cx - bw / 2, y, bw, h, b[0], b[1], { bg: b[2], fs: b === home ? 16 : 17 }); y += h + 10; }); }
 }
 
 /* =========================================================
