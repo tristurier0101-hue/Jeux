@@ -511,18 +511,19 @@ const ET = {
             info: 'insensible au froid et au ralentissement' },
   chaman: { name: 'Chaman', hp: 65, spd: 0.9, gold: 8, r: 0.27, col: '#d9a441', dark: '#6b4a10', life: 1, heal: true, shape: 'hat',
             info: 'soigne jusqu\'à 5 monstres autour de lui (5 % des PV)' },
-  boss:   { name: 'Seigneur des Lacets', hp: 700, spd: 0.5, gold: 120, r: 0.48, col: '#c0392b', dark: '#5a120a', life: 10, armor: 6, boss: true, shape: 'boss' },
-  boss3:  { name: 'Reine araignée', art: 'La', hp: 620, spd: 0.62, gold: 120, r: 0.5, col: '#9a5cc0', dark: '#1a0822', life: 10, armor: 5, boss: true, shape: 'boss', info: 'plus rapide, un peu moins solide' },
-  boss4:  { name: 'Spectre de givre', hp: 760, spd: 0.45, gold: 120, r: 0.52, col: '#9fdcff', dark: '#1d3a5c', life: 10, armor: 6, boss: true, slowImm: true, shape: 'boss', info: 'insensible au ralentissement' },
+  boss:   { name: 'Seigneur des Lacets', hp: 700, spd: 0.55, gold: 120, r: 0.48, col: '#c0392b', dark: '#5a120a', life: 10, armor: 6, boss: true, shape: 'boss', info: 'charge 3 fois quand il est blessé' },
+  boss3:  { name: 'Reine araignée', art: 'La', hp: 620, spd: 0.66, gold: 120, r: 0.5, col: '#9a5cc0', dark: '#1a0822', life: 10, armor: 5, boss: true, shape: 'boss', info: 'pond des bébés araignées' },
+  boss4:  { name: 'Spectre de givre', hp: 760, spd: 0.45, gold: 120, r: 0.52, col: '#9fdcff', dark: '#1d3a5c', life: 10, armor: 6, boss: true, slowImm: true, shape: 'boss', info: 'gèle les tours proches' },
   gardien:  { name: 'Gardien runique', hp: 90, spd: 0.8, gold: 8, r: 0.3, col: '#3fa7ff', dark: '#1a4578', life: 2, armor: 3, info: 'protège ses voisins avec des bulles de bouclier' },
   galopeur: { name: 'Galopeur', hp: 40, spd: 1.0, gold: 5, r: 0.26, col: '#c98a4a', dark: '#8a5a2a', life: 1, info: 'sprinte très vite puis s\'arrête, essoufflé' },
   petri:    { name: 'Pétrificateur', hp: 120, spd: 0.75, gold: 15, r: 0.28, col: '#8a78a0', dark: '#3a2c48', life: 2, info: 'change une tour en pierre pendant plusieurs secondes' },
   taupe:    { name: 'Taupe sapeuse', hp: 70, spd: 1.0, gold: 6, r: 0.28, col: '#8a6a42', dark: '#3a2e3a', life: 1, info: 'creuse sous le chemin : intouchable sous terre' },
   etendard: { name: 'Porte-étendard', hp: 110, spd: 0.85, gold: 10, r: 0.28, col: '#e0453a', dark: '#6a2418', life: 1, armor: 2, info: 'les monstres autour vont plus vite et sont mieux blindés' },
   follet:   { name: 'Feu follet', hp: 45, spd: 1.1, gold: 6, r: 0.25, col: '#9a5cff', dark: '#3a1a70', life: 1, info: 'se téléporte plus loin toutes les 4 s, puis plus souvent' },
-  voleur:   { name: 'Voleur d\'or', hp: 240, spd: 1.3, gold: 12, r: 0.27, col: '#ffcf3a', dark: '#22222e', life: 0, info: 'vole une part de ton or s\'il arrive au château ; tué, il rapporte gros' },
+  voleur:   { name: 'Voleur d\'or', hp: 240, spd: 1.3, gold: 12, r: 0.27, col: '#ffcf3a', dark: '#22222e', life: 0, ctrlImm: true, info: 'vole une part de ton or s\'il arrive au château ; tué, il rapporte gros' },
   roi:      { name: 'Roi des slimes', hp: 780, spd: 0.5, gold: 120, r: 0.55, col: '#6bd84a', dark: '#1a3a10', life: 10, armor: 4, boss: true, info: 'se divise en 2, 4, 8, 16, puis 32 slimes' },
-  boss2:  { name: 'Colosse d\'obsidienne', hp: 700, spd: 0.5, gold: 120, r: 0.5, col: '#ff7a2f', dark: '#151017', life: 10, armor: 6, boss: true, shape: 'boss' },
+  araign:   { name: 'Bébé araignée', hp: 20, spd: 1.15, gold: 1, r: 0.2, col: '#9a5cc0', dark: '#1a0822', life: 1 },
+  boss2:  { name: 'Colosse d\'obsidienne', hp: 700, spd: 0.5, gold: 120, r: 0.5, col: '#ff7a2f', dark: '#151017', life: 10, armor: 6, boss: true, arrowImm: true, shape: 'boss', info: 'insensible aux Archers' },
 };
 for (const k in ET) ET[k].key = k;
 // ÉVOLUTION : toutes les 10 vagues, les monstres changent de génération (11 : casqués, 21 : en armure, 31+ : d'élite)
@@ -531,12 +532,21 @@ const EV_MAX = 3;
 const evOf = w => Math.min(EV_MAX, Math.floor((w - 1) / 10));
 const isHorde = w => w >= 17 && w % 10 === 7; // vagues 17, 27, 37… : horde de la génération précédente
 const evName = (k, ev) => ET[k].name + (ev ? ' ' + EV_NAME[ev] : '');
-const UNLOCK = [['gob', 1], ['loup', 3], ['chauve', 5], ['golem', 6], ['slime', 8], ['sala', 11], ['yeti', 13], ['chaman', 15]];
-const NEWE = [['galopeur', 9], ['voleur', 10], ['gardien', 12], ['taupe', 14], ['etendard', 18], ['follet', 21], ['petri', 26]];
+const UNLOCK = [['gob', 1], ['loup', 3], ['chauve', 7], ['golem', 6], ['slime', 8], ['sala', 11], ['yeti', 13], ['chaman', 16]];
+const NEWE = [['galopeur', 9], ['voleur', 11], ['gardien', 12], ['taupe', 14], ['etendard', 18], ['follet', 21], ['petri', 26]];
 // Les nouveaux ennemis se renforcent avec la vague (demande de Tristan, 2026-12-22) : k = 0 jusqu'à la vague 20, 1 à la vague 40, 2 dès la vague 60
 const PWK = w => Math.max(0, Math.min(2, (w - 20) / 20));
-const PW = { run: [5, 1], rest: [1.5, -0.25], shield: [0.3, 0.1], shieldN: [3, 1], shieldCd: [6, -1], stone: [4, 1], dig: [5, 1], up: [3, -0.25], banR: [1.5, 0.25], banSpd: [1.25, 0.05], banArm: [2, 1], tp: [1.5, 0.5], tpCd: [4, -0.5], steal: [0.15, 0.05], roi: [0.45, 0.025] };
+const PW = { run: [7.5, 1.5], rest: [1.5, -0.25], shield: [0.3, 0.1], shieldN: [3, 1], shieldCd: [6, -1], stone: [4, 1], dig: [5, 1], up: [3, -0.25], banR: [1.5, 0.25], banSpd: [1.25, 0.05], banArm: [2, 1], tp: [1.5, 0.5], tpCd: [4, -0.5], steal: [0.15, 0.05], roi: [0.45, 0.025] };
 const pw = (n, w) => { const v = PW[n][0] + PW[n][1] * PWK(w); return n === 'shieldN' || n === 'banArm' ? Math.round(v) : v; };
+// BOSS (demande de Tristan, 2026-12-27) : seuls dans leur vague, bien plus solides, une capacité chacun
+// multiplicateur de PV aux vagues 5, 10, 15… 50, en plus de la montée normale (réglé par simulation) ; ensuite, ×1,8 à chaque tour de 25 vagues
+const BOSS_X = [0.7, 1.5, 2.2, 3.3, 1.5, 5.5, 3, 5, 6, 2.6];
+const bossX = w => { let i = Math.max(0, Math.round(w / 5) - 1), k = 1; while (i >= BOSS_X.length) { i -= 5; k *= 1.8; } return BOSS_X[i] * k; };
+// part des PV de boss selon la carte : sur un chemin court, les tours ont moins de temps pour tirer
+const BOSS_MAP = { lacets: 1, tunnels: 0.6, spirale: 0.42, gue: 0.4, lac: 0.35, col: 0.7, portails: 0.4 };
+const BAB = { charge: [0.75, 0.5, 0.25], chT: 3, chX: 2.6, egg: 6, eggN: 3, eggHp: 0.035, ice: 8, iceR: 2.4, iceT: 3.5, leapT: 0.55, leap: [0.8, 1.7] };
+// NIVEAUX FINIS (demande de Tristan, 2026-12-27) : nombre de vagues à passer sur chaque carte ; la dernière est toujours un boss
+const GOALS = { lacets: 40, tunnels: 35, spirale: 30, gue: 35, lac: 30, col: 40, portails: 30 };
 const ROI_LIFE = [10, 5, 3, 2, 1, 1];
 const hpMul = w => Math.pow(CFG.hpGrowth, w - 1) * (1 + CFG.hpLinear * (w - 1));
 
@@ -635,7 +645,7 @@ let G = null;
    PARAMÈTRES (langue, bruitages, musique), gardés d'une partie à l'autre
    ========================================================= */
 const SET = (() => {
-  const d = { lang: /^fr/i.test(navigator.language || 'fr') ? 'fr' : 'en', sfx: true, sfxVol: 0.8, mus: true, musVol: 0.5 };
+  const d = { lang: /^fr/i.test(navigator.language || 'fr') ? 'fr' : 'en', sfx: true, sfxVol: 0.8, mus: true, musVol: 0.5, solo: 'lvl' };
   try { Object.assign(d, JSON.parse(localStorage.getItem('tdf_settings') || '{}')); } catch (e) { }
   return d;
 })();
@@ -721,6 +731,7 @@ const SND = (() => {
     meteor: [200, 1, 1.2, t => { nz(t, 0.003, 0.9, 0.6, 'lowpass', 2200, 50); osc('sine', 90, 26, t, 0.004, 0.9, 0.5); }],
     bossDie: [300, 1, 1.4, t => { nz(t, 0.004, 0.9, 0.55, 'lowpass', 2000, 50); osc('sine', 80, 24, t, 0.005, 1.1, 0.5); osc('sawtooth', 220, 55, t, 0.01, 0.6, 0.08, null, { lp: 700 }); }],
     wave: [600, 1, 1, t => { [[220, 0, 0.22], [330, 0.24, 0.55]].forEach(([f, dt, d]) => { osc('sawtooth', f, f, t + dt, 0.04, d, 0.11, null, { lp: 1300 }); osc('sawtooth', f, f, t + dt, 0.04, d, 0.08, null, { lp: 1300, det: 9 }); }); }],
+    charge: [400, 1, 0.8, t => { osc('sawtooth', 110, 220, t, 0.03, 0.35, 0.2, null, { lp: 700 }); osc('sawtooth', 165, 330, t + 0.12, 0.03, 0.4, 0.12, null, { lp: 900 }); nz(t, 0.05, 0.5, 0.25, 'lowpass', 300, 900); }],
     boss: [900, 1, 1.8, t => { osc('sawtooth', 58, 44, t, 0.15, 1.3, 0.22, null, { lp: 420, q: 4 }); osc('sawtooth', 87, 66, t + 0.05, 0.15, 1.2, 0.12, null, { lp: 500 }); nz(t, 0.2, 1.1, 0.22, 'lowpass', 500, 120); osc('sawtooth', 110, 110, t + 0.9, 0.05, 0.7, 0.1, null, { lp: 900, det: -8 }); }],
     news: [600, 1, 0.6, t => [784, 988, 1175].forEach((f, i) => osc('triangle', f, f, t + i * 0.09, 0.004, 0.3, 0.13))],
     win: [0, 1, 1.6, t => { [523, 659, 784, 1047].forEach((f, i) => osc('triangle', f, f, t + i * 0.12, 0.005, 0.25, 0.2)); [523, 659, 784].forEach(f => osc('triangle', f, f, t + 0.55, 0.01, 0.9, 0.12)); }],
@@ -943,8 +954,7 @@ function setLang(l) { SET.lang = l; saveSet(); TRC.clear(); document.title = tr(
     'Insensible au feu (Brasier, boules de feu, napalm), sauf au Feu sacré du Brasier.': 'Immune to fire (Brazier, fireballs, napalm), except the Brazier\'s Holy Fire.',
     'Insensible au froid : le Givre et les autres ralentissements n\'ont aucun effet.': 'Immune to cold: Frost and other slows have no effect.',
     'Toutes les 5 s, il rend 5 % de leurs PV max aux 5 monstres les plus blessés à moins de 1,6 case.': 'Every 5 s, it restores 5% of their max health to the 5 most wounded monsters within 1.6 tiles.',
-    'Sprinte à 3 fois sa vitesse sur 5 à 7 cases, puis s\'arrête 1 à 1,5 s, essoufflé. Le Givre casse son sprint, les tirs lents le touchent pendant ses pauses.':
-      'Sprints at 3 times its speed for 5 to 7 tiles, then stops for 1 to 1.5 s, out of breath. Frost breaks its sprint, and slow shots hit it while it rests.',
+    'Sprinte à 3 fois sa vitesse sur 7,5 à 10,5 cases, puis s\'arrête 1 à 1,5 s, essoufflé. Le Givre casse son sprint, les tirs lents le touchent pendant ses pauses.': 'Sprints at 3 times its speed for 7.5 to 10.5 tiles, then stops for 1 to 1.5 s, out of breath. Frost breaks its sprint, and slow shots hit it while it rests.',
     'Toutes les 4 à 6 s, met une bulle sur lui et sur ses 3 à 5 voisins les plus proches : elle absorbe 30 à 50 % de leurs PV max (6 s au plus). Tue-le en premier.':
       'Every 4 to 6 s, it puts a bubble on itself and its 3 to 5 closest neighbors: it absorbs 30 to 50% of their max health (for up to 6 s). Kill it first.',
     'Creuse sous le chemin sur 5 à 7 cases (intouchable, on ne voit qu\'un monticule), puis ressort 2,5 à 3 s à découvert.': 'Digs under the path for 5 to 7 tiles (untouchable, you only see a mound), then comes up in the open for 2.5 to 3 s.',
@@ -953,11 +963,10 @@ function setLang(l) { SET.lang = l; saveSet(); TRC.clear(); document.title = tr(
       'Every 3 to 4 s, it teleports 1.5 to 2.5 tiles ahead: shots already in flight miss it. Instant attacks (Lightning, Prism) hit it with no trouble.',
     'Rare. Il s\'arrête 1 s et fixe la tour la plus proche (2,5 cases) : elle devient de pierre et ne tire plus pendant 4 à 6 s. Jamais deux fois la même tour.':
       'Rare. It stops for 1 s and stares at the closest tower (2.5 tiles): the tower turns to stone and stops firing for 4 to 6 s. Never the same tower twice.',
-    'Ne retire aucune vie : s\'il atteint le château, il vole 15 à 25 % de ton or. Tué, il lâche son sac (prime élevée).': 'Takes no lives: if it reaches the castle, it steals 15 to 25% of your gold. Kill it and it drops its bag (big bounty).',
-    'Boss. À sa mort, il se divise en 2 slimes royaux, qui se divisent à leur tour : jusqu\'à 32 petits (63 corps en tout). Chaque enfant a 45 à 50 % des PV de son parent et va 12 % plus vite. Les tours de zone sont idéales.':
-      'Boss. When it dies, it splits into 2 royal slimes, which split in turn: up to 32 little ones (63 bodies in all). Each child has 45 to 50% of its parent\'s health and moves 12% faster. Splash towers are ideal.',
-    'Boss trapu et très blindé, aux poings de pierre.': 'A stocky, heavily armored boss with stone fists.', 'Boss cornu et couronné, protégé par une armure lourde.': 'A horned, crowned boss protected by heavy armor.',
-    'Boss plus rapide et un peu moins solide que les autres.': 'A faster boss, a bit less tough than the others.', 'Boss lent, mais insensible aux ralentissements.': 'A slow boss, but immune to slows.',
+    'Ne retire aucune vie : s\'il atteint le château, il vole 15 à 25 % de ton or. Aucune tour ne peut le ralentir, l\'étourdir, le geler ou le repousser. Tué, il lâche son sac (prime élevée).': 'Takes no lives: if it reaches the castle, it steals 15 to 25% of your gold. No tower can slow, stun, freeze or push it back. When killed, it drops its bag (high bounty).',
+    'À sa mort, il se divise en 2 slimes royaux projetés en avant, qui se divisent à leur tour : jusqu\'à 32 petits (63 corps en tout). Chaque enfant a 45 à 50 % des PV de son parent et va 12 % plus vite. Les tours de zone sont idéales.': 'When it dies, it splits into 2 royal slimes thrown forward, which split in turn: up to 32 little ones (63 bodies in all). Each child has 45 to 50% of its parent\'s health and moves 12% faster. Splash towers are ideal.',
+    'Boss trapu et très blindé. Insensible aux Archers, comme les golems casqués : prévois d\'autres tours.': 'A stocky, heavily armored boss. Immune to Archers, like helmeted golems: bring other towers.', 'À 75, 50 et 25 % de ses PV, il charge pendant 3 s : 2,6 fois plus vite, et impossible à ralentir ou à étourdir.': 'At 75, 50 and 25% health, it charges for 3 s: 2.6 times faster, and it can\'t be slowed or stunned.',
+    'Toutes les 6 s, elle pond 3 bébés araignées rapides, qui retirent 1 vie chacun. Les tours de zone sont idéales.': 'Every 6 s, she lays 3 fast baby spiders that take 1 life each. Splash towers are ideal.', 'Insensible aux ralentissements. Toutes les 8 s, son souffle gèle les tours à moins de 2,4 cases : elles ne tirent plus pendant 3,5 s. La Purification les libère.': 'Immune to slows. Every 8 s, its breath freezes towers within 2.4 tiles: they stop shooting for 3.5 s. Purification frees them.',
     // infos courtes (bannières « Nouveau »)
     'très rapide': 'very fast', 'blindé : l\'armure réduit les dégâts physiques': 'armored: armor reduces physical damage', 'se divise en deux en mourant': 'splits in two when it dies',
     'volante : le Canon et le Mortier ne la touchent pas': "flying: the Cannon and Mortar can't hit it", 'insensible au feu': 'immune to fire', 'insensible au froid et au ralentissement': 'immune to cold and slows',
@@ -965,15 +974,16 @@ function setLang(l) { SET.lang = l; saveSet(); TRC.clear(); document.title = tr(
     'protège ses voisins avec des bulles de bouclier': 'protects its neighbors with shield bubbles', 'creuse sous le chemin : intouchable sous terre': 'digs under the path: untouchable underground',
     'les monstres autour vont plus vite et sont mieux blindés': 'nearby monsters move faster and are better armored', 'se téléporte plus loin toutes les 4 s, puis plus souvent': 'teleports ahead every 4 s, then more often',
     'change une tour en pierre pendant plusieurs secondes': 'turns a tower to stone for several seconds', 'vole une part de ton or s\'il arrive au château ; tué, il rapporte gros': 'steals part of your gold if it reaches the castle; worth a lot when killed',
+    'charge 3 fois quand il est blessé': 'charges 3 times when wounded', 'pond des bébés araignées': 'lays baby spiders', 'gèle les tours proches': 'freezes nearby towers', 'insensible aux Archers': 'immune to Archers', 'CHARGE !': 'CHARGE!', 'ponte !': 'eggs!', 'souffle glacial !': 'icy breath!', '−40 %': '−40%', '🏁 Niveaux': '🏁 Levels', '♾ Sans fin': '♾ Endless', 'Dernière vague': 'Last wave', '🏁 Niveau terminé !': '🏁 Level complete!', 'Les vagues ne s\'arrêtent jamais : bats ton record.': 'Waves never stop: beat your record.', 'Passe toutes les vagues de la carte pour gagner. La dernière est un boss.': 'Clear every wave on the map to win. The last one is a boss.', '🌀 Insensible aux contrôles': '🌀 Immune to control',
     'se divise en 2, 4, 8, 16, puis 32 slimes': 'splits into 2, 4, 8, 16, then 32 slimes', 'plus rapide, un peu moins solide': 'faster, a bit less tough', 'insensible au ralentissement': 'immune to slows',
     'Vague': 'Wave', 'Recul': 'Knockback', 'insensible': 'immune', 'casqué': 'helmeted', 'casqués': 'helmeted', 'en armure': 'armored', 'd\'élite': 'elite', 'essoufflé': 'out of breath', 'pétrifiée !': 'petrified!', 'sac d\'or !': 'bag of gold!', 'CRITIQUE': 'CRITICAL',
     // éclats de fléau et bonus
     'Gel du temps': 'Time Freeze', 'Purification': 'Purification', 'Fureur': 'Fury', 'Météore': 'Meteor', 'Reflux': 'Reflux', 'Réparation': 'Repair', 'Utiliser': 'Use',
     'Gel du temps !': 'Time Freeze!', 'Purification !': 'Purification!', 'Fureur !': 'Fury!', 'Météore !': 'Meteor!', 'Reflux !': 'Reflux!', 'Réparation !': 'Repair!',
-    'Fige tous les monstres présents pendant 5 s (2,5 s pour un boss).': 'Freezes every monster on the map for 5 s (2.5 s for a boss).',
+    'Fige tous les monstres pendant 10 s, boss compris.': 'Freezes every monster for 10 s, bosses included.',
     'Libère les tours pétrifiées, brise les bulles et annule l\'armure pendant 10 s.': 'Frees petrified towers, breaks shields and cancels armor for 10 s.',
     'Toutes les tours attaquent 2 fois plus vite pendant 12 s.': 'All towers attack twice as fast for 12 s.',
-    'Tombe où tu veux : enlève 40 % des PV max (10 % à un boss). Sans effet dans un tunnel.': 'Falls where you want: removes 40% of max health (10% for a boss). No effect in tunnels.',
+    'Tombe où tu veux et tue tout dans sa zone. Un boss perd 40 % de ses PV, un slime royal se divise. Sans effet dans un tunnel.': 'Falls where you want and kills everything in its area. A boss loses 40% health, a royal slime splits. No effect in tunnels.',
     'Renvoie tous les monstres 6 cases en arrière (2 cases pour un boss).': 'Sends every monster 6 tiles back (2 tiles for a boss).',
     'Rend 5 vies au château, sans dépasser 20 vies.': 'Restores 5 lives to the castle, up to 20 lives.',
     'Un seul bonus par vague : attends la suivante.': 'Only one bonus per wave: wait for the next one.', 'Le château est déjà intact.': 'The castle is already intact.', 'Aucun monstre sur le chemin.': 'No monsters on the path.',
@@ -990,7 +1000,7 @@ function setLang(l) { SET.lang = l; saveSet(); TRC.clear(); document.title = tr(
     [/^(.+) Au niveau 2 : 3 voies au choix\.$/, (m, d) => tr(d) + ' At level 2: choose 1 of 3 paths.'],
     [/^(\S+) (.+)$/u, (m, e, n) => /\p{Extended_Pictographic}/u.test(e) && NM[n] !== undefined ? e + ' ' + NM[n] : m],
     [/^Nouveau : (.+?)(?: \((.+)\))?$/, (m, n, i) => 'New: ' + nm(n) + (i ? ' (' + tr(i) + ')' : '')],
-    [/^(Le|La|L') ?(.+) arrive !(.*)$/, (m, a, n, rest) => 'The ' + nm(n) + ' is coming!' + tr(rest)],
+    [/^(Le|La|L') ?(.+) arrive !(.*)$/, (m, a, n, rest) => 'The ' + nm(n) + ' is coming!' + (rest.startsWith(' · ') ? ' · ' + tr(rest.slice(3)) : tr(rest))],
     [/^Évolution ! Les monstres sont (.+?) \(plus solides\)(.*)$/, (m, a, rest) => 'Evolution! Monsters are now ' + tr(a) + ' (tougher)' + tr(rest)],
     [/^ · golems insensibles aux flèches(.*)$/, (m, r) => ' · golems immune to arrows' + tr(r)],
     [/^ · nouveau : (.+)$/, (m, n) => ' · new: ' + nm(n)],
@@ -1003,21 +1013,23 @@ function setLang(l) { SET.lang = l; saveSet(); TRC.clear(); document.title = tr(
     [/^🤖 Le bot t'envoie (\d+) × (.+)$/, (m, k, n) => '🤖 The bot is sending you ' + k + ' × ' + nm(n)],
     [/^🤖 Bot (\S+)/, (m, n) => '🤖 Bot ' + nm(n)],
     [/^Bot (\S+)$/, (m, n) => 'Bot ' + nm(n)],
-    [/^(.+) · vague (\d+) · ❤️ (\d+)$/, (m, n, w, l) => nm(n) + ' · wave ' + w + ' · ❤️ ' + l],
-    [/^(Les Lacets|Les Tunnels|La Spirale|Le Gué|Le Lac aux Pontons|Le Col des Aigles|Les Deux Portails) · vague (\d+)$/, (m, n, w) => nm(n) + ' · wave ' + w],
-    [/^Vague (\d+) · (.+)$/, (m, w, n) => 'Wave ' + w + ' · ' + nm(n)],
-    [/^Contre le bot · Vague (\d+) · (.+)$/, (m, w, n) => 'Vs the bot · Wave ' + w + ' · ' + nm(n)],
-    [/^Vague (\d+) terminée : \+(\d+) or$/, 'Wave $1 cleared: +$2 gold'],
+    [/^(.+) · vague (\d+(?:\/\d+)?) · ❤️ (\d+)$/, (m, n, w, l) => nm(n) + ' · wave ' + w + ' · ❤️ ' + l],
+    [/^(Les Lacets|Les Tunnels|La Spirale|Le Gué|Le Lac aux Pontons|Le Col des Aigles|Les Deux Portails) · vague (\d+(?:\/\d+)?)$/, (m, n, w) => nm(n) + ' · wave ' + w],
+    [/^Vague (\d+(?:\/\d+)?) · (.+)$/, (m, w, n) => 'Wave ' + w + ' · ' + nm(n)],
+    [/^Contre le bot · Vague (\d+(?:\/\d+)?) · (.+)$/, (m, w, n) => 'Vs the bot · Wave ' + w + ' · ' + nm(n)],
+    [/^Dernière vague ! (.+)$/, 'Last wave! $1'], [/^🏁 (\d+) vagues$/, '🏁 $1 waves'], [/^❤️ Vies restantes : (\d+)$/, '❤️ Lives left: $1'], [/^🏁 Vagues passées : (.+) · meilleur : (.+)$/, '🏁 Waves cleared: $1 · best: $2'],
+    [/^Vague (\d+(?:\/\d+)?) terminée : \+(\d+) or$/, 'Wave $1 cleared: +$2 gold'],
     [/^\+(\d+) or \(vague en avance\)$/, '+$1 gold (early wave)'],
     [/^Le voleur a pris (\d+) or !$/, 'The thief took $1 gold!'],
-    [/^Le bastion du bot est tombé · vague (\d+)$/, "The bot's stronghold has fallen · wave $1"],
-    [/^Ton bastion est tombé · vague (\d+)$/, 'Your stronghold has fallen · wave $1'],
+    [/^Le bastion du bot est tombé · vague (\d+(?:\/\d+)?)$/, "The bot's stronghold has fallen · wave $1"],
+    [/^Ton bastion est tombé · vague (\d+(?:\/\d+)?)$/, 'Your stronghold has fallen · wave $1'],
     [/^Monstres vaincus : (\d+)$/, 'Monsters defeated: $1'],
-    [/^🏆 Record : vague (\d+)$/, '🏆 Best: wave $1'],
-    [/^🔒 vague (\d+)$/, '🔒 wave $1'],
+    [/^🏆 Record : vague (\d+(?:\/\d+)?)$/, '🏆 Best: wave $1'],
+    [/^🔒 vague (\d+(?:\/\d+)?)$/, '🔒 wave $1'],
+    [/^▶ Continuer( la partie)?\n(.+) · vague (\S+) · (.+)$/, (m, g, n, w, z) => (g ? '▶ Continue the game\n' : '▶ Continue\n') + nm(n) + ' · wave ' + w + ' · ' + z], [/^▶ Vague (\S+)\n/, '▶ Wave $1\n'],
     [/^▶ Continuer la partie\n/, '▶ Continue the game\n'], [/^▶ Continuer\n/, '▶ Continue\n'],
     [/^(Vague|Horde) (\d+) :$/, (m, a, w) => (a === 'Vague' ? 'Wave ' : 'Horde ') + w + ':'],
-    [/^Vague (\d+)$/, 'Wave $1'], [/^▶ Vague (\d+)$/, '▶ Wave $1'], [/^⏩ Vague (\d+)\nbonus \+/, '⏩ Wave $1\nbonus +'],
+    [/^Vague (\d+(?:\/\d+)?)$/, 'Wave $1'], [/^▶ Vague (\d+(?:\/\d+)?)$/, '▶ Wave $1'], [/^⏩ Vague (\d+(?:\/\d+)?)\nbonus \+/, '⏩ Wave $1\nbonus +'],
     [/^🌊 (\d+) · prochaine dans (\d+) s/, '🌊 $1 · next in $2 s'],
     [/^👁 Terrain du bot · (.+) — touche pour revenir$/, "👁 Bot's field · $1 — tap to go back"],
     [/^Niveau (\d+)\/(\d+)/, 'Level $1/$2'], [/^Niveau (\d+)\n💰/, 'Level $1\n💰'], [/^Niveau (\d+) : /, 'Level $1: '], [/^Niveau (\d+)$/, 'Level $1'],
@@ -1025,8 +1037,8 @@ function setLang(l) { SET.lang = l; saveSet(); TRC.clear(); document.title = tr(
     [/^Construire\n💰/, 'Build\n💰'], [/^Pas assez\nd'or \((\d+)\)$/, 'Not enough\ngold ($1)'], [/^Vendre\n\+(\d+) or$/, 'Sell\n+$1 gold'],
     [/^Rapporte (\d+) or à chaque fin de vague$/, 'Earns $1 gold at the end of every wave'],
     [/^Coût total au niveau 5 : (\d+) or$/, 'Total cost at level 5: $1 gold'], [/^Fusion : /, 'Merge: '], [/^Tour fusionnée : /, 'Merged tower: '], [/^Tour fusionnée/, 'Merged tower'], [/^💰 (\d+) or$/, '💰 $1 gold'], [/^(\d+) or$/, '$1 gold'],
-    [/^Apparaît à la vague (\d+)(.*)$/, (m, w, r) => 'Appears at wave ' + w + (r === ', puis une vague sur 2' ? ', then every other wave' : r === ', puis rarement' ? ', then rarely' : r)],
-    [/^Naît d'un slime \(dès la vague (\d+)\)$/, 'Born from a slime (from wave $1)'],
+    [/^Apparaît à la vague (\d+(?:\/\d+)?)(.*)$/, (m, w, r) => 'Appears at wave ' + w + (r === ', puis une vague sur 2' ? ', then every other wave' : r === ', puis rarement' ? ', then rarely' : r)],
+    [/^Naît d'un slime \(dès la vague (\d+(?:\/\d+)?)\)$/, 'Born from a slime (from wave $1)'],
     [/^Boss des vagues (.+)$/, 'Boss of waves $1'],
     [/^Tours qui la touchent : (.+) \(et toutes les tours près d'un Tambour qui voit les volants\)\.$/, (m, l) => 'Towers that can hit it: ' + l.split(', ').map(nm).join(', ') + ' (and any tower next to a War Drum that sees flyers).'],
     [/^Comme tous les boss : étourdissements et ralentissements 2 fois moins efficaces, la Tornade le repousse 4 fois moins\. Il retire (\d+) vies \(6 aux vagues 5, 15, 25…\)\.$/,
@@ -1064,14 +1076,18 @@ function bestOf(id) {
   } catch (e) { return 0; }
 }
 function setBest(id, v) { try { localStorage.setItem('bastion_best_' + id, String(v)); } catch (e) { } }
-function newGame(mapId) {
+function lvlBest(id) { try { return +localStorage.getItem('tdf_lvl_' + id) || 0; } catch (e) { return 0; } } // vagues passées en mode Niveaux
+function setLvlBest(id, v) { try { if (v > lvlBest(id)) localStorage.setItem('tdf_lvl_' + id, String(v)); } catch (e) { } }
+const waveTxt = w => w + (G.goal ? '/' + G.goal : '');
+const lastWave = () => G.goal > 0 && G.wave >= G.goal; // la dernière vague du niveau est lancée
+function newGame(mapId, goal) {
   setMap(mapId || MAP.id);
   G = {
-    map: MAP.id, gold: CFG.startGold, lives: CFG.lives, wave: 0, time: 0,
+    map: MAP.id, goal: goal || 0, win: false, gold: CFG.startGold, lives: CFG.lives, wave: 0, time: 0,
     towers: [], enemies: [], projs: [], fx: [], bolts: [], texts: [], pending: [], zones: [],
     waveLeft: {}, waveTotal: {}, occ: new Map(), breakT: -1, speed: 1, paused: false,
     sel: null, buildType: 'archer', pickBr: -1, banner: null, kills: 0, hurtFlash: 0, next: makeWave(1), best: bestOf(MAP.id),
-    bon: null, bonW: 0, fury: 0, pur: 0, met: null, petW: 0, ecl: 0,
+    bon: null, bonW: 0, gel: 0, fury: 0, pur: 0, met: null, petW: 0, ecl: 0,
   };
   screen = 'play';
 }
@@ -1084,7 +1100,7 @@ function serialize() {
   return {
     v: 2, map: G.map, gold: G.gold, lives: G.lives, wave: G.wave, time: G.time, breakT: G.breakT, kills: G.kills, speed: G.speed,
     waveLeft: G.waveLeft, waveTotal: G.waveTotal, pending: G.pending, next: G.next,
-    bonW: G.bonW, fury: G.fury, pur: G.pur, met: G.met, petW: G.petW, ecl: G.ecl,
+    goal: G.goal, bonW: G.bonW, gel: G.gel, fury: G.fury, pur: G.pur, met: G.met, petW: G.petW, ecl: G.ecl,
     towers: G.towers.map(t => ({ type: t.type, c: t.c, r: t.r, lvl: t.lvl, br: t.br, invested: t.invested, mode: t.mode, dmgDone: t.dmgDone, cd: t.cd })),
     enemies: G.enemies.filter(e => e.alive).map(e => ({
       type: e.type, w: e.w, ev: e.ev, d: e.d, r: e.r || 0, hp: e.hp, maxHp: e.maxHp, spd: e.spd, armor: e.armor, gold: e.gold,
@@ -1104,10 +1120,11 @@ function loadSave() {
 }
 function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } }
 function restore(s) {
-  newGame(s.map || 'lacets');
+  newGame(s.map || 'lacets', s.goal);
   Object.assign(G, { gold: s.gold, lives: s.lives, wave: s.wave, time: s.time, breakT: s.breakT, kills: s.kills,
                      speed: s.speed || 1, waveLeft: s.waveLeft, waveTotal: s.waveTotal || {}, pending: s.pending, next: s.next,
-                     bonW: s.bonW || 0, fury: s.fury || 0, pur: s.pur || 0, met: s.met || null, petW: s.petW || 0, ecl: s.ecl || 0 });
+                     bonW: s.bonW || 0, gel: s.gel || 0, fury: s.fury || 0, pur: s.pur || 0, met: s.met || null, petW: s.petW || 0, ecl: s.ecl || 0 });
+  if ((G.wave + 1) % 5 === 0) G.next = makeWave(G.wave + 1); // anciennes sauvegardes : le boss vient maintenant seul
   for (const o of s.towers) {
     if (!TT[o.type]) continue;
     const br = o.br != null ? o.br : (o.lvl > 0 ? 0 : -1); // anciennes sauvegardes : 1re voie
@@ -1128,9 +1145,10 @@ function continueGame() {
   askFullscreen();
   if (G && !G.over) { screen = 'play'; G.paused = false; return; }
   const s = loadSave();
-  if (s) restore(s); else newGame(menuMap);
+  if (s) restore(s); else newGame(menuMap, menuGoal());
 }
-function startNew(mapId) { askFullscreen(); clearSave(); newGame(mapId); }
+const menuGoal = () => SET.solo === 'inf' ? 0 : GOALS[menuMap];
+function startNew(mapId, goal) { askFullscreen(); clearSave(); newGame(mapId, goal); }
 function quitToMenu() { if (G.vs) { leaveVersus(); return; } saveGame(); G.sel = null; G.fuse = null; G.bon = null; menuMap = G.map; screen = 'title'; menuPage = 'levels'; menuConfirm = false; }
 window.addEventListener('pagehide', () => { if (G && !G.over) saveGame(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G && !G.over) saveGame(); });
@@ -1142,15 +1160,15 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && G &
 const BOSSES = ['boss2', 'boss', 'boss3', 'boss4', 'roi']; // vagues 5, 10, 15, 20, 25 (roi des slimes), puis on recommence
 const bossOf = w => BOSSES[(Math.floor(w / 5) - 1) % BOSSES.length];
 function makeWave(w) {
+  if (w % 5 === 0) return [{ t: 0.6, type: bossOf(w), ev: 0 }]; // le boss, seul (demande de Tristan)
   const av = UNLOCK.filter(u => w >= u[1]).map(u => u[0]);
   // dès la vague 20, les premiers monstres (le gobelin surtout) laissent peu à peu la place aux nouveaux (demande de Tristan)
   const late = Math.max(0, w - 19), WT = { gob: Math.max(0.1, 1 - late * 0.08), loup: Math.max(0.35, 1 - late * 0.04), chauve: Math.max(0.35, 1 - late * 0.04), slime: Math.max(0.5, 1 - late * 0.03) };
   const pickOld = () => { let r = Math.random() * av.reduce((a, k) => a + (WT[k] || 1), 0); for (const k of av) { r -= WT[k] || 1; if (r <= 0) return k; } return av[av.length - 1]; };
   const fresh = UNLOCK.find(u => u[1] === w);
   const main = fresh ? fresh[0] : pickOld();
-  const boss = w % 5 === 0, horde = isHorde(w); // boss toutes les 5 vagues (demande de Tristan)
+  const horde = isHorde(w);
   let n = 6 + Math.floor(w * 1.4);
-  if (boss) n = Math.floor(n * 0.6);
   if (horde) n = Math.floor(n * 2.2);
   const swap = Math.floor(n * (late ? Math.min(0.6, 0.04 + late * 0.016) : 0)); // part de la vague remplacée par des nouveaux monstres
   const gap = Math.max(0.28, 0.85 - w * 0.01) * (horde ? 0.55 : 1);
@@ -1168,7 +1186,7 @@ function makeWave(w) {
   const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
   t = Math.max(t, (n - swap / 2) * gap); // les remplaçants s'étalent sur toute la vague
   if (w >= 9) grp('galopeur', ri(4, 7) + (w >= 25 ? 1 : 0));
-  if (w >= 10 && w % 2 === 0) add('voleur', w >= 20 ? 2 : 1);
+  if (w >= 11 && w % 2 === 1) add('voleur', w >= 20 ? 2 : 1);
   if (w >= 12) add('gardien', w >= 26 ? ri(3, 4) : w >= 22 ? ri(2, 3) : ri(1, 2));
   if (w >= 14) grp('taupe', w >= 25 ? ri(4, 6) : ri(3, 5));
   if (w >= 18) add('etendard', w >= 32 ? 3 : w >= 24 ? 2 : 1);
@@ -1181,10 +1199,9 @@ function makeWave(w) {
   }
   out.sort((a, b) => a.t - b.t);
   if (isPortWave(w)) { const c = out.filter(s => ['gob', 'loup', 'chauve', 'golem', 'slime', 'sala', 'yeti', 'chaman'].includes(s.type)); if (c.length) c[Math.floor(c.length / 2)].port = true; }
-  if (boss) out.push({ t: t + 1.5, type: bossOf(w), ev: 0 });
   return out;
 }
-function canCall() { return screen === 'play' && !G.over && G.pending.length === 0; }
+function canCall() { return screen === 'play' && !G.over && !lastWave() && G.pending.length === 0; }
 function callBonus() {
   if (G.wave === 0) return 0;
   if (G.breakT > 0) return Math.ceil(G.breakT) * 2;
@@ -1216,10 +1233,10 @@ function startWave() {
     if (fresh) sub += ' · nouveau : ' + ET[fresh[0]].name;
   }
   if (isHorde(w)) sub = 'Horde ! Une foule de monstres de l\'ancienne génération';
-  if (w % 5 === 0) sub = (ET[bossOf(w)].art || 'Le') + ' ' + ET[bossOf(w)].name + ' arrive !';
+  if (w % 5 === 0) sub = (ET[bossOf(w)].art || 'Le') + ' ' + ET[bossOf(w)].name + ' arrive ! · ' + ET[bossOf(w)].info;
   if (nw && !sub.includes(ET[nw[0]].name)) sub += (sub ? ' · nouveau : ' : 'Nouveau : ') + ET[nw[0]].name;
   if (list.some(s => s.port)) sub = w === PORT.from ? 'Porteur de fléau ! Tue ce monstre maudit pour gagner un éclat' : 'Un porteur de fléau approche !' + (sub ? ' · ' + sub : '');
-  G.banner = { txt: 'Vague ' + w, sub, t: 3 };
+  G.banner = { txt: (G.goal && w === G.goal ? 'Dernière vague ! ' : 'Vague ') + waveTxt(w), sub, t: 3 };
   sfx(w % 5 === 0 ? 'boss' : 'wave'); if (sub && w % 5 !== 0) setTimeout(() => sfx('news'), 450);
   saveGame();
 }
@@ -1241,24 +1258,24 @@ function floatCenter(txt, col) { G.texts.push({ center: true, txt, col, t: 0, li
    ENNEMIS
    ========================================================= */
 // stats d'un monstre à une vague donnée (utilisées par le jeu ET par le bestiaire)
-function estats(type, w, ev, mapHp) {
+function estats(type, w, ev, mapHp, sent, map) {
   const b = ET[type];
   if (ev == null) ev = b.boss ? 0 : evOf(w);
   const em = (1 + 0.2 * ev) * (isHorde(w) && !b.boss ? 0.6 : 1); // horde : nombreux mais plus fragiles
-  const bf = w % 10 === 5 ? 0.6 : 1; // boss des vagues 5, 15, 25… : version plus légère
-  const m = hpMul(w) * (mapHp || 1) * (b.boss ? (1 + 0.5 * (w / 10 - 1)) * bf : 1) * em;
+  const bf = w % 10 === 5 ? 0.6 : 1, wild = b.boss && !sent; // sent : boss envoyé en duel, il garde ses anciens PV et sa prime
+  const m = hpMul(w) * (mapHp || 1) * (b.boss ? (wild ? bossX(w) * (BOSS_MAP[map || MAP.id] || 1) : (1 + 0.5 * (w / 10 - 1)) * bf) : 1) * em;
   const nk = NEWE.some(u => u[0] === type) ? PWK(w) : 0; // nouveaux ennemis : +20 % de PV à la vague 40, +40 % à la vague 60 ; prime un peu plus basse, car ils sont plus nombreux
   return { ev, hp: b.hp * m * (1 + 0.2 * nk), spd: b.spd * (1 + Math.min(0.3, w * 0.004)),
     armor: (b.boss ? Math.min(b.armor, 2 + Math.floor(w / 5)) + Math.floor(w / 8) : b.armor ? b.armor + Math.floor(w / 8) : 0) + ev,
-    life: b.boss && w % 10 === 5 ? 6 : b.life, gold: Math.round(b.gold * (1 + CFG.goldGrowth * (w - 1)) * em * (1 - 0.2 * nk) * (b.boss && w % 10 === 5 ? 0.6 : 1)) };
+    life: b.boss && w % 10 === 5 ? 6 : b.life, gold: wild ? Math.max(100, 40 * w - 90) : Math.round(b.gold * (1 + CFG.goldGrowth * (w - 1)) * em * (1 - 0.2 * nk) * (b.boss && w % 10 === 5 ? 0.6 : 1)) };
 }
-function spawnEnemy(type, w, d, ev, r) {
-  const b = ET[type], es = estats(type, w, ev, MAP.hp);
+function spawnEnemy(type, w, d, ev, r, sent) {
+  const b = ET[type], es = estats(type, w, ev, MAP.hp, sent);
   ev = es.ev;
   const e = {
     type, b, w, d: d || 0, hp: es.hp, maxHp: es.hp,
     spd: es.spd,
-    armor: es.armor, life: es.life, ev, arrowImm: type === 'golem' && ev >= 1,
+    armor: es.armor, life: es.life, ev, arrowImm: !!b.arrowImm || (type === 'golem' && ev >= 1),
     gold: es.gold,
     slowAmt: 0, slowT: 0, stunT: 0, burn: 0, burnT: 0, burnSrc: null, burnHoly: false, poison: [],
     brittle: 0, mark: 0, markT: 0, pvuln: 0,
@@ -1282,6 +1299,9 @@ function initEx(e) {
   if (e.type === 'taupe') { x.under = false; x.up = 2; x.left = 0; }
   if (e.type === 'follet') { x.tp = 4; x.gh = 0; }
   if (e.type === 'roi') x.gen = 0;
+  if (e.type === 'boss') { x.ch = 0; x.chN = 0; }
+  if (e.type === 'boss3') x.egg = 4;
+  if (e.type === 'boss4') x.ice = 5;
 }
 // pouvoirs des nouveaux ennemis : renvoie le multiplicateur de vitesse
 function specialMove(e, dt, sp) {
@@ -1319,7 +1339,37 @@ function specialMove(e, dt, sp) {
       return m;
     case 'taupe':
       if (x.under) { x.left -= sp * m * dt; if (x.left <= 0) { x.under = false; x.up = pw('up', e.w); burst(e.x, e.y, '#8a6a42', 10); } }
-      else { x.up -= dt; if (x.up <= 0) { x.under = true; x.left = pw('dig', e.w); burst(e.x, e.y, '#8a6a42', 10); } }
+      else { x.up -= dt; if (x.up <= 0) { x.under = true; x.d0 = e.d; x.left = pw('dig', e.w); burst(e.x, e.y, '#8a6a42', 10); } }
+      return m;
+    case 'boss': // Seigneur des Lacets : charge à 75, 50 et 25 % de ses PV
+      if (x.ch > 0) { x.ch -= dt; if (Math.random() < dt * 14) G.fx.push({ kind: 'p', x: e.x, y: e.y + 0.3, vx: -e.dx * 1.2 + rand(-0.4, 0.4), vy: -e.dy * 1.2 + rand(-0.4, 0.4), t: 0, life: 0.5, col: '#ff6a4a', size: 0.08 }); return m * BAB.chX; }
+      if (x.chN < 3 && e.hp <= e.maxHp * BAB.charge[x.chN]) {
+        while (x.chN < 3 && e.hp <= e.maxHp * BAB.charge[x.chN]) x.chN++;
+        x.ch = BAB.chT; e.stunT = 0; e.slowT = 0; sfx('charge'); addText(e.x, e.y - 0.8, 'CHARGE !', '#ff6a4a', 1.2, 0.42);
+        G.fx.push({ kind: 'ring', x: e.x, y: e.y, r0: 0.3, r1: 1.5, t: 0, life: 0.5, col: '#ff6a4a' });
+      }
+      return m;
+    case 'boss3': // Reine araignée : pond des bébés autour d'elle
+      x.egg -= dt;
+      if (x.egg <= 0) {
+        x.egg = BAB.egg; sfx('squish'); addText(e.x, e.y - 0.8, 'ponte !', '#e0b0ff', 1, 0.34);
+        G.fx.push({ kind: 'ring', x: e.x, y: e.y, r0: 0.2, r1: 1.1, t: 0, life: 0.45, col: '#c08bff' });
+        for (let i = 0; i < BAB.eggN; i++) {
+          const c = spawnEnemy('araign', e.w, Math.max(0, Math.min(routeLen(e) - 0.1, e.d - 0.35 + i * 0.35)), 0, e.r);
+          c.hp = c.maxHp = e.maxHp * BAB.eggHp; c.armor = 0; c.gold = Math.max(1, Math.round(e.w / 8)); c.sent = e.sent;
+          if (!e.sent) G.waveLeft[e.w]++;
+        }
+      }
+      return m;
+    case 'boss4': // Spectre de givre : souffle qui gèle les tours proches
+      x.ice -= dt;
+      if (x.ice <= 0) {
+        const near = G.towers.filter(t => t.type !== 'mine' && dist(t.x, t.y, e.x, e.y) <= BAB.iceR);
+        if (!near.length) { x.ice = 0.5; return m; }
+        x.ice = BAB.ice; for (const t of near) { t.iceT = BAB.iceT; burst(t.x, t.y, '#bfefff', 5); }
+        G.fx.push({ kind: 'ring', x: e.x, y: e.y, r0: 0.3, r1: BAB.iceR, t: 0, life: 0.6, col: '#bfefff' });
+        addText(e.x, e.y - 0.8, 'souffle glacial !', '#bfefff', 1.2, 0.36); sfx('blizzard');
+      }
       return m;
     case 'follet':
       x.tp -= dt;
@@ -1360,6 +1410,7 @@ function hurt(e, amt, kind, src, ap, holy) {
   return amt;
 }
 function stun(e, t) {
+  if (noCtrl(e)) { if (!(e.ex.leap > 0)) immune(e); return; }
   if (e.b.boss) t *= 0.5;
   e.stunT = Math.max(e.stunT, t);
 }
@@ -1390,8 +1441,9 @@ function kill(e) {
   if (e.type === 'roi' && e.ex.gen < 5) { // 2 → 4 → 8 → 16 → 32
     if (!e.sent) G.waveLeft[e.w] += 2;
     const gen = e.ex.gen + 1;
-    for (const dd of [-0.25, 0.2]) {
-      const c = spawnEnemy('roi', e.w, Math.max(0, Math.min(routeLen(e) - 0.1, e.d + dd)), 0, e.r);
+    for (const dd of BAB.leap) { // les deux petits sont projetés en avant (demande de Tristan)
+      const c = spawnEnemy('roi', e.w, e.d, 0, e.r);
+      c.ex.leap = BAB.leapT; c.ex.lv = dd / BAB.leapT;
       c.ex.gen = gen; c.sz = Math.pow(0.74, gen); c.maxHp = c.hp = e.maxHp * pw('roi', e.w); c.spd = e.spd * 1.12;
       c.armor = Math.max(0, e.armor - 1); c.life = ROI_LIFE[gen]; c.gold = 2; c.sent = e.sent;
     }
@@ -1405,14 +1457,15 @@ function kill(e) {
   enemyGone(e);
 }
 function updateEnemies(dt) {
-  for (const f of G.enemies) if (f.alive && f.type === 'etendard') { const R = pw('banR', f.w), sp = pw('banSpd', f.w), ar = pw('banArm', f.w); for (const o of G.enemies) if (o !== f && o.alive && dist(o.x, o.y, f.x, f.y) < R) { o.ex.banT = 0.25; o.ex.banS = sp; o.ex.banA = ar; } }
+    for (const f of G.enemies) if (f.alive && f.type === 'etendard') { const R = pw('banR', f.w), sp = pw('banSpd', f.w), ar = pw('banArm', f.w); for (const o of G.enemies) if (o !== f && o.alive && dist(o.x, o.y, f.x, f.y) < R) { o.ex.banT = 0.25; o.ex.banS = sp; o.ex.banA = ar; } }
   for (const e of G.enemies) {
     if (!e.alive) continue;
-    const fz = e.ex.fz > 0; if (fz) e.ex.fz -= dt; else e.anim += dt; // figé par le Gel du temps
+    const fz = G.gel > 0; if (!fz) e.anim += dt; // figé par le Gel du temps
     e.flash = Math.max(0, e.flash - dt); e.immT = Math.max(0, e.immT - dt);
     e.markT = Math.max(0, e.markT - dt);
     let sp = e.spd;
     if (fz) sp = 0; else sp *= specialMove(e, dt, sp);
+    if (!fz && e.ex.leap > 0) { const q = Math.min(dt, e.ex.leap); e.ex.leap -= dt; e.d = Math.min(routeLen(e) - 0.1, e.d + e.ex.lv * q); sp = 0; }
     if (e.slowT > 0) { e.slowT -= dt; if (!e.b.slowImm) sp *= 1 - e.slowAmt * (e.b.boss ? 0.5 : 1); }
     if (e.stunT > 0) { e.stunT -= dt; sp = 0; }
     e.d += sp * dt;
@@ -1488,7 +1541,7 @@ function endFuse() { G.fuse = null; }
 function fuse(t, o) {
   if (!fuseMates(t).includes(o)) return false;
   G.towers = G.towers.filter(q => q !== o); G.occ.delete(o.c + ',' + o.r);
-  t.lvl = LFUS; t.invested += o.invested; t.dmgDone += o.dmgDone; t.tgts = []; t.ramp = 1; t.stoneT = 0;
+  t.lvl = LFUS; t.invested += o.invested; t.dmgDone += o.dmgDone; t.tgts = []; t.ramp = 1; t.stoneT = t.iceT = 0;
   G.fuse = null;
   burst(o.x, o.y, '#ffd84a', 16);
   G.fx.push({ kind: 'beam', x: o.x, y: o.y, x2: t.x, y2: t.y, t: 0, life: 0.5, col: '#ffe36b' });
@@ -1546,6 +1599,7 @@ function updateTowers(dt) {
     const T = TT[t.type], s = st(t), mode = modeOf(t);
     const range = rangeOf(t), dm = t.bDmg, air = T.air || t.seeAir;
     if (t.stoneT > 0) { t.stoneT -= dt; t.tgts = []; continue; } // pétrifiée : ne tire plus
+    if (t.iceT > 0) { t.iceT -= dt; t.tgts = []; continue; } // gelée par le Spectre
     t.cd -= dt * t.bRate; t.active = Math.max(0, t.active - dt);
     if (mode === 'eco' || mode === 'buff') continue;
 
@@ -1584,7 +1638,7 @@ function updateTowers(dt) {
         if (list.length) {
           t.cd = s.every; sfx('wind');
           for (const e of list) {
-            if (s.push) e.d = Math.max(0, e.d - s.push * (e.b.boss ? 0.25 : 1));
+            if (s.push) { if (noCtrl(e)) immune(e); else e.d = Math.max(0, e.d - s.push * (e.b.boss ? 0.25 : 1)); }
             if (s.stun) stun(e, s.stun);
             hurt(e, s.dmg * dm, 'magic', t);
             placeEnemy(e);
@@ -1663,8 +1717,10 @@ function updateTowers(dt) {
     }
   }
 }
+const noCtrl = e => !!e.b.ctrlImm || e.ex.ch > 0 || e.ex.leap > 0; // Voleur, boss en pleine charge, slime en plein saut : ni ralenti, ni étourdi, ni repoussé
 function applySlow(e, amt, time) {
-  if (e.b.slowImm) { immune(e); return; }
+  if (e.ex.leap > 0) return;
+  if (e.b.slowImm || noCtrl(e)) { immune(e); return; }
   e.slowAmt = e.slowT > 0 ? Math.max(e.slowAmt, amt) : amt;
   e.slowT = Math.max(e.slowT, time);
 }
@@ -1678,7 +1734,7 @@ function applyHit(e, p) {
   if (s.slow) applySlow(e, s.slow, s.slowT);
   if (s.brittle) e.brittle = Math.max(e.brittle, s.brittle);
   if (s.freeze && Math.random() < s.freeze) {
-    if (e.b.slowImm) immune(e); else { stun(e, s.freezeT); G.fx.push({ kind: 'ice', x: e.x, y: e.y, t: 0, life: s.freezeT }); }
+    if (e.b.slowImm) immune(e); else if (noCtrl(e)) immune(e); else { stun(e, s.freezeT); G.fx.push({ kind: 'ice', x: e.x, y: e.y, t: 0, life: s.freezeT }); }
   }
   if (s.stun) stun(e, s.stun);
   if (s.mark) { e.mark = Math.max(e.mark, s.mark); e.markT = s.markT; }
@@ -1766,9 +1822,10 @@ function updateFx(dt) {
 /* ---------- Boucle ---------- */
 function step(dt) {
   G.time += dt;
+  if (G.gel > 0) for (const p of G.pending) p.t += dt; // Gel du temps : personne ne sort du portail
   while (G.pending.length && G.pending[0].t <= G.time) {
     const s = G.pending.shift();
-    const e = spawnEnemy(s.type, s.w, 0, s.ev, s.sent ? pickRoute(s.w, true) : null);
+    const e = spawnEnemy(s.type, s.w, 0, s.ev, s.sent ? pickRoute(s.w, true) : null, s.sent);
     if (s.port && !G.vs) { e.port = true; e.maxHp = e.hp = e.hp * PORT.hp; e.sz = PORT.size; }
     if (s.sent) { e.sent = true; e.gold = Math.round(e.gold * VSCFG.bounty); }
   }
@@ -1779,16 +1836,22 @@ function step(dt) {
   if (G.over) return;
   updateFx(dt);
   if (G.vs) return; // en duel, les vagues suivent l'horloge commune
+  if (lastWave() && !G.pending.length && !G.enemies.length) { victory(); return; }
   if (G.wave > 0 && !G.pending.length && !G.enemies.length && G.breakT < 0) G.breakT = CFG.breakTime;
   if (G.breakT > 0) { G.breakT -= dt; if (G.breakT <= 0) startWave(); }
 }
 function gameOver() {
   if (G.vs) { vsEnd(G); return; }
   G.over = true;
-  G.newBest = G.wave > G.best;
+  if (G.goal) setLvlBest(G.map, G.wave - 1);
+  G.newBest = !G.goal && G.wave > G.best;
   if (G.newBest) { G.best = G.wave; setBest(G.map, G.wave); }
   screen = 'over'; G.sel = null; sfx(G.newBest ? 'win' : 'lose');
   clearSave();
+}
+function victory() { // niveau fini : toutes les vagues sont passées
+  G.over = G.win = true; setLvlBest(G.map, G.goal);
+  screen = 'over'; G.sel = null; sfx('win'); clearSave();
 }
 let last = performance.now(), acc = 0;
 const DT = 1 / 60;
@@ -2988,6 +3051,7 @@ function drawTower(t, sel) {
   }
   if (t.stoneT > 0) drawStone(t, sx, sy, T * 0.84); else drawTowerIcon(t.type, t.lvl, t.br, sx, sy, T * 0.84, canTarget(t) ? t.ang : null, sel, t.bDmg > 1 || t.bRate > 1);
   if (t.stoneT > 0) { ctx.strokeStyle = 'rgba(40,30,20,0.8)'; ctx.lineWidth = Math.max(1, T * 0.03); ctx.beginPath(); ctx.moveTo(sx - T * 0.15, sy - T * 0.3); ctx.lineTo(sx - T * 0.05, sy - T * 0.12); ctx.lineTo(sx - T * 0.13, sy + T * 0.02); ctx.moveTo(sx + T * 0.12, sy - T * 0.22); ctx.lineTo(sx + T * 0.06, sy - T * 0.02); ctx.stroke(); }
+  if (t.iceT > 0) drawFrozen(t, sx, sy - T * 0.12, T * 0.42);
 }
 
 /* =========================================================
@@ -3424,7 +3488,8 @@ M2.boss2 = function (c, R, p, v) {
   c.restore();
 };
 // Reine araignée
-M2.boss3 = function (c, R, p, v) {
+M2.araign = (c, R, p, v) => M2.boss3(c, R, p, v, { baby: true });
+M2.boss3 = function (c, R, p, v, o = {}) {
   setR(R); const b = ['#4a1f63', '#2a0d3a', '#9a5cc0'], side = v === 'side', g = TAU * p;
   groundShadow(c, 0, R * 1.0, R * 1.15);
   c.save(); c.translate(0, -Math.abs(Math.sin(g * 2)) * R * 0.03);
@@ -3447,7 +3512,7 @@ M2.boss3 = function (c, R, p, v) {
   // céphalothorax + tête
   const hx = side ? R * 0.25 : 0, hy = R * 0.1;
   cel(c, P.e(c, hx, hy, R * 0.45, R * 0.38), b[0], b[1], b[2], { hi: hiE(c, hx - R * 0.15, hy - R * 0.2, R * 0.12, R * 0.06) });
-  crown(c, hx, hy - R * 0.28, R * 0.26, R * 0.28, '#ff4a8a');
+  if (!o.baby) crown(c, hx, hy - R * 0.28, R * 0.26, R * 0.28, '#ff4a8a');
   const fx = hx + (side ? R * 0.12 : 0);
   // couronne d'yeux
   for (const [dx, dy, r] of [[-0.14, -0.02, 0.1], [0.14, -0.02, 0.1], [-0.3, -0.1, 0.06], [0.3, -0.1, 0.06], [-0.06, 0.14, 0.05], [0.06, 0.14, 0.05]]) eyeG(c, fx + dx * R, hy + dy * R, r * R, '#ff4a8a', '#7a0a3a', side ? 0.5 : 0, 0, { pup: 0.4 });
@@ -3604,8 +3669,7 @@ M2.taupe = function (c, R, p, v, o = {}) {
   setR(R); const g = TAU * p;
   if (o.under) { groundShadow(c, 0, R * 0.9, R * 0.75);
     const pu = Math.sin(g * 2) * R * 0.05;
-    cel(c, () => { c.beginPath(); c.moveTo(-R * 0.75, R * 0.85); c.quadraticCurveTo(-R * 0.5, R * 0.25 - pu, 0, R * 0.2 - pu); c.quadraticCurveTo(R * 0.5, R * 0.25 - pu, R * 0.75, R * 0.85); c.closePath(); }, '#8a6a42', '#5e4426', '#b08a5a', { hi: hiE(c, -R * 0.2, R * 0.4, R * 0.2, R * 0.08) });
-    c.fillStyle = '#5e4426'; for (let i = 0; i < 6; i++) { const a = g * 2 + i; c.beginPath(); c.arc(Math.cos(a) * R * 0.6, R * 0.8 - Math.abs(Math.sin(a)) * R * 0.2, R * 0.05, 0, TAU); c.fill(); }
+    cel(c, () => { c.beginPath(); c.moveTo(-R * 0.85, R * 0.84); c.quadraticCurveTo(-R * 0.5, R * 0.44 - pu, 0, R * 0.42 - pu); c.quadraticCurveTo(R * 0.5, R * 0.44 - pu, R * 0.85, R * 0.84); c.quadraticCurveTo(0, R * 0.98, -R * 0.85, R * 0.84); c.closePath(); }, '#8a6a42', '#5e4426', '#b08a5a', { s: LW * 0.7, lw: LW * 0.45, hi: hiE(c, -R * 0.18, R * 0.55, R * 0.24, R * 0.05) });
     return; }
   const fur = ['#5a4a5a', '#3a2e3a', '#8a7a8a'], side = v === 'side', B = biped(c, R, p, v, { legW: 0.14, stride: 0.2 });
   groundShadow(c, 0, R * 1.0, R * 0.65);
@@ -4065,9 +4129,22 @@ function drawA(c, k, x, y, R, dx, dy, t) {
 function drawEnemyShape(b, sx, sy, R, dirx, diry, anim, flash, ev, view, st) {
   MON.draw(b.key, sx, sy, R, dirx < 0 ? -1 : 1, anim, flash, ev, view, st);
 }
+// taupe sous terre : petites bulles de terre laissées derrière elle, le long du chemin
+function drawMoleTrail(e, R) {
+  const st = 0.2, k0 = Math.floor(e.d / st);
+  for (let k = k0; k > k0 - 8; k--) {
+    const d = k * st, age = (e.d - d) / (7 * st); if (d < (e.ex.d0 || 0) || d < SPAWN_D || age >= 1) continue;
+    const h = Math.abs(Math.sin(k * 12.9898)) * 0.999, p = posAt(d, e.r), o = (h - 0.5) * 0.34, [x, y0] = S(p.x - p.dy * o, p.y + p.dx * o);
+    const r = R * (0.13 + 0.13 * h) * Math.sin(Math.PI * Math.min(1, 0.22 + age * 0.78)), y = y0 + R * 0.62;
+    if (r < 0.4) continue;
+    ctx.fillStyle = '#4a3420'; ctx.beginPath(); ctx.arc(x, y, r + 1, 0, TAU); ctx.fill();
+    ctx.fillStyle = h > 0.5 ? '#8a6a42' : '#765733'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#c09a68'; ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.35, r * 0.32, 0, TAU); ctx.fill();
+  }
+}
 function drawEnemy(e) {
   const T = L.T, [sx, sy0] = S(e.x, e.y), R = e.b.r * T * (e.sz || 1);
-  const sy = sy0 - (e.b.fly ? T * 0.25 + Math.sin(e.anim * 4) * T * 0.04 : 0);
+  const sy = sy0 - (e.b.fly ? T * 0.25 + Math.sin(e.anim * 4) * T * 0.04 : e.ex.leap > 0 ? Math.sin(Math.PI * e.ex.leap / BAB.leapT) * T * 0.7 : 0); // saut du petit slime royal
   if (e.tun && !e.ex.under) ctx.globalAlpha = 0.55;
   { const k = Math.min(1, (e.d - (e.r ? ROUTES[e.r].sd : SPAWN_D)) / 0.7); if (k <= 0) { ctx.globalAlpha = 1; return; } ctx.globalAlpha *= k; }
   small('sh', R, sx, sy0 + R * 0.7, R * 1.8 + 4, R * 0.7 + 4, (g, x, y) => { g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(x, y, R * 0.9, R * 0.35, 0, 0, TAU); g.fill(); });
@@ -4084,9 +4161,10 @@ function drawEnemy(e) {
   if (e.type === 'petri' && x.gaze > 0 && x.tgt) { const [tx, ty] = S(x.tgt.x, x.tgt.y); ctx.save(); ctx.strokeStyle = 'rgba(239,230,210,0.85)'; ctx.shadowColor = '#fff6d8'; ctx.shadowBlur = 10; ctx.lineWidth = Math.max(2, T * 0.08) * (1.2 - x.gaze); ctx.beginPath(); ctx.moveTo(sx, sy - R * 0.5); ctx.lineTo(tx, ty); ctx.stroke(); ctx.restore(); }
   const ga = x.gh > 0 ? 1 - x.gh / 0.35 : 1; if (ga < 1) ctx.globalAlpha *= ga;
   if (e.port) drawPorter(e, sx, sy, R);
+  if (st === 'under') drawMoleTrail(e, R);
   drawEnemyShape(e.b, sx, sy, R, e.face, 0, e.anim, e.flash > 0, e.ev, e.view, st);
   if (e.port) BON.coin(ctx, sx, sy - R * 2, L.T * 0.2);
-  if (x.fz > 0) drawFrozen(e, sx, sy, R);
+  if (G.gel > 0) drawFrozen(e, sx, sy, R);
   if (x.sh > 0) MON.bubble(sx, sy, R, e.anim, 0.35 + 0.55 * Math.min(1, x.sh / (x.shMax || 1)));
   if (e.stunT > 0) { ctx.fillStyle = '#ffe36b'; for (let k = 0; k < 3; k++) { const a = e.anim * 6 + k * 2.1; ctx.beginPath(); ctx.arc(sx + Math.cos(a) * R * 0.8, sy - R * 1.1 + Math.sin(a) * R * 0.25, R * 0.12, 0, TAU); ctx.fill(); } }
   if (e.slowT > 0 && !e.b.slowImm) small('ri', R, sx, sy, R * 2 + 12, R * 2 + 12, (g, x, y) => { g.strokeStyle = 'rgba(170,230,255,0.9)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, R + 3, 0, TAU); g.stroke(); });
@@ -4390,11 +4468,12 @@ function fuseTap(x, y) { // la tour candidate la plus proche du doigt, base ou s
 
 /* ---------- HUD (haut) : vies, or, vague, vitesse, lancer, pause ---------- */
 function waveBtnLabel(short) {
-  if (G.wave === 0) return '▶ Vague 1';
-  if (G.pending.length) return 'Vague ' + G.wave;
+  if (G.wave === 0) return '▶ Vague ' + waveTxt(1);
+  if (lastWave()) return 'Dernière vague';
+  if (G.pending.length) return 'Vague ' + waveTxt(G.wave);
   const b = callBonus();
-  if (G.breakT > 0) return '▶ Vague ' + (G.wave + 1) + '\n' + Math.ceil(G.breakT) + ' s · bonus +' + b + '💲';
-  return '⏩ Vague ' + (G.wave + 1) + '\nbonus +' + b + '💲';
+  if (G.breakT > 0) return '▶ Vague ' + waveTxt(G.wave + 1) + '\n' + Math.ceil(G.breakT) + ' s · bonus +' + b + '💲';
+  return '⏩ Vague ' + waveTxt(G.wave + 1) + '\nbonus +' + b + '💲';
 }
 function drawPreview(x, y, w, vertical) {
   const counts = {};
@@ -4432,13 +4511,13 @@ function drawHud() {
   let x = 6;
   // largeur restante pour le bouton de vague : sur un petit écran, on retire d'abord le numéro de vague (déjà écrit sur le bouton), puis on abrège l'or
   const PW = t => { ctx.font = font(fs, true); return ctx.measureText(t).width + fs * 2 + 9; }, big = String(Math.floor(G.gold));
-  const free = (g, w) => W - 108 - 6 - PW(String(Math.max(0, G.lives))) - PW(g) - (G.vs ? 0 : PW(String(ECL.n))) - (w ? PW(String(G.wave)) : 0);
+  const free = (g, w) => W - 108 - 6 - PW(String(Math.max(0, G.lives))) - PW(g) - (G.vs ? 0 : PW(String(ECL.n))) - (w ? PW(waveTxt(G.wave)) : 0);
   const showW = G.vs || free(big, true) >= 88, gTxt = G.gold >= 10000 && free(big, showW) < 88 ? Math.floor(G.gold / 1000) + 'k' : big;
   x += pill(x, y, h, '❤️', String(Math.max(0, G.lives)), G.lives <= 5 ? '#ff6b5a' : '#ffffff', G.lives <= 5 ? 'rgba(255,60,60,0.2)' : null, fs);
   x += pill(x, y, h, '💰', gTxt, '#ffd84a', null, fs);
   if (G.vs) x += pill(x, y, h, '📈', '+' + fmt(G.income), '#8fffb0', null, fs - 1.5);
   else {
-    if (showW) x += pill(x, y, h, '🌊', String(G.wave), '#9fe8ff', null, fs);
+    if (showW) x += pill(x, y, h, '🌊', waveTxt(G.wave), '#9fe8ff', null, fs);
     const w = eclPill(x, y, h, fs); ui.push({ x: x - 2, y: 0, w: w + 4, h: L.hud, fn: openBonus, ecl: true }); x += w + 5;
   }
   // à droite : pause, vitesse, lancer la vague
@@ -4476,7 +4555,7 @@ function drawNextStrip() {
     }
     return;
   }
-  if (G.pending.length) return;
+  if (G.pending.length || lastWave()) return;
   const x = L.field.x + 6, y = L.field.y + 6, h = 26;
   ctx.font = font(12, true);
   const counts = new Set(G.next.map(s => s.type + '|' + (s.ev || 0))).size;
@@ -4614,13 +4693,14 @@ function drawMapCards(rx, yy, colW, availH) {
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
     let fs = 12; ctx.font = font(fs, true); while (fs > 8.5 && ctx.measureText(m.name).width > tw - 18) { fs -= 0.5; ctx.font = font(fs, true); }
     ctx.fillText(m.name, x + 15, y + th - 14, tw - 18);
-    if (menuPage === 'levels') { const b = bestOf(m.id); if (b) { ctx.font = font(10.5, true); const tx = '🏆' + b, w2 = ctx.measureText(tx).width + 8; ctx.fillStyle = 'rgba(0,0,0,0.6)'; rr(x + tw - w2 - 5, y + 6, w2, 16, 6); ctx.fill(); ctx.fillStyle = '#ffd84a'; ctx.textAlign = 'center'; ctx.fillText(tx, x + tw - 5 - w2 / 2, y + 14.5); } }
+    if (menuPage === 'levels') { const lv = SET.solo !== 'inf', b = lv ? lvlBest(m.id) : bestOf(m.id); if (b) { ctx.font = font(10.5, true); const tx = lv ? (b >= GOALS[m.id] ? '✅ ' : '') + b + '/' + GOALS[m.id] : '🏆' + b, w2 = ctx.measureText(tx).width + 8; ctx.fillStyle = 'rgba(0,0,0,0.6)'; rr(x + tw - w2 - 5, y + 6, w2, 16, 6); ctx.fill(); ctx.fillStyle = '#ffd84a'; ctx.textAlign = 'center'; ctx.fillText(tx, x + tw - 5 - w2 / 2, y + 14.5); } }
     ui.push({ x, y, w: tw, h: th, fn: () => { menuMap = m.id; menuConfirm = false; } });
   });
   yy += rows * th + (rows - 1) * gap + 8;
   const m = MAPS.find(q => q.id === menuMap) || MAPS[0];
   ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.font = font(15, true); ctx.fillStyle = '#ffe36b'; ctx.fillText(m.name, rx + 2, yy);
-  const nw = ctx.measureText(m.name).width; chip(m.diff, rx + nw + 10, yy - 1, m.diff === 'Facile' ? '#2f7d3a' : m.diff === 'Moyen' ? '#9a6a12' : '#8a2f2f');
+  const nw = ctx.measureText(m.name).width; chip(m.diff, rx + nw + 10, yy - 1, m.diff === 'Facile' ? '#2f7d3a' : m.diff === 'Moyen' ? '#9a6a12' : '#8a2f2f', 11);
+  if (menuPage === 'levels') { ctx.font = font(11, true); const cw = ctx.measureText(m.diff).width + 14; chip(SET.solo === 'inf' ? '♾ Sans fin' : '🏁 ' + GOALS[m.id] + ' vagues', rx + nw + 15 + cw, yy - 1, '#2a5d8f', 11); }
   yy += 20;
   const f = fitLines(m.desc, colW - 4, 3, 13, 10.5); yy += drawLines(f, rx + 2, yy, '#b9cde0') + 6;
   return yy;
@@ -4662,7 +4742,7 @@ function logo(cx, y, size) {
 function drawTitle() {
   block(0, 0, W, H);
   const land = W > H * 1.05;
-  const save = G && !G.over && !G.vs ? { map: G.map, wave: G.wave, lives: G.lives, gold: G.gold } : loadSave();
+  const save = G && !G.over && !G.vs ? { map: G.map, goal: G.goal, wave: G.wave, lives: G.lives, gold: G.gold } : loadSave();
   if (menuPage === 'home') {
     drawLandscape(0);
     const colW = Math.min(360, W - 40), x = (W - colW) / 2;
@@ -4675,7 +4755,7 @@ function drawTitle() {
     const bh = land ? 46 : 56, g = land ? 8 : 12;
     if (save) {
       const mn = (MAPS.find(m => m.id === (save.map || 'lacets')) || MAPS[0]).name;
-      button(x, y, colW, bh + 6, '▶ Continuer\n' + mn + ' · vague ' + save.wave + ' · ❤️ ' + save.lives, continueGame, { bg: '#21a35a', fs: land ? 16 : 18 }); y += bh + 6 + g;
+      button(x, y, colW, bh + 6, '▶ Continuer\n' + mn + ' · vague ' + save.wave + (save.goal ? '/' + save.goal : '') + ' · ❤️ ' + save.lives, continueGame, { bg: '#21a35a', fs: land ? 16 : 18 }); y += bh + 6 + g;
     }
     button(x, y, colW, bh, '🛡 Jouer solo', () => { menuPage = 'levels'; menuConfirm = false; }, { bg: save ? '#2a7de1' : '#21a35a', fs: 19 }); y += bh + g;
     button(x, y, colW, bh, '🤖 Jouer contre un bot', () => { menuPage = 'vs'; }, { bg: '#8a3fb5', fs: 19 }); y += bh + g;
@@ -4701,10 +4781,18 @@ function drawTitle() {
   if (menuPage === 'levels') {
     if (save && !land) {
       const mn = (MAPS.find(m => m.id === (save.map || 'lacets')) || MAPS[0]).name;
-      button(lx, y, colW, 56, '▶ Continuer la partie\n' + mn + ' · vague ' + save.wave + ' · ❤️ ' + save.lives + ' · 💰 ' + save.gold, continueGame, { bg: '#21a35a', fs: 17 }); y += 66;
+      button(lx, y, colW, 56, '▶ Continuer la partie\n' + mn + ' · vague ' + save.wave + (save.goal ? '/' + save.goal : '') + ' · ❤️ ' + save.lives + ' · 💰 ' + save.gold, continueGame, { bg: '#21a35a', fs: 17 }); y += 66;
     } else if (save) {
       const mn = (MAPS.find(m => m.id === (save.map || 'lacets')) || MAPS[0]).name;
-      button(lx, y, colW, 62, '▶ Continuer la partie\n' + mn + ' · vague ' + save.wave + ' · ❤️ ' + save.lives + ' · 💰 ' + save.gold, continueGame, { bg: '#21a35a', fs: 17 });
+      button(lx, y, colW, 62, '▶ Continuer la partie\n' + mn + ' · vague ' + save.wave + (save.goal ? '/' + save.goal : '') + ' · ❤️ ' + save.lives + ' · 💰 ' + save.gold, continueGame, { bg: '#21a35a', fs: 17 });
+    }
+    { // mode : niveaux finis ou vagues sans fin
+      const my = land && save ? y + 74 : y, hw = (colW - 8) / 2;
+      [['lvl', '🏁 Niveaux'], ['inf', '♾ Sans fin']].forEach(([k, t], i) => { const on = (SET.solo === 'inf') === (k === 'inf'), bx = lx + i * (hw + 8);
+        button(bx, my, hw, 40, t, () => { SET.solo = k; saveSet(); menuConfirm = false; }, { bg: on ? '#2a7de1' : '#2b3a4a', fs: 16, flat: !on });
+        if (on) { ctx.strokeStyle = '#ffe36b'; ctx.lineWidth = 2.5; rr(bx, my, hw, 40, 12); ctx.stroke(); } });
+      if (land) { const f = fitLines(SET.solo === 'inf' ? 'Les vagues ne s\'arrêtent jamais : bats ton record.' : 'Passe toutes les vagues de la carte pour gagner. La dernière est un boss.', colW, 3, 13, 11); drawLines(f, lx, my + 50, '#b9cde0'); }
+      else y += 50;
     }
     let yy = land ? 14 : y;
     ctx.fillStyle = '#e9f3fb'; ctx.font = font(15, true); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -4712,9 +4800,9 @@ function drawTitle() {
     yy = drawMapCards(rx, yy, colW, H - yy - (save && menuConfirm ? 176 : 132));
     const mname = MAPS.find(m => m.id === menuMap).name;
     if (save && menuConfirm) {
-      button(rx, yy + 2, colW, 54, 'Effacer la partie en cours ?\nTouche encore pour confirmer', () => { menuConfirm = false; startNew(menuMap); }, { bg: '#b0453a', fs: 15 });
+      button(rx, yy + 2, colW, 54, 'Effacer la partie en cours ?\nTouche encore pour confirmer', () => { menuConfirm = false; startNew(menuMap, menuGoal()); }, { bg: '#b0453a', fs: 15 });
       button(rx, yy + 62, colW, 36, 'Annuler', () => { menuConfirm = false; }, { bg: '#3a5068', fs: 14, flat: true });
-    } else button(rx, yy + 2, colW, 54, '✚ Jouer sur ' + mname, () => { if (save) menuConfirm = true; else startNew(menuMap); }, { bg: save ? '#2a5d8f' : '#21a35a', fs: 18 });
+    } else button(rx, yy + 2, colW, 54, '✚ Jouer sur ' + mname, () => { if (save) menuConfirm = true; else startNew(menuMap, menuGoal()); }, { bg: save ? '#2a5d8f' : '#21a35a', fs: 18 });
     return;
   }
   // page « contre un bot » : carte + difficulté
@@ -4753,18 +4841,18 @@ const ABIL = {
   sala: 'Insensible au feu (Brasier, boules de feu, napalm), sauf au Feu sacré du Brasier.',
   yeti: 'Insensible au froid : le Givre et les autres ralentissements n\'ont aucun effet.',
   chaman: 'Toutes les 5 s, il rend 5 % de leurs PV max aux 5 monstres les plus blessés à moins de 1,6 case.',
-  galopeur: 'Sprinte à 3 fois sa vitesse sur 5 à 7 cases, puis s\'arrête 1 à 1,5 s, essoufflé. Le Givre casse son sprint, les tirs lents le touchent pendant ses pauses.',
-  voleur: 'Ne retire aucune vie : s\'il atteint le château, il vole 15 à 25 % de ton or. Tué, il lâche son sac (prime élevée).',
+  galopeur: 'Sprinte à 3 fois sa vitesse sur 7,5 à 10,5 cases, puis s\'arrête 1 à 1,5 s, essoufflé. Le Givre casse son sprint, les tirs lents le touchent pendant ses pauses.',
+  voleur: 'Ne retire aucune vie : s\'il atteint le château, il vole 15 à 25 % de ton or. Aucune tour ne peut le ralentir, l\'étourdir, le geler ou le repousser. Tué, il lâche son sac (prime élevée).',
   gardien: 'Toutes les 4 à 6 s, met une bulle sur lui et sur ses 3 à 5 voisins les plus proches : elle absorbe 30 à 50 % de leurs PV max (6 s au plus). Tue-le en premier.',
   taupe: 'Creuse sous le chemin sur 5 à 7 cases (intouchable, on ne voit qu\'un monticule), puis ressort 2,5 à 3 s à découvert.',
   etendard: 'Les monstres à moins de 1,5 à 2 cases de son drapeau vont 25 à 35 % plus vite et gagnent +2 à +4 d\'armure. Cible prioritaire.',
   follet: 'Toutes les 3 à 4 s, il se téléporte 1,5 à 2,5 cases plus loin : les tirs déjà en vol le ratent. Les tirs instantanés (Éclair, Prisme) le touchent sans problème.',
   petri: 'Rare. Il s\'arrête 1 s et fixe la tour la plus proche (2,5 cases) : elle devient de pierre et ne tire plus pendant 4 à 6 s. Jamais deux fois la même tour.',
-  boss2: 'Boss trapu et très blindé, aux poings de pierre.',
-  boss: 'Boss cornu et couronné, protégé par une armure lourde.',
-  boss3: 'Boss plus rapide et un peu moins solide que les autres.',
-  boss4: 'Boss lent, mais insensible aux ralentissements.',
-  roi: 'Boss. À sa mort, il se divise en 2 slimes royaux, qui se divisent à leur tour : jusqu\'à 32 petits (63 corps en tout). Chaque enfant a 45 à 50 % des PV de son parent et va 12 % plus vite. Les tours de zone sont idéales.',
+  boss2: 'Boss trapu et très blindé. Insensible aux Archers, comme les golems casqués : prévois d\'autres tours.',
+  boss: 'À 75, 50 et 25 % de ses PV, il charge pendant 3 s : 2,6 fois plus vite, et impossible à ralentir ou à étourdir.',
+  boss3: 'Toutes les 6 s, elle pond 3 bébés araignées rapides, qui retirent 1 vie chacun. Les tours de zone sont idéales.',
+  boss4: 'Insensible aux ralentissements. Toutes les 8 s, son souffle gèle les tours à moins de 2,4 cases : elles ne tirent plus pendant 3,5 s. La Purification les libère.',
+  roi: 'À sa mort, il se divise en 2 slimes royaux projetés en avant, qui se divisent à leur tour : jusqu\'à 32 petits (63 corps en tout). Chaque enfant a 45 à 50 % des PV de son parent et va 12 % plus vite. Les tours de zone sont idéales.',
 };
 function codexFirst(k) {
   const u = UNLOCK.find(q => q[0] === k); if (u) return 'Apparaît à la vague ' + u[1];
@@ -4782,6 +4870,7 @@ function codexChips(k, es) {
   if (b.slowImm) out.push(['❄️ Insensible au froid', '#2a6d9a']);
   if (k === 'golem') out.push(['🏹 Insensible aux Archers (vague 11+)', '#7a5a2e']);
   if (k === 'taupe') out.push(['⛏ Intouchable sous terre', '#6b4f2c']);
+  if (b.ctrlImm) out.push(['🌀 Insensible aux contrôles', '#5a3f9a']);
   if (b.life === 0) out.push(['💰 Vole de l\'or', '#9a7a10']);
   return out;
 }
@@ -4824,7 +4913,7 @@ function drawCodex(land) {
 function G0time() { return performance.now() / 1000; }
 function codexMonster(x, y, w, h, land) {
   const k = CODEX.mon, b = ET[k], wv = CODEX.wave, mp = MAPS.find(m => m.id === menuMap) || MAPS[0];
-  const es = estats(k, wv, null, mp.hp || 1);
+  const es = estats(k, wv, null, mp.hp || 1, false, mp.id);
   // dessin animé qui se tourne : profil, face, dos
   const t = G0time(), views = ['side', 'front', 'side', 'back'], vw = views[Math.floor(t / 1.6) % 4], fxx = Math.floor(t / 1.6) % 4 === 2 ? -1 : 1;
   const ax = x + 58, ay = y + 70, R = b.boss ? 30 : 34;
@@ -4887,16 +4976,16 @@ function codexTower(x, y, w, h, land) {
 }
 function drawOver() {
   if (G.vs) { drawVsOver(); return; }
-  ctx.fillStyle = 'rgba(30,6,6,0.8)'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = G.win ? 'rgba(6,34,16,0.82)' : 'rgba(30,6,6,0.8)'; ctx.fillRect(0, 0, W, H);
   block(0, 0, W, H);
   const cx = W / 2; let y = H * 0.24;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#ff8a7a'; ctx.font = font(Math.min(32, W / 12), true); ctx.fillText('Le bastion est tombé', cx, y); y += 46;
-  ctx.fillStyle = '#ffffff'; ctx.font = font(20, true); ctx.fillText(MAP.name + ' · vague ' + G.wave, cx, y); y += 30;
+  ctx.fillStyle = G.win ? '#8dffa0' : '#ff8a7a'; ctx.font = font(Math.min(32, W / 12), true); ctx.fillText(G.win ? '🏁 Niveau terminé !' : 'Le bastion est tombé', cx, y, W - 20); y += 46;
+  ctx.fillStyle = '#ffffff'; ctx.font = font(20, true); ctx.fillText(MAP.name + ' · vague ' + waveTxt(G.wave), cx, y); y += 30;
   ctx.font = font(16); ctx.fillStyle = '#cfe3f5'; ctx.fillText('Monstres vaincus : ' + G.kills, cx, y); y += 26;
   ctx.fillStyle = '#ffc8ff'; ctx.fillText('Éclats de fléau gagnés : ' + (G.ecl || 0) + ' · en réserve : ' + ECL.n, cx, y, W - 20); y += 26;
-  ctx.fillStyle = '#ffd84a'; ctx.fillText(G.newBest ? '🏆 Nouveau record !' : '🏆 Record : vague ' + G.best, cx, y); y += 44;
-  button(cx - 120, y, 240, 54, '↻ Rejouer sur cette carte', () => startNew(G.map), { bg: '#21a35a', fs: 17 });
+  ctx.fillStyle = '#ffd84a'; ctx.fillText(G.win ? '❤️ Vies restantes : ' + G.lives : G.goal ? '🏁 Vagues passées : ' + (G.wave - 1) + '/' + G.goal + ' · meilleur : ' + lvlBest(G.map) + '/' + G.goal : G.newBest ? '🏆 Nouveau record !' : '🏆 Record : vague ' + G.best, cx, y, W - 20); y += 44;
+  button(cx - 120, y, 240, 54, '↻ Rejouer sur cette carte', () => startNew(G.map, G.goal), { bg: '#21a35a', fs: 17 });
   button(cx - 120, y + 64, 240, 44, '☰ Menu d\'accueil', () => { menuMap = G.map; screen = 'title'; menuPage = 'home'; menuConfirm = false; }, { bg: '#3a5068', fs: 16 });
 }
 
@@ -4911,14 +5000,14 @@ function saveEcl() { try { localStorage.setItem(ECL_KEY, String(ECL.n)); } catch
 const PORT = { from: 8, every: 6, hp: 3, size: 1.4 }; // porteur de fléau : 1 vague sur 6 à partir de la vague 8, jamais avec un boss
 const isPortWave = w => w >= PORT.from && w % PORT.every === PORT.from % PORT.every && w % 5 !== 0;
 const BONUS = [
-  { k: 'gel', nom: 'Gel du temps', prix: 6, col: '#6fd0ff', txt: 'Fige tous les monstres présents pendant 5 s (2,5 s pour un boss).' },
+  { k: 'gel', nom: 'Gel du temps', prix: 6, col: '#6fd0ff', txt: 'Fige tous les monstres pendant 10 s, boss compris.' },
   { k: 'pur', nom: 'Purification', prix: 6, col: '#ffd84a', txt: 'Libère les tours pétrifiées, brise les bulles et annule l\'armure pendant 10 s.' },
   { k: 'fureur', nom: 'Fureur', prix: 8, col: '#ff6a4a', txt: 'Toutes les tours attaquent 2 fois plus vite pendant 12 s.' },
-  { k: 'meteore', nom: 'Météore', prix: 10, col: '#ff9a3a', txt: 'Tombe où tu veux : enlève 40 % des PV max (10 % à un boss). Sans effet dans un tunnel.' },
+  { k: 'meteore', nom: 'Météore', prix: 10, col: '#ff9a3a', txt: 'Tombe où tu veux et tue tout dans sa zone. Un boss perd 40 % de ses PV, un slime royal se divise. Sans effet dans un tunnel.' },
   { k: 'reflux', nom: 'Reflux', prix: 12, col: '#c08bff', txt: 'Renvoie tous les monstres 6 cases en arrière (2 cases pour un boss).' },
   { k: 'soin', nom: 'Réparation', prix: 15, col: '#7dff9a', txt: 'Rend 5 vies au château, sans dépasser 20 vies.' },
 ];
-const BMET = { r: 1.5, dmg: 0.4, boss: 0.1, fall: 0.6 };
+const BMET = { r: 1.5, boss: 0.4, fall: 0.6 };
 function eclatsOf(e) { // éclats lâchés par un monstre tué
   if (G.vs || e.sent) return 0;
   let n = e.port ? 1 : 0;
@@ -4936,15 +5025,15 @@ function bonusWhy(b) { // raison qui empêche d'utiliser le bonus, ou ''
   if (G.bonW === G.wave && G.wave > 0) return 'Un seul bonus par vague : attends la suivante.';
   if (ECL.n < b.prix) return 'Il te manque ' + (b.prix - ECL.n) + (b.prix - ECL.n > 1 ? ' éclats.' : ' éclat.');
   if (b.k === 'soin') return G.lives >= CFG.lives ? 'Le château est déjà intact.' : '';
-  if (b.k === 'pur' && G.towers.some(t => t.stoneT > 0)) return '';
+  if (b.k === 'pur' && G.towers.some(t => t.stoneT > 0 || t.iceT > 0)) return '';
   return G.enemies.some(e => e.alive) ? '' : 'Aucun monstre sur le chemin.';
 }
 function useBonus(k, x, y) {
   const b = BONUS.find(o => o.k === k);
   if (!b || G.vs || G.over || bonusWhy(b)) { sfx('deny'); return false; }
   ECL.n -= b.prix; saveEcl(); G.bonW = G.wave; G.bon = null; G.dragging = false;
-  if (k === 'gel') { for (const e of G.enemies) if (e.alive) e.ex.fz = Math.max(e.ex.fz || 0, e.b.boss ? 2.5 : 5); }
-  else if (k === 'pur') { G.pur = 10; for (const t of G.towers) t.stoneT = 0; for (const e of G.enemies) { e.ex.sh = 0; e.ex.shT = 0; if (e.ex.gaze > 0) { e.ex.gaze = 0; e.ex.tgt = null; } } }
+  if (k === 'gel') G.gel = 10; // monstres, boss, petits nés pendant le gel : tout le monde (demande de Tristan)
+  else if (k === 'pur') { G.pur = 10; for (const t of G.towers) t.stoneT = t.iceT = 0; for (const e of G.enemies) { e.ex.sh = 0; e.ex.shT = 0; if (e.ex.gaze > 0) { e.ex.gaze = 0; e.ex.tgt = null; } } }
   else if (k === 'fureur') G.fury = 12;
   else if (k === 'meteore') G.met = { x, y, t: BMET.fall };
   else if (k === 'reflux') for (const e of G.enemies) {
@@ -4959,13 +5048,19 @@ function useBonus(k, x, y) {
   return true;
 }
 function stepBonus(dt) {
+  if (G.gel > 0) G.gel = Math.max(0, G.gel - dt);
   if (G.fury > 0) G.fury -= dt;
   if (G.pur > 0) G.pur -= dt;
   if (G.met) {
     G.met.t -= dt;
     if (G.met.t <= 0) {
       const { x, y } = G.met; G.met = null;
-      for (const e of G.enemies.slice()) if (e.alive && !e.tun && dist(e.x, e.y, x, y) <= BMET.r) { e.flash = 0.15; hurt(e, e.maxHp * (e.b.boss ? BMET.boss : BMET.dmg), 'magic', null); }
+      const hit = e => e.alive && (!e.tun || e.ex.under) && dist(e.x, e.y, x, y) <= BMET.r; // une taupe sous terre est touchée, un monstre dans un tunnel est à l'abri
+      for (const e of G.enemies.slice()) if (hit(e)) { // tout meurt d'un coup, sauf les boss : -40 % ; un slime royal passe à sa division suivante
+        if (e.b.boss && e.type !== 'roi' && e.hp > e.maxHp * BMET.boss) { e.flash = 0.15; e.hp -= e.maxHp * BMET.boss; addText(e.x, e.y - 0.6, '−40 %', '#ffb02e', 1.2, 0.4); }
+        else kill(e);
+      }
+      for (const e of G.enemies.slice()) if (e.type === 'mini' && hit(e)) kill(e); // les mini-slimes nés de l'impact aussi
       G.fx.push({ kind: 'crater', x, y, t: 0, life: 1.4 }); burst(x, y, '#ffb02e', 26); burst(x, y, '#6b4a3c', 18);
       for (const [r1, life, col] of [[1.5, 0.45, '#ffe36b'], [2.1, 0.7, '#ff7a1f']]) G.fx.push({ kind: 'ring', x, y, r0: 0.3, r1, t: 0, life, col });
       sfx('meteor');
@@ -4994,7 +5089,7 @@ function drawFury(t, sx, sy, T) { // flammes au pied d'une tour en fureur
 function drawBonusFx(T) { // par-dessus la carte
   const F = L.field, cx = L.ox + L.gw / 2, cy = L.oy + L.gh / 2;
   const tint = c => { ctx.fillStyle = c; ctx.fillRect(F.x, F.y, F.w, F.h); };
-  let fz = 0; for (const e of G.enemies) if (e.alive && e.ex.fz > fz) fz = e.ex.fz;
+  const fz = G.gel;
   if (fz > 0) tint('rgba(90,180,255,' + 0.2 * Math.min(1, fz) + ')');
   if (G.fury > 0) tint('rgba(220,50,10,' + 0.1 * Math.min(1, G.fury) + ')');
   if (G.pur > 0) tint('rgba(255,225,110,' + 0.14 * Math.min(1, G.pur) + ')');
@@ -5143,7 +5238,7 @@ function draw() {
     for (const t of G.towers) items.push([S(t.x, t.y)[1] + L.T * 0.2, t, 1]);
     for (const e of G.enemies) if (!e.b.fly && !e.tun) items.push([S(e.x, e.y)[1], e, 0]);
     items.sort((a, b) => a[0] - b[0]);
-    for (const [, o, k] of items) { if (k && G.fury > 0 && !(o.stoneT > 0) && o.type !== 'mine') { const [fx, fy] = S(o.x, o.y); drawFury(o, fx, fy, T); } k ? drawTower(o, G.sel === o) : drawEnemy(o); } }
+    for (const [, o, k] of items) { if (k && G.fury > 0 && !(o.stoneT > 0) && !(o.iceT > 0) && o.type !== 'mine') { const [fx, fy] = S(o.x, o.y); drawFury(o, fx, fy, T); } k ? drawTower(o, G.sel === o) : drawEnemy(o); } }
   for (const p of G.projs) {
     const [sx, sy] = S(p.x, p.y);
     if (p.lob) {
@@ -5240,7 +5335,7 @@ function drawPauseMenu() {
   ctx.fillStyle = '#ffe36b'; ctx.font = font(26, true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('Pause', px + pw / 2, py + 32);
   ctx.fillStyle = '#b9c6d3'; ctx.font = font(13);
-  ctx.fillText((G.vs ? 'Contre le bot · ' : '') + 'Vague ' + G.wave + ' · ' + MAP.name, px + pw / 2, py + 58, pw - 20);
+  ctx.fillText((G.vs ? 'Contre le bot · ' : '') + 'Vague ' + waveTxt(G.wave) + ' · ' + MAP.name, px + pw / 2, py + 58, pw - 20);
   let y = py + 80;
   button(px + 20, y, pw - 40, 52, '▶ Reprendre', () => { G.paused = false; G.restartAsk = false; }, { bg: '#2fa84f' }); y += 62;
   button(px + 20, y, pw - 40, 52, '⚙️ Paramètres', () => { G.pauseSet = true; }, { bg: '#3a5068' }); y += 62;
@@ -5249,7 +5344,7 @@ function drawPauseMenu() {
     button(px + 20, y, pw - 40, 52, '🏳 Abandonner et quitter', () => { G.paused = false; leaveVersus(); }, { bg: '#b0453a' }); y += 62;
   } else {
     button(px + 20, y, pw - 40, 52, '💾 Sauvegarder', () => { saveGame(); G.toast = { txt: '✔ Partie sauvegardée', t: performance.now() }; }, { bg: '#3a5068' }); y += 62;
-    if (G.restartAsk) button(px + 20, y, pw - 40, 52, 'Recommencer ? Tout sera perdu\nTouche encore pour confirmer', () => { const m = G.map; G.paused = false; startNew(m); }, { bg: '#b0453a', fs: 14 });
+    if (G.restartAsk) button(px + 20, y, pw - 40, 52, 'Recommencer ? Tout sera perdu\nTouche encore pour confirmer', () => { const m = G.map, g = G.goal; G.paused = false; startNew(m, g); }, { bg: '#b0453a', fs: 14 });
     else button(px + 20, y, pw - 40, 52, '↻ Recommencer la partie', () => { G.restartAsk = true; }, { bg: '#8a5a1e' });
     y += 62;
     button(px + 20, y, pw - 40, 52, '🚪 Sauvegarder et quitter', () => { G.paused = false; quitToMenu(); }, { bg: '#2a5d8f' }); y += 62;
