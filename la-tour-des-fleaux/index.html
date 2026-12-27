@@ -1916,6 +1916,16 @@ function drawSpawn(g, T) {
   g.fillStyle = '#f3dcff'; for (let k = 0; k < 8; k++) { const a = k * 0.8, r = T * (0.62 + (k % 3) * 0.06); g.beginPath(); g.arc(Math.cos(a) * r, Math.sin(a) * r, 2, 0, TAU); g.fill(); }
   g.restore();
 }
+let bridgeRects = [];
+function usedRects(c, g) { // rectangles non vides (en pixels), par bandes de 64
+  const N = 64, w = c.width, h = c.height, d = new Uint32Array(g.getImageData(0, 0, w, h).data.buffer), out = [];
+  for (let y = 0; y < h; y += N) { let run = null; const hh = Math.min(N, h - y);
+    for (let x = 0; x < w; x += N) { const ww = Math.min(N, w - x); let hit = false;
+      for (let j = y; j < y + hh && !hit; j++) for (let i = j * w + x, e = i + ww; i < e; i++) if (d[i]) { hit = true; break; }
+      if (!hit) run = null; else if (run) run[2] += ww; else out.push(run = [x, y, ww, hh]); } }
+  const m = []; for (const q of out) { const p = m.find(o => o[0] === q[0] && o[2] === q[2] && o[1] + o[3] === q[1]); if (p) p[3] += q[3]; else m.push(q); }
+  return m;
+}
 function buildMapCache() {
   const mk = () => { const c = document.createElement('canvas'); c.width = Math.round(W * DPR); c.height = Math.round(H * DPR); const g = c.getContext('2d'); g.setTransform(DPR, 0, 0, DPR, 0, 0); return [c, g]; };
   const [c, g] = mk();
@@ -1938,11 +1948,11 @@ function buildMapCache() {
   g.strokeStyle = 'rgba(10,19,13,0.55)'; g.lineWidth = 2; g.strokeRect(L.ox - 1, L.oy - 1, L.gw + 2, L.gh + 2);
   mapCache = c;
   // ponts (dessinés par-dessus les monstres qui passent dans les tunnels)
-  const [bc, bg] = mk();
+  const [bc, bg] = spriteCanvas(Math.round(W * DPR), Math.round(H * DPR)); bg.setTransform(DPR, 0, 0, DPR, 0, 0);
   bg.save(); bg.beginPath(); bg.rect(L.ox, L.oy, L.gw, L.gh); bg.clip();
   drawBridges(bg, T);
   drawSpawns(bg, T); bg.restore(); drawCastle(bg, T);
-  bridgeCache = bc;
+  bridgeCache = bc; bridgeRects = usedRects(bc, bg);
 }
 
 /* =========================================================
@@ -2179,6 +2189,7 @@ function drawAmbient(under) {
     MAP.decor.forEach(([x, y, em], i) => { const k = DECOR_KIND[em]; const [sx, sy] = S(x + 0.5, y + 0.5); if (k) drawDecorItem(ctx, k, sx, sy, T, t, i * 1.7); else { ctx.font = efont(T * 0.72); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(em, sx, sy); } });
     ctx.restore(); return;
   }
+  if (QUAL.lvl >= 2) { ctx.restore(); return; } // appareil lent : pas de nuages ni de petites bêtes par-dessus la carte
   // ombres de nuages qui glissent sur la carte
   if (!AMB.clouds) AMB.clouds = [0, 1, 2].map(i => ({ x: F.x + F.w * (i * 0.4), y: F.y + F.h * (0.2 + 0.3 * i), r: Math.max(F.w, F.h) * (0.18 + 0.05 * i) }));
   for (const c of AMB.clouds) {
@@ -2677,7 +2688,19 @@ function drawGlyph(c, type, x, y, r, t) {
   c.restore();
 }
 // bulle sombre avec l'icône
+const SMALL = spriteCache(3e6); // petites images : bulles d'arme, points de niveau
+function small(k, size, x, y, w, h, paint) { // dessine une fois centré dans une image w × h, puis la recopie
+  const key = k + '|' + Math.round(size * DPR * 4); let s = SMALL.get(key);
+  if (!s) { const [c, g] = spriteCanvas(Math.ceil(w * DPR), Math.ceil(h * DPR)); g.scale(DPR, DPR); paint(g, w / 2, h / 2); s = SMALL.set(key, { c }); }
+  ctx.drawImage(s.c, x - w / 2, y - h / 2, s.c.width / DPR, s.c.height / DPR);
+}
+const GLYPH_W = { feu: 12, vent: 4 }; // seules icônes animées (pulsation)
 function glyphBubble(c, type, x, y, r, t) {
+  if (c !== ctx) { glyphBubbleRaw(c, type, x, y, r, t); return; }
+  const w = GLYPH_W[type], f = w ? Math.floor((t || 0) * w / TAU * 12) % 12 : 0;
+  small('g|' + type + '|' + f, r, x, y, r * 2.8, r * 2.8, (g, gx, gy) => glyphBubbleRaw(g, type, gx, gy, r, w ? f / 12 * TAU / w : 0));
+}
+function glyphBubbleRaw(c, type, x, y, r, t) {
   c.fillStyle = '#24364a'; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
   c.strokeStyle = '#ffd84a'; c.lineWidth = Math.max(1, r * 0.12); c.stroke();
   drawGlyph(c, type, x, y, r * 0.72, t);
@@ -2721,7 +2744,7 @@ const TOW4 = (() => {
     merlon(e, 0); merlon(0, e); merlon(e, e);
     return { topY: sy + size * 0.14 - (Hh + 0.17) * s };
   }
-  const cache = new Map(), NY = 32, NF = 8, MAXPX = 24e6; let px = 0; // 24 Mpx = 96 Mo au plus
+  const cache = spriteCache(20e6), NY = 32, NF = 8; // 80 Mo au plus
   const ANIMF = { feu: 1, eclair: 1, vent: 1, totem: 1, glace: 1, laser: 1 }; // tours fusionnées animées
   function draw(type, lvl, br, sx, sy, size, ang, sel, glow, time) {
     const up = lvl >= 3; if (up) size *= lvl === 3 ? 1 : 0.94; // même emprise au sol que les tours classiques
@@ -2732,20 +2755,20 @@ const TOW4 = (() => {
     let it = cache.get(key);
     if (!it) {
       const Wc = Math.ceil(sz * (up ? 1.9 : 1.5)), Hc = Math.ceil(sz * (up ? 2.75 : 2.0)), ox = Wc / 2, oy = Math.round(sz * (up ? 2.1 : 1.35));
-      px += Wc * Hc; for (const [k, o] of cache) { if (px <= MAXPX) break; px -= o.cv.width * o.cv.height; cache.delete(k); }
-      const cv2 = document.createElement('canvas'); cv2.width = Wc; cv2.height = Hc; const g = cv2.getContext('2d');
+      const [, g] = spriteWork(Wc, Hc);
       const r = (up ? TOWX.body : body)(g, type, lvl, ox, oy, sz, yi / NY * TAU, fr / NF);
-      it = { cv: cv2, ox, oy, topY: (r.topY - oy) / DPR }; cache.set(key, it);
+      it = spriteTrim(); it.ox = ox - it.x; it.oy = oy - it.y; it.topY = (r.topY - oy) / DPR; cache.set(key, it);
     }
     if (sel) { ctx.strokeStyle = '#ffe36b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(sx, sy + size * 0.16, size * 0.62, size * 0.36, 0, 0, TAU); ctx.stroke(); }
-    ctx.drawImage(it.cv, sx - it.ox / DPR, sy - it.oy / DPR, it.cv.width / DPR, it.cv.height / DPR);
+    ctx.drawImage(it.c, sx - it.ox / DPR, sy - it.oy / DPR, it.c.width / DPR, it.c.height / DPR);
     // bulle de l'arme + niveaux
     glyphBubble(ctx, type, sx + size * 0.42, sy + it.topY - size * 0.02, Math.max(7, size * 0.24), time);
+    small('n|' + lvl, size, sx, sy + size * 0.62, size * 1.1, size * 0.42, (ctx, sx, sy0) => { const sy = sy0 - size * 0.62;
     if (lvl === 5) TOWX.badge(ctx, sx, sy + size * 0.66, Math.max(4, size * 0.15));
-    else for (let i = 0; i <= lvl; i++) { ctx.fillStyle = '#ffd84a'; ctx.strokeStyle = '#3a2a00'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(sx - size * (up ? lvl * 0.09 : 0.2) + i * size * (up ? 0.18 : 0.2), sy + size * 0.6, Math.max(2, size * 0.07), 0, TAU); ctx.fill(); ctx.stroke(); }
+    else for (let i = 0; i <= lvl; i++) { ctx.fillStyle = '#ffd84a'; ctx.strokeStyle = '#3a2a00'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(sx - size * (up ? lvl * 0.09 : 0.2) + i * size * (up ? 0.18 : 0.2), sy + size * 0.6, Math.max(2, size * 0.07), 0, TAU); ctx.fill(); ctx.stroke(); } });
     if (glow) { ctx.fillStyle = '#3fd15a'; ctx.beginPath(); ctx.moveTo(sx - size * 0.45, sy + it.topY - size * 0.12); ctx.lineTo(sx - size * 0.33, sy + it.topY + size * 0.02); ctx.lineTo(sx - size * 0.57, sy + it.topY + size * 0.02); ctx.closePath(); ctx.fill(); }
   }
-  return { draw, clear: () => { cache.clear(); px = 0; } };
+  return { draw, clear: () => { cache.clear(); SMALL.clear(); }, get cache() { return cache; } };
 })();
 
 // Tours améliorées : niveau 4 (lvl 3), niveau 5 (lvl 4), tour fusionnée (lvl 5) avec une arme propre à chaque type
@@ -3701,6 +3724,26 @@ M2.voleur = function (c, R, p, v, o = {}) {
 M2.prep = () => { HKV = SHV = null; }; M2.gear = gear2; return M2;
 })();
 
+// Images préparées d'avance : on garde les plus récemment utilisées, dans la limite d'un budget de pixels.
+// willReadFrequently : image gardée en mémoire centrale, bien moins coûteuse à créer par centaines qu'une surface de carte graphique.
+function spriteCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; }
+const WORK = {};
+function spriteWork(w, h) { if (!WORK.c) [WORK.c, WORK.g] = spriteCanvas(w, h); WORK.c.width = w; WORK.c.height = h; return [WORK.c, WORK.g]; } // changer la taille efface tout
+function spriteTrim() { // copie rognée de l'image de travail : { c, x, y } (x, y = décalage du rognage)
+  const w = WORK.c.width, h = WORK.c.height, d = new Uint32Array(WORK.g.getImageData(0, 0, w, h).data.buffer);
+  let x0 = w, x1 = -1, y0 = -1, y1 = -1;
+  for (let y = 0, i = 0; y < h; y++) { let hit = false; for (let x = 0; x < w; x++, i++) if (d[i]) { hit = true; if (x < x0) x0 = x; if (x > x1) x1 = x; } if (hit) { if (y0 < 0) y0 = y; y1 = y; } }
+  if (x1 < 0) { x0 = y0 = x1 = y1 = 0; }
+  const [c, g] = spriteCanvas(x1 - x0 + 1, y1 - y0 + 1); g.drawImage(WORK.c, -x0, -y0); return { c, x: x0, y: y0 };
+}
+function spriteCache(maxPx) {
+  const m = new Map(); let px = 0;
+  return {
+    get(k) { const v = m.get(k); if (v) { m.delete(k); m.set(k, v); } return v; },
+    set(k, v) { m.set(k, v); px += v.c.width * v.c.height; for (const [o, w] of m) { if (px <= maxPx || o === k) break; px -= w.c.width * w.c.height; m.delete(o); } return v; },
+    clear() { m.clear(); px = 0; }, get size() { return m.size; }, get px() { return px; }
+  };
+}
 const MON = (() => {
 function shade(c, x, y, R, base, light, dark) {
   const g = c.createRadialGradient(x - R * 0.35, y - R * 0.45, R * 0.1, x, y, R * 1.15);
@@ -3948,7 +3991,7 @@ function drawA(c, k, x, y, R, dx, dy, t) {
 }
 
 
-  const FR = 16, PER = 4 / 3, cache = new Map();
+  const FR = 16, PER = 4 / 3, cache = spriteCache(16e6); // 64 Mo au plus
   // ancrage de la tête (unités de R) : x (vers l'avant), y, demi-largeur du casque
   const HEAD = { gob: [0.1, -0.62, 0.62], loup: [0.55, -0.6, 0.4], chauve: [0, -0.52, 0.5], golem: [0.05, -0.82, 0.62], slime: [0.05, -0.72, 0.55],
     mini: [0.05, -0.72, 0.55], sala: [0.7, -0.3, 0.36], yeti: [0.08, -0.62, 0.48], chaman: [0, -0.72, 0.46] };
@@ -3988,24 +4031,26 @@ function drawA(c, k, x, y, R, dx, dy, t) {
   }
   const GEAR = { gob: 1, loup: 1, chauve: 1, golem: 1, slime: 1, mini: 1, sala: 1, yeti: 1, chaman: 1 };
   function optsOf(st) { if (!st) return {}; if (st[0] === 'g') return { gen: +st.slice(1) }; return { [st]: true }; }
-  function sprite(k, R, fx, f, flash, ev, view, st) {
-    ev = GEAR[k] ? ev || 0 : 0; view = view || 'side'; if (view !== 'side') fx = 1;
-    const Rd = Math.max(3, Math.round(R * DPR * 2) / 2), key = k + '|' + Rd + '|' + fx + '|' + f + '|' + (flash ? 1 : 0) + '|' + ev + '|' + view + '|' + (st || '');
+  function sprite(k, R, f, ev, view, st) {
+    ev = GEAR[k] ? ev || 0 : 0; view = view || 'side';
+    const Rd = Math.max(3, Math.round(R * DPR * 2) / 2), key = k + '|' + Rd + '|' + f + '|' + ev + '|' + view + '|' + (st || '');
     let s = cache.get(key); if (s) return s;
-    if (cache.size > 900) cache.clear();
-    const S = Math.ceil(Rd * 2.3) * 2, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+    const S = Math.ceil(Rd * 2.3) * 2, [, g] = spriteWork(S, S);
     const tt = f / FR * PER;
     if (ev >= 3) { const a = g.createRadialGradient(S / 2, S / 2, Rd * 0.3, S / 2, S / 2, Rd * 1.25); a.addColorStop(0, 'rgba(255,215,80,0.55)'); a.addColorStop(1, 'rgba(255,215,80,0)'); g.fillStyle = a; g.fillRect(0, 0, S, S); }
-    g.save(); g.translate(S / 2, S / 2); if (fx < 0) g.scale(-1, 1);
+    g.save(); g.translate(S / 2, S / 2);
     M2.prep(); M2.noShadow = true; M2[k](g, Rd, f / FR, view, optsOf(st)); if (ev) M2.gear(g, ev, view, f / FR);
     M2.noShadow = false; g.restore(); g.setTransform(1, 0, 0, 1, 0, 0);
-    if (flash) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillRect(0, 0, S, S); }
-    s = { c, S }; cache.set(key, s); return s;
+    s = spriteTrim(); s.S = S; cache.set(key, s); return s;
   }
   function draw(k, x, y, R, fx, anim, flash, ev, view, st) {
     const per = st === 'tired' ? PER * 2 : PER;
-    const f = Math.floor(((anim % per) + per) % per / per * FR) % FR, s = sprite(k, R, fx, f, flash, ev, view, st), d = s.S / DPR;
-    ctx.drawImage(s.c, x - d / 2, y - d / 2, d, d);
+    const f = Math.floor(((anim % per) + per) % per / per * FR) % FR, s = sprite(k, R, f, ev, view, st), d = s.S / DPR, mir = fx < 0 && (view || 'side') === 'side'; // profil gauche = même image, retournée
+    if (mir) { ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1); x = y = 0; }
+    const px = x - d / 2 + s.x / DPR, py = y - d / 2 + s.y / DPR, pw = s.c.width / DPR, ph = s.c.height / DPR;
+    ctx.drawImage(s.c, px, py, pw, ph);
+    if (flash) { const o = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(s.c, px, py, pw, ph); ctx.globalCompositeOperation = o; } // éclair blanc du monstre touché
+    if (mir) ctx.restore();
   }
   // bulle de bouclier (gardien) : 8 images en cache par taille
   const bcache = new Map();
@@ -4015,7 +4060,7 @@ function drawA(c, k, x, y, R, dx, dy, t) {
     if (!s) { if (bcache.size > 200) bcache.clear(); const S = Math.ceil(Rd * 1.4) * 2, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); g.translate(S / 2, S / 2); M2.hexBubble(g, Rd, f / 8, 1); s = { c, S }; bcache.set(key, s); }
     const d = s.S / DPR; ctx.save(); ctx.globalAlpha *= a; ctx.drawImage(s.c, x - d / 2, y - d / 2, d, d); ctx.restore();
   }
-  return { draw, bubble, clear: () => { cache.clear(); bcache.clear(); } };
+  return { draw, bubble, clear: () => { cache.clear(); bcache.clear(); }, get cache() { return cache; } };
 })();
 function drawEnemyShape(b, sx, sy, R, dirx, diry, anim, flash, ev, view, st) {
   MON.draw(b.key, sx, sy, R, dirx < 0 ? -1 : 1, anim, flash, ev, view, st);
@@ -4025,7 +4070,7 @@ function drawEnemy(e) {
   const sy = sy0 - (e.b.fly ? T * 0.25 + Math.sin(e.anim * 4) * T * 0.04 : 0);
   if (e.tun && !e.ex.under) ctx.globalAlpha = 0.55;
   { const k = Math.min(1, (e.d - (e.r ? ROUTES[e.r].sd : SPAWN_D)) / 0.7); if (k <= 0) { ctx.globalAlpha = 1; return; } ctx.globalAlpha *= k; }
-  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(sx, sy0 + R * 0.7, R * 0.9, R * 0.35, 0, 0, TAU); ctx.fill();
+  small('sh', R, sx, sy0 + R * 0.7, R * 1.8 + 4, R * 0.7 + 4, (g, x, y) => { g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(x, y, R * 0.9, R * 0.35, 0, 0, TAU); g.fill(); });
   const [dx, dy] = L.trans ? [e.dy, e.dx] : [e.dx, e.dy];
   if (dx > 0.2) e.face = 1; else if (dx < -0.2) e.face = -1; else if (!e.face) e.face = 1;
   // vue selon la direction à l'écran (profil, face, dos), avec un peu d'hystérésis
@@ -4044,7 +4089,7 @@ function drawEnemy(e) {
   if (x.fz > 0) drawFrozen(e, sx, sy, R);
   if (x.sh > 0) MON.bubble(sx, sy, R, e.anim, 0.35 + 0.55 * Math.min(1, x.sh / (x.shMax || 1)));
   if (e.stunT > 0) { ctx.fillStyle = '#ffe36b'; for (let k = 0; k < 3; k++) { const a = e.anim * 6 + k * 2.1; ctx.beginPath(); ctx.arc(sx + Math.cos(a) * R * 0.8, sy - R * 1.1 + Math.sin(a) * R * 0.25, R * 0.12, 0, TAU); ctx.fill(); } }
-  if (e.slowT > 0 && !e.b.slowImm) { ctx.strokeStyle = 'rgba(170,230,255,0.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx, sy, R + 3, 0, TAU); ctx.stroke(); }
+  if (e.slowT > 0 && !e.b.slowImm) small('ri', R, sx, sy, R * 2 + 12, R * 2 + 12, (g, x, y) => { g.strokeStyle = 'rgba(170,230,255,0.9)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, R + 3, 0, TAU); g.stroke(); });
   if (e.markT > 0) { ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx, sy, R + 5, 0, TAU); ctx.moveTo(sx - R - 8, sy); ctx.lineTo(sx - R + 1, sy); ctx.moveTo(sx + R + 8, sy); ctx.lineTo(sx + R - 1, sy); ctx.stroke(); }
   if (e.burnT > 0) {
     ctx.fillStyle = e.burnHoly ? (Math.random() < 0.5 ? '#fff3a0' : '#ffd23f') : (Math.random() < 0.5 ? '#ff9a2f' : '#ffd23f');
@@ -4169,7 +4214,21 @@ function doBuild() {
   if (!canBuildHere() || !G.buildType || G.gold < TT[G.buildType].cost) return;
   build(G.sel.c, G.sel.r, G.buildType); // build() sélectionne la nouvelle tour : le panneau montre ses améliorations
 }
-function drawBuildPanel() {
+const PANEL = { key: '', c: null, ui: [], x: 0, y: 0, w: 0, h: 0 };
+function drawBuildPanel() { // redessiné seulement quand son contenu change (icônes animées : 8 fois par seconde)
+  const { px, py, pw, ph } = panelRect(), q = Math.floor(G.time * 8);
+  const key = [px, py, pw, ph, W, H, DPR, SET.lang, G.buildType, ORDER.map(k => G.gold >= TT[k].cost ? 1 : 0).join(''), G.sel ? (G.sel.type ? 1 : 2) + '' + (G.sel.why || '') : 0, G.dragging ? 1 : 0, q].join('|');
+  const m = 8, x = Math.floor(px - m), y = Math.floor(py - m), w = Math.ceil(pw + 2 * m), h = Math.ceil(ph + 2 * m);
+  if (PANEL.key !== key) {
+    const cw = Math.ceil(w * DPR), ch = Math.ceil(h * DPR);
+    if (!PANEL.c || PANEL.c.width !== cw || PANEL.c.height !== ch) { PANEL.c = document.createElement('canvas'); PANEL.c.width = cw; PANEL.c.height = ch; }
+    const g = PANEL.c.getContext('2d'), main = ctx, mainUi = ui;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, cw, ch); g.setTransform(DPR, 0, 0, DPR, -x * DPR, -y * DPR);
+    ctx = g; ui = []; try { paintBuildPanel(); PANEL.ui = ui; PANEL.key = key; } finally { ctx = main; ui = mainUi; }
+  }
+  ctx.drawImage(PANEL.c, x, y, PANEL.c.width / DPR, PANEL.c.height / DPR); ui.push(...PANEL.ui);
+}
+function paintBuildPanel() {
   const { px, py, pw, ph } = panelRect(), land = isLand();
   panelBg(px, py, pw, ph);
   const pad = 6, gap = 4, cols = pw >= 560 ? 12 : 6, nRows = Math.ceil(ORDER.length / cols);
@@ -5077,7 +5136,7 @@ function draw() {
     }
   }
   for (const e of G.enemies) if (e.tun) drawEnemy(e);
-  if (bridgeCache) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bridgeCache, 0, 0); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+  if (bridgeCache) { ctx.setTransform(1, 0, 0, 1, 0, 0); for (const [x, y, w, h] of bridgeRects) ctx.drawImage(bridgeCache, x, y, w, h, x, y, w, h); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
   for (const f of G.fx) if (f.kind === 'crater') drawCrater(f, T);
   drawNapalmZones(G.zones, T); // napalm au premier plan, par-dessus les ponts (demande de Tristan) ; les monstres et les tours restent dessus
   { const items = [];
@@ -5477,7 +5536,7 @@ window.addEventListener('keydown', ev => {
 });
 
 // accès pour les tests automatiques
-window.TD = { QUAL, ECL, BONUS, useBonus, openBonus, isPortWave, get G() { return G; }, set G(v) { G = v; }, get VS() { return VS; }, startVersus, vsSend, vsStep, botThink, leaveVersus, fuse, fuseMates, startFuse, endFuse, UPG, set menuPage(v) { menuPage = v; }, get menuPage() { return menuPage; }, set vsDiff(v) { vsDiff = v; }, release, dragTo, placeWhy, newGame, startNew, saveGame, loadSave, restore, quitToMenu, continueGame, tap, build, upgrade, sell, callWave, step, spawnEnemy, draw,
+window.TD = { QUAL, MONC: MON, TOW4, ECL, BONUS, useBonus, openBonus, isPortWave, get G() { return G; }, set G(v) { G = v; }, get VS() { return VS; }, startVersus, vsSend, vsStep, botThink, leaveVersus, fuse, fuseMates, startFuse, endFuse, UPG, set menuPage(v) { menuPage = v; }, get menuPage() { return menuPage; }, set vsDiff(v) { vsDiff = v; }, release, dragTo, placeWhy, newGame, startNew, saveGame, loadSave, restore, quitToMenu, continueGame, tap, build, upgrade, sell, callWave, step, spawnEnemy, draw,
   setMap, posAt, TT, ET, CFG, MAPS, get PATH_LEN() { return PATH_LEN; }, get BLOCK() { return BLOCK; }, get BRIDGES() { return BRIDGES; }, get screen() { return screen; }, L, S, SET, setLang, tr, L10N, SND, sfx };
 
 try { const s = loadSave(); if (s && s.map) menuMap = s.map; } catch (e) { }
