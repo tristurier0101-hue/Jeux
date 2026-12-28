@@ -1065,6 +1065,40 @@ function setLang(l) { SET.lang = l; saveSet(); TRC.clear(); document.title = tr(
     'Roulette de bonus': 'Bonus Wheel', 'Roulette': 'Wheel', 'gratuite !': 'free!', 'Tirage gratuit !': 'Free spin!', 'Tirage gratuit disponible !': 'Free spin available!', 'La roue tourne…': 'The wheel is spinning…',
     'Lancer la roue': 'Spin the wheel', 'Ma réserve': 'My stock', 'Gagné et mis en réserve :': 'Won and added to stock:', 'Utiliser\n(réserve)': 'Use\n(stock)',
     'Un tirage gratuit toutes les 5 heures. Le bonus gagné est gardé en réserve : tu l\'utilises quand tu veux en solo, sans payer d\'éclats.': 'One free spin every 5 hours. The bonus you win is kept in stock: use it whenever you want in solo, without paying shards.',
+    '🎓 Rejouer le tutoriel': '🎓 Replay the tutorial',
+    '🚪 Quitter': '🚪 Quit',
+    'Utiliser\n(offert)': 'Use\n(free)',
+    'Bienvenue !': 'Welcome!',
+    'Des monstres sortent du portail et suivent le chemin jusqu\'à ton château.': 'Monsters come out of the portal and follow the path to your castle.',
+    'Pose des tours au bord du chemin pour les arrêter. Je te montre en 5 étapes.': 'Build towers along the path to stop them. Here is how, in 5 steps.',
+    '▶ C\'est parti': '▶ Let\'s go',
+    'Passer le tutoriel': 'Skip the tutorial',
+    'Passer': 'Skip',
+    'Compris': 'Got it',
+    '☰ Retour au menu': '☰ Back to menu',
+    'Tu sais jouer !': 'You\'re ready!',
+    '▶ Continuer la partie': '▶ Keep playing',
+    '🎡 Roulette : un bonus gratuit toutes les 5 h, depuis l\'accueil.': '🎡 Wheel: one free bonus every 5 h, from the home screen.',
+    '⭐ Plus tard, 2 tours identiques de niveau 5 pourront fusionner en une seule, bien plus forte.': '⭐ Later, 2 identical level 5 towers can merge into a single, much stronger one.',
+    '📖 Sur l\'accueil, le Bestiaire et « Les tours » détaillent chaque monstre et chaque tour.': '📖 On the home screen, the Bestiary and Towers pages describe every monster and tower.',
+    'Choisis les Archers : une tour bon marché qui tire vite.': 'Pick the Archers: a cheap tower that shoots fast.',
+    'Touche la case entourée. Près du chemin, la tour tire plus longtemps.': 'Tap the circled spot. Close to the path, the tower shoots for longer.',
+    'Le cercle montre la portée de la tour. Touche « Construire » pour la poser.': 'The circle shows the tower\'s range. Tap Build to place it.',
+    'À toi ! Pose une 2e tour où tu veux : choisis-la, touche une case ronde, puis « Construire ».': 'Your turn! Place a 2nd tower anywhere: pick it, tap a round spot, then Build.',
+    'En haut : tes vies ❤️ et ton or 💰. Tu es prêt : lance la vague 1 !': 'At the top: your lives ❤️ and gold 💰. You\'re set: start wave 1!',
+    'Chaque monstre tué rapporte de l\'or. S\'il atteint le château, tu perds des vies.': 'Every monster killed earns gold. If one reaches the castle, you lose lives.',
+    'Bien joué ! Avec ton or, améliore une tour : touche-la.': 'Well done! Spend your gold on an upgrade: tap this tower.',
+    'Choisis 1 voie parmi 3. Ce choix est définitif pour cette tour.': 'Choose 1 of 3 paths. This choice is final for this tower.',
+    'Lis l\'effet de la voie, puis valide. Tu peux encore en toucher une autre.': 'Read what the path does, then confirm. You can still tap another one.',
+    'Pas assez d\'or pour cette voie : touches-en une autre.': 'Not enough gold for this path: tap another one.',
+    'La vague 2 part toute seule. La lancer en avance rapporte un bonus d\'or.': 'Wave 2 starts by itself. Starting it early earns bonus gold.',
+    'Le bouton ×1 accélère le jeu.': 'The ×1 button speeds up the game.',
+    'Les monstres arrivent ! Touche le compteur violet pour ouvrir les bonus.': 'Monsters are coming! Tap the purple counter to open the bonuses.',
+    'Choisis le Gel du temps. Celui-ci est offert.': 'Choose Time Freeze. This one is free.',
+    'Il fige tous les monstres pendant 10 s. Touche « Utiliser ».': 'It freezes every monster for 10 s. Tap Use.',
+    'Tout est figé ! Un bonus se paie en éclats, lâchés par les boss et les monstres rares. Un seul par vague.': 'Everything is frozen! Bonuses cost shards, dropped by bosses and rare monsters. One per wave.',
+    'Touche « Fusion », puis la tour à retirer.': 'Tap Merge, then the tower to remove.',
+    'Fusion possible ! Touche cette tour : elle peut absorber sa jumelle.': 'You can merge! Tap this tower: it can absorb its twin.',
     'Bonus : jeu en pause': 'Bonuses: game paused', 'Touche un bonus pour voir son effet. Un seul par vague.': 'Tap a bonus to see what it does. One per wave.',
     'Touche l\'endroit où le météore doit tomber. Garde le doigt posé pour viser.': 'Tap where the meteor should fall. Keep your finger down to aim.',
     'Porteur de fléau ! Tue ce monstre maudit pour gagner un éclat': 'Scourge bearer! Kill this cursed monster to earn a shard',
@@ -1073,6 +1107,7 @@ function setLang(l) { SET.lang = l; saveSet(); TRC.clear(); document.title = tr(
   });
   const RX = [
     [/^Un porteur de fléau approche !(?: · (.+))?$/, (m, r) => 'A scourge bearer is coming!' + (r ? ' · ' + tr(r) : '')],
+    [/^Étape (\d+)\/(\d+)$/, 'Step $1/$2'],
     [/^Prochain tirage dans (.+)$/, 'Next spin in $1'],
     [/^Il te manque (\d+) éclats?\.$/, (m, n) => 'You need ' + n + ' more shard' + (n > 1 ? 's.' : '.')],
     [/^Éclats de fléau gagnés : (\d+) · en réserve : (\d+)$/, 'Scourge shards earned: $1 · in stock: $2'],
@@ -1179,7 +1214,7 @@ function serialize() {
   return {
     v: 2, map: G.map, gold: G.gold, lives: G.lives, wave: G.wave, time: G.time, breakT: G.breakT, kills: G.kills, speed: G.speed,
     waveLeft: G.waveLeft, waveTotal: G.waveTotal, pending: G.pending, next: G.next,
-    goal: G.goal, dif: G.dif, gFrac: G.gFrac, hold: G.hold, bonW: G.bonW, gel: G.gel, fury: G.fury, pur: G.pur, met: G.met, petW: G.petW, ecl: G.ecl,
+    goal: G.goal, dif: G.dif, gFrac: G.gFrac, hold: G.hold, bonW: G.bonW, gel: G.gel, fury: G.fury, pur: G.pur, met: G.met, petW: G.petW, ecl: G.ecl, tut: G.tut || undefined,
     towers: G.towers.map(t => ({ type: t.type, c: t.c, r: t.r, lvl: t.lvl, br: t.br, invested: t.invested, mode: t.mode, dmgDone: t.dmgDone, cd: t.cd })),
     enemies: G.enemies.filter(e => e.alive).map(e => ({
       type: e.type, w: e.w, ev: e.ev, d: e.d, r: e.r || 0, hp: e.hp, maxHp: e.maxHp, spd: e.spd, armor: e.armor, gold: e.gold,
@@ -1191,7 +1226,7 @@ function serialize() {
   };
 }
 function saveGame() {
-  if (!G || G.over || G.vs) return;
+  if (!G || G.over || G.vs || G.prac) return;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(serialize())); } catch (e) { }
 }
 function loadSave() {
@@ -1203,7 +1238,8 @@ function restore(s) {
   G.goal = s.goal || 0; G.gFrac = s.gFrac || 0; G.hold = s.hold || 0;
   Object.assign(G, { gold: s.gold, lives: s.lives, wave: s.wave, time: s.time, breakT: s.breakT, kills: s.kills,
                      speed: s.speed || 1, waveLeft: s.waveLeft, waveTotal: s.waveTotal || {}, pending: s.pending, next: s.next,
-                     bonW: s.bonW || 0, gel: s.gel || 0, fury: s.fury || 0, pur: s.pur || 0, met: s.met || null, petW: s.petW || 0, ecl: s.ecl || 0 });
+                     bonW: s.bonW || 0, gel: s.gel || 0, fury: s.fury || 0, pur: s.pur || 0, met: s.met || null, petW: s.petW || 0, ecl: s.ecl || 0, tut: s.tut && s.tut.p ? { p: s.tut.p } : null });
+  if (G.tut && G.tut.p === 'first') G.buildType = null;
   if ((G.wave + 1) % 5 === 0) G.next = makeWave(G.wave + 1); // anciennes sauvegardes : le boss vient maintenant seul
   for (const o of s.towers) {
     if (!TT[o.type]) continue;
@@ -1225,7 +1261,7 @@ function continueGame() {
   askFullscreen();
   if (G && !G.over) { screen = 'play'; G.paused = false; return; }
   const s = loadSave();
-  if (s) restore(s); else newGame(menuMap, menuGoal());
+  if (s) restore(s); else { newGame(menuMap, menuGoal()); TUT.maybe(); }
 }
 const menuGoal = () => SET.solo === 'inf' ? '' : menuDif();
 // DÉBLOCAGE (demande de Tristan, 2026-12-27) : sur chaque carte, une difficulté s'ouvre quand la précédente est réussie.
@@ -1239,8 +1275,8 @@ function lockTxt(k) {
   const ks = Object.keys(DIFFS), p = tr(DIFFS[ks[ks.indexOf(k) - 1]].name), n = tr(DIFFS[k].name);
   return SET.lang === 'en' ? '🔒 ' + n + ' is locked: clear ' + p + ' on this map first.' : '🔒 ' + n + ' est bloqué : réussis d\'abord ' + p + ' sur cette carte.';
 }
-function startNew(mapId, dif) { askFullscreen(); clearSave(); newGame(mapId, DIFFS[dif] ? difFor(mapId, dif) : dif); }
-function quitToMenu() { if (G.vs) { leaveVersus(); return; } saveGame(); G.sel = null; G.fuse = null; G.bon = null; menuMap = G.map; screen = 'title'; menuPage = 'levels'; menuConfirm = false; }
+function startNew(mapId, dif) { askFullscreen(); if (G && G.prac) { TUT.replay(); return; } clearSave(); newGame(mapId, DIFFS[dif] ? difFor(mapId, dif) : dif); TUT.maybe(); }
+function quitToMenu() { if (G.vs) { leaveVersus(); return; } if (G.prac) { TUT.leave(); return; } saveGame(); G.sel = null; G.fuse = null; G.bon = null; menuMap = G.map; screen = 'title'; menuPage = 'levels'; menuConfirm = false; }
 window.addEventListener('pagehide', () => { if (G && !G.over) saveGame(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G && !G.over) saveGame(); });
 
@@ -1958,6 +1994,7 @@ function step(dt) {
 }
 function gameOver() {
   if (G.vs) { vsEnd(G); return; }
+  if (G.prac) { TUT.leave(); return; } // partie d'essai du tutoriel : rien à enregistrer
   G.over = true;
   if (G.goal) setLvlBest(G.map, G.dif, G.wave - 1);
   G.newBest = !G.goal && G.wave > G.best;
@@ -1976,9 +2013,9 @@ const DT = 1 / 60;
 function frame(now) {
   if (LOAD.on && LOAD.ready) { last = now; requestAnimationFrame(frame); return; } // chargement en cours : ni calcul ni dessin
   const raw = now - last, real = Math.min(0.1, raw / 1000); last = now;
-  const live = (screen === 'title' || (screen === 'play' && !G.paused && !G.fuse && !G.bon)) && raw < 3000;
+  const live = (screen === 'title' || (screen === 'play' && !G.paused && !G.fuse && !G.bon && !TUT.frozen())) && raw < 3000;
   if (live) QUAL.feed(raw); else QUAL.skip();
-  if (screen === 'play' && !G.paused && !G.fuse && !G.bon) {
+  if (screen === 'play' && !G.paused && !G.fuse && !G.bon && !TUT.frozen()) {
     acc += real * G.speed;
     let n = 0;
     while (acc >= DT && n < 12 && screen === 'play') { if (VS) vsStep(DT); else step(DT); acc -= DT; n++; }
@@ -4339,7 +4376,7 @@ function button(x, y, w, h, label, fn, opt) {
     ctx.fillStyle = on ? '#8dff6a' : '#8c9aa8'; ctx.fillText('$', x0 + tw + 2, ly);
     ctx.fillStyle = on ? '#ffffff' : '#8c9aa8'; ctx.textAlign = 'center';
   });
-  ui.push({ x, y, w, h, fn: on && fn ? fn : () => sfx('deny'), quiet: !(on && fn) });
+  ui.push({ x, y, w, h, fn: on && fn ? fn : () => sfx('deny'), quiet: !(on && fn), id: opt.id });
 }
 function block(x, y, w, h) { ui.push({ x, y, w, h, fn: () => { }, quiet: true }); }
 function wrap(txt, maxW) {
@@ -4444,7 +4481,7 @@ function paintBuildPanel() {
     ctx.font = font(10, true); ctx.fillStyle = '#e9f3fb'; ctx.fillText(D.name, cx + bw / 2, cy + th * 0.6, bw - 4);
     ctx.font = font(10.5, true); ctx.fillStyle = ok ? '#ffd84a' : '#ff9a8a'; ctx.fillText('💰' + D.cost, cx + bw / 2, cy + th * 0.84, bw - 4);
     ctx.globalAlpha = 1;
-    ui.push({ x: cx, y: cy, w: bw, h: th, fn: () => { G.buildType = k; } });
+    ui.push({ x: cx, y: cy, w: bw, h: th, fn: () => { G.buildType = k; }, id: 'b_' + k });
   });
   const top = py + pad + nRows * (th + gap) + 2;
   const D = G.buildType ? TT[G.buildType] : null;
@@ -4459,7 +4496,7 @@ function paintBuildPanel() {
   else if (G.sel && !G.sel.type && G.sel.why) lab = 'Place\ninterdite';
   else if (!here) lab = 'Touche\nune case';
   else { lab = 'Construire\n💰' + D.cost; en = true; }
-  button(btnX, btnY, btnW, btnH, lab, doBuild, { disabled: !en, bg: '#21a35a', fs: land ? 16 : 14 });
+  button(btnX, btnY, btnW, btnH, lab, doBuild, { id: 'build', disabled: !en, bg: '#21a35a', fs: land ? 16 : 14 });
   // fiche de la tour choisie
   const tx = px + pad + 2, tw = land ? pw - 2 * pad - 4 : btnX - tx - 8;
   let y = top;
@@ -4524,7 +4561,7 @@ function drawTowerPanel(t) {
       ctx.font = efont(13); ctx.fillStyle = '#fff'; ctx.fillText(b.em, cx + cw / 2 - nw / 2 - 2, y + brH * 0.32);
       ctx.font = font(11.5, true); ctx.fillText(b.name, cx + cw / 2 + 8, y + brH * 0.32, cw - 26);
       ctx.font = font(11.5, true); ctx.fillStyle = ok ? '#ffd84a' : '#ff9a8a'; ctx.fillText('💰' + b.cost[0], cx + cw / 2, y + brH * 0.74);
-      ui.push({ x: cx, y, w: cw, h: brH, fn: () => { if (G.pickBr === i && ok) upgrade(t, i); else G.pickBr = i; } });
+      ui.push({ x: cx, y, w: cw, h: brH, fn: () => { if (G.pickBr === i && ok) upgrade(t, i); else G.pickBr = i; }, id: 'br' });
     });
     y += brH + 3;
     const dtxt = G.pickBr >= 0 ? D.br[G.pickBr].em + ' ' + D.br[G.pickBr].name + ' : ' + D.br[G.pickBr].desc : 'Choisis une spécialisation (définitive) : touche une voie pour lire ce qu\'elle fait.';
@@ -4546,7 +4583,7 @@ function drawTowerPanel(t) {
     if (G.pickBr < 0) upLabel = 'Choisis une voie ↑';
     else { const c = upCost(t, G.pickBr); upLabel = 'Prendre ' + D.br[G.pickBr].name + '\n💰' + c; upOk = G.gold >= c; upFn = () => upgrade(t, G.pickBr); }
   } else { const c = upCost(t); upLabel = 'Niveau ' + (t.lvl + 2) + '\n💰' + c; upOk = G.gold >= c; upFn = () => upgrade(t); }
-  button(px + pad, by, bw, bottomH, upLabel, upFn, { disabled: !upOk, bg: t.lvl === LMAX ? '#b8326a' : '#21a35a', fs: 13 });
+  button(px + pad, by, bw, bottomH, upLabel, upFn, { id: 'up', disabled: !upOk, bg: t.lvl === LMAX ? '#b8326a' : '#21a35a', fs: 13 });
   button(px + pad + bw + 5, by, bw, bottomH, 'Vendre\n+' + Math.floor(t.invested * CFG.sellRate) + ' or', () => sell(t), { bg: '#b0453a', fs: 13 });
   if (hasMode) button(px + pad + 2 * (bw + 5), by, bw, bottomH, '🎯 Cible\n' + MODE_TXT[t.mode], () => {
     t.mode = MODES[(MODES.indexOf(t.mode) + 1) % MODES.length]; t.tgts = [];
@@ -4640,12 +4677,12 @@ function drawHud() {
   if (G.vs) x += pill(x, y, h, '📈', '+' + fmt(G.income), '#8fffb0', null, fs - 1.5);
   else {
     if (showW) x += pill(x, y, h, '🌊', waveTxt(G.wave), '#9fe8ff', null, fs);
-    const w = eclPill(x, y, h, fs); ui.push({ x: x - 2, y: 0, w: w + 4, h: L.hud, fn: openBonus, ecl: true }); x += w + 5;
+    const w = eclPill(x, y, h, fs); ui.push({ x: x - 2, y: 0, w: w + 4, h: L.hud, fn: openBonus, ecl: true, id: 'ecl' }); x += w + 5;
   }
   // à droite : pause, vitesse, lancer la vague
   const bh = h + 2, by = y - 1, pw = 40, sw = 44;
-  button(W - 6 - pw, by, pw, bh, '❚❚', () => { G.paused = true; G.toast = null; G.restartAsk = false; }, { bg: '#3a5068', fs: 15, flat: true });
-  button(W - 6 - pw - 5 - sw, by, sw, bh, '×' + G.speed, nextSpeed, { bg: G.speed > 1 ? '#c27a12' : '#3a5068', fs: 15, flat: true });
+  button(W - 6 - pw, by, pw, bh, '❚❚', () => { G.paused = true; G.toast = null; G.restartAsk = false; }, { id: 'pause', bg: '#3a5068', fs: 15, flat: true });
+  button(W - 6 - pw - 5 - sw, by, sw, bh, '×' + G.speed, nextSpeed, { id: 'speed', bg: G.speed > 1 ? '#c27a12' : '#3a5068', fs: 15, flat: true });
   const wx0 = x + 2, ww = Math.min(200, W - 6 - pw - 5 - sw - 5 - wx0), wx = W - 6 - pw - 5 - sw - 5 - ww;
   if (G.vs && ww >= 54) {
     const send = VS.tab === 'send';
@@ -4654,7 +4691,7 @@ function drawHud() {
     const can = canCall() && !G.vs, lab = waveBtnLabel();
     const w = G.wave, tot = G.waveTotal[w] || 0, left = G.waveLeft[w] || 0;
     const running = G.pending.length > 0 || (tot && left > 0 && G.enemies.length);
-    button(wx, by, ww, bh, lab, callWave, { disabled: !can, bg: '#21a35a', outline: true, fs: lab.includes('\n') ? 12.5 : 14 });
+    button(wx, by, ww, bh, lab, callWave, { id: 'wave', disabled: !can, bg: '#21a35a', outline: true, fs: lab.includes('\n') ? 12.5 : 14 });
     if (running && tot) {
       const prog = Math.max(0, Math.min(1, 1 - left / tot));
       ctx.fillStyle = 'rgba(255,255,255,0.12)'; rr(wx + 6, by + bh - 7, ww - 12, 4, 2); ctx.fill();
@@ -4912,7 +4949,7 @@ function drawTitle() {
   drawLandscape(0.78);
   if (menuPage === 'codex') { drawCodex(land); return; }
   if (menuPage === 'settings') { const sw = Math.min(400, W - 30), sx = (W - sw) / 2, top = land ? 10 : Math.max(10, H * 0.025);
-    backToHome(sx, top); const sy = top + 46; ctx.fillStyle = 'rgba(10,20,30,0.82)'; rr(sx - 10, sy, sw + 20, 380, 14); ctx.fill(); drawSettings(sx, sy + 12, sw); return; }
+    backToHome(sx, top); { const tw = Math.min(210, sw - 106); button(sx + sw - tw, top, tw, 36, '🎓 Rejouer le tutoriel', () => loading(TUT.replay), { bg: '#2a7d8a', fs: 14, flat: true }); } const sy = top + 46; ctx.fillStyle = 'rgba(10,20,30,0.82)'; rr(sx - 10, sy, sw + 20, 380, 14); ctx.fill(); drawSettings(sx, sy + 12, sw); return; }
   const colW = land ? Math.min(380, W / 2 - 20) : Math.min(420, W - 24);
   const lx = land ? W / 2 - colW - 10 : (W - colW) / 2, rx = land ? W / 2 + 10 : lx;
   let y = land ? 14 : Math.max(12, H * 0.025);
@@ -5192,7 +5229,7 @@ function winEclats(n, x, y) {
 function openBonus() { if (!G || G.vs || G.over || G.fuse) return; G.sel = null; G.dragging = false; G.bon = G.bon ? null : { k: null, aim: false, x: null, y: null }; }
 function bonusWhy(b) { // raison qui empêche d'utiliser le bonus, ou ''
   if (G.bonW === G.wave && G.wave > 0) return 'Un seul bonus par vague : attends la suivante.';
-  if (!STOCK[b.k] && ECL.n < b.prix) return 'Il te manque ' + (b.prix - ECL.n) + (b.prix - ECL.n > 1 ? ' éclats.' : ' éclat.');
+  if (!TUT.free(b.k) && !STOCK[b.k] && ECL.n < b.prix) return 'Il te manque ' + (b.prix - ECL.n) + (b.prix - ECL.n > 1 ? ' éclats.' : ' éclat.');
   if (b.k === 'soin') return G.lives >= difOf(G.dif).lives ? 'Le château est déjà intact.' : '';
   if (b.k === 'pur' && G.towers.some(t => t.stoneT > 0 || t.iceT > 0)) return '';
   return G.enemies.some(e => e.alive) ? '' : 'Aucun monstre sur le chemin.';
@@ -5200,7 +5237,7 @@ function bonusWhy(b) { // raison qui empêche d'utiliser le bonus, ou ''
 function useBonus(k, x, y) {
   const b = BONUS.find(o => o.k === k);
   if (!b || G.vs || G.over || bonusWhy(b)) { sfx('deny'); return false; }
-  if (STOCK[k] > 0) { STOCK[k]--; saveStock(); } else { ECL.n -= b.prix; saveEcl(); } G.bonW = G.wave; G.bon = null; G.dragging = false;
+  if (TUT.free(k)) { /* offert : ni réserve ni éclats */ } else if (STOCK[k] > 0) { STOCK[k]--; saveStock(); } else { ECL.n -= b.prix; saveEcl(); } G.bonW = G.wave; G.bon = null; G.dragging = false;
   if (k === 'gel') G.gel = 10; // monstres, boss, petits nés pendant le gel : tout le monde (demande de Tristan)
   else if (k === 'pur') { G.pur = 10; for (const t of G.towers) t.stoneT = t.iceT = 0; for (const e of G.enemies) { e.ex.sh = 0; e.ex.shT = 0; if (e.ex.gaze > 0) { e.ex.gaze = 0; e.ex.tgt = null; } } }
   else if (k === 'fureur') G.fury = 12;
@@ -5299,9 +5336,9 @@ function drawBonusPanel() {
     ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.font = font(13, true); ctx.fillStyle = sel.col; ctx.fillText(sel.nom, px + 12, py + 6, tw);
     const f = fitLines(why || sel.txt, tw, land ? 3 : 2, 12.5, 9); drawLines(f, px + 12, py + 23, why ? '#ff9a8a' : '#cfe3f5');
     const go = () => { if (B.k === 'meteore') { B.aim = true; B.x = null; } else useBonus(B.k); };
-    const lab = STOCK[sel.k] ? 'Utiliser\n(réserve)' : 'Utiliser';
-    if (land) button(px + pad, py + 74, pw - 2 * pad, 36, lab, go, { disabled: !!why, bg: '#8a2fc0', fs: 15 });
-    else button(px + pw - 38 - ubw - 6, py + 6, ubw, 44, lab, go, { disabled: !!why, bg: '#8a2fc0', fs: 15 });
+    const lab = TUT.free(sel.k) ? 'Utiliser\n(offert)' : STOCK[sel.k] ? 'Utiliser\n(réserve)' : 'Utiliser';
+    if (land) button(px + pad, py + 74, pw - 2 * pad, 36, lab, go, { id: 'use', disabled: !!why, bg: '#8a2fc0', fs: 15 });
+    else button(px + pw - 38 - ubw - 6, py + 6, ubw, 44, lab, go, { id: 'use', disabled: !!why, bg: '#8a2fc0', fs: 15 });
   } else {
     ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.font = font(14, true); ctx.fillStyle = '#ffd9ff'; ctx.fillText('Bonus : jeu en pause', px + 12, py + 7);
     const f = fitLines('Touche un bonus pour voir son effet. Un seul par vague.', tw, land ? 3 : 2, 12.5, 10); drawLines(f, px + 12, py + 26, '#cfe3f5');
@@ -5314,10 +5351,10 @@ function drawBonusPanel() {
     ctx.globalAlpha = ok ? 1 : 0.5; BON.icon(ctx, o.k, x + 23, y + th * 0.38, th * 0.27);
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.font = font(12.5, true); ctx.fillText(o.nom, x + 8, y + th - 10, bw - 14);
     ctx.textAlign = 'right'; ctx.font = font(17, true);
-    if (STOCK[o.k]) { const t = '×' + STOCK[o.k], w = ctx.measureText(t).width + 14; ctx.fillStyle = '#1d7a43'; rr(x + bw - w - 7, y + th * 0.36 - 12, w, 23, 11); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(t, x + bw - 14, y + th * 0.36); } // en réserve : gratuit
+    if (STOCK[o.k] || TUT.free(o.k)) { const t = '×' + (STOCK[o.k] || 1), w = ctx.measureText(t).width + 14; ctx.fillStyle = '#1d7a43'; rr(x + bw - w - 7, y + th * 0.36 - 12, w, 23, 11); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(t, x + bw - 14, y + th * 0.36); } // en réserve : gratuit
     else { ctx.fillStyle = ECL.n >= o.prix ? '#ffd9ff' : '#ff9a8a'; ctx.fillText(String(o.prix), x + bw - 30, y + th * 0.36); BON.coin(ctx, x + bw - 17, y + th * 0.35, 10.5); }
     ctx.globalAlpha = 1;
-    ui.push({ x, y, w: bw, h: th, fn: () => { B.k = B.k === o.k ? null : o.k; } }); // retoucher le bonus : retour à l'en-tête avec la roulette
+    ui.push({ x, y, w: bw, h: th, fn: () => { B.k = B.k === o.k ? null : o.k; }, id: 'bon_' + o.k }); // retoucher le bonus : retour à l'en-tête avec la roulette
   });
 }
 function bonusTap(x, y) { // toucher sur la carte pendant que les bonus sont ouverts
@@ -5599,11 +5636,12 @@ function draw() {
   if (G.fuse) ui = []; // pendant la fusion, seuls la carte et « Annuler » répondent
   if (!isLand()) { ctx.fillStyle = '#0b1410'; ctx.fillRect(0, L.field.y + L.field.h, W, H - L.field.y - L.field.h); }
   else { ctx.fillStyle = '#0b1410'; ctx.fillRect(L.field.w, L.hud, W - L.field.w, H - L.hud); }
-  if (screen === 'play' && !G.sel && G.wave === 0 && !G.vs) {
+  if (screen === 'play' && !G.sel && G.wave === 0 && !G.vs && !TUT.on()) {
     if (!G.towers.length) hint('① Choisis une tour en bas puis touche l\'herbe');
     else hint('② Prêt ? Lance la vague 1 en haut ▲');
   }
   if (screen === 'play' || screen === 'over') { if (G.fuse) drawFusePanel(G.fuse); else if (G.bon) drawBonusPanel(); else if (G.sel && G.sel.type) drawTowerPanel(G.sel); else if (VS && VS.tab === 'send') drawSendPanel(); else drawBuildPanel(); }
+  TUT.draw();
   if (screen === 'over') drawOver();
   if (G.paused && screen === 'play') drawPauseMenu();
   if (WH.open) drawWheel();
@@ -5631,7 +5669,7 @@ function drawPauseMenu() {
     if (G.restartAsk) button(px + 20, y, pw - 40, 52, 'Recommencer ? Tout sera perdu\nTouche encore pour confirmer', () => { const m = G.map, g = G.dif; loading(() => startNew(m, g)); }, { bg: '#b0453a', fs: 14 });
     else button(px + 20, y, pw - 40, 52, '↻ Recommencer la partie', () => { G.restartAsk = true; }, { bg: '#8a5a1e' });
     y += 62;
-    button(px + 20, y, pw - 40, 52, '🚪 Sauvegarder et quitter', () => { G.paused = false; quitToMenu(); }, { bg: '#2a5d8f' }); y += 62;
+    button(px + 20, y, pw - 40, 52, G.prac ? '🚪 Quitter' : '🚪 Sauvegarder et quitter', () => { G.paused = false; quitToMenu(); }, { bg: '#2a5d8f' }); y += 62;
   }
   if (G.toast && performance.now() - G.toast.t < 2500) {
     ctx.fillStyle = '#8fffb0'; ctx.font = font(14, true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -5872,6 +5910,7 @@ function tap(x, y) {
     if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) { if (!b.quiet) { sfx('click'); pressFx(b); } b.fn(); return; }
   }
   if (screen !== 'play') return;
+  if (TUT.strict()) { TUT.mapTap(x, y); return; }
   if (G.fuse) { fuseTap(x, y); return; }
   if (G.bon) { bonusTap(x, y); return; }
   if (VS && VS.view === 'bot') { VS.view = 'me'; return; }
@@ -5907,6 +5946,7 @@ document.addEventListener('fullscreenchange', resizeSoon);
 window.addEventListener('keydown', ev => {
   if (WH.open) { if (ev.key === 'Escape') closeWheel(); return; }
   if (screen !== 'play') { if ((ev.key === 'Enter' || ev.key === ' ') && menuPage === 'home' && !VS) loading(continueGame); return; }
+  if (TUT.strict()) { if (/^(p|Escape)$/i.test(ev.key)) G.paused = true; return; }
   if (G.fuse) { if (ev.key === 'Escape') endFuse(); return; }
   if (G.bon) { if (ev.key === 'Escape' || ev.key === 'b' || ev.key === 'B') G.bon = null; return; }
   if (ev.key === 'b' || ev.key === 'B') { openBonus(); return; }
@@ -5916,8 +5956,166 @@ window.addEventListener('keydown', ev => {
   else if (ev.key === 'Escape') { if (G.sel) G.sel = null; else G.paused = !G.paused; }
 });
 
+/* =========================================================
+   TUTORIEL GUIDÉ (demande de Tristan, 2026-12-28) : pas à pas dans la 1re partie solo
+   - G.tut = { p: phase } (sauvegardé avec la partie). L'action à montrer est déduite de l'état du jeu à chaque image :
+     quitter, reprendre ou tourner l'écran ne peut donc pas bloquer le joueur.
+   - phases « strictes » : seuls l'élément montré et la pause répondent. TUT.frozen() arrête le temps.
+   - 'tdf_tuto' : absent = nouveau joueur, run = en cours, vet = jouait déjà avant, done / skip = fini / passé, fus = conseil de fusion vu
+   - rejoué depuis les Paramètres : partie d'essai (G.prac), jamais sauvegardée, la vraie partie en cours reste intacte
+   ========================================================= */
+const TUT = (() => {
+  const KEY = 'tdf_tuto', STRICT = { hello: 1, first: 1, up: 1, bonus: 1, end: 1 }, FREEZE = { hello: 1, up: 1, bonus: 1, end: 1 }, NUM = { first: 1, second: 2, go: 3, watch: 3, up: 4, wait: 4, bonus: 5, gel: 5 };
+  let flag = null, bump = 0;
+  try { flag = localStorage.getItem(KEY); } catch (e) { }
+  const mark = v => { flag = v; try { localStorage.setItem(KEY, v); } catch (e) { } };
+  const veteran = () => { try { return ECL.n > 0 || !!localStorage.getItem(SAVE_KEY) || Object.keys(localStorage).some(k => /^(bastion_best|tdf_lvl_)/.test(k)); } catch (e) { return false; } };
+  if (!flag && veteran()) mark('vet');
+  const on = () => !!(G && G.tut && !G.over && !G.vs);
+  const strict = () => on() && screen === 'play' && !G.paused && !!STRICT[G.tut.p];
+  const frozen = () => on() && !!FREEZE[G.tut.p];
+  const free = k => k === 'gel' && on() && G.tut.p === 'bonus'; // le bonus du tutoriel est offert : ni éclats ni réserve
+  function begin() { G.tut = { p: 'hello' }; G.buildType = null; }
+  function maybe() { if (!flag || flag === 'run') { mark('run'); begin(); } }
+  function replay() { if (G && !G.prac) saveGame(); newGame('lacets', 'facile'); G.prac = true; begin(); }
+  function leave() { G = null; screen = 'title'; menuPage = 'home'; } // fin d'une partie d'essai
+  function end(v) {
+    if (G.prac) { leave(); return; }
+    G.tut = null; G.bon = null; if (!G.buildType) G.buildType = 'archer'; mark(v); saveGame();
+  }
+  const go = p => { G.tut.p = p; sfx('news'); };
+  // case conseillée : celle d'où les Archers voient le plus de chemin
+  const memo = {};
+  function best() {
+    if (memo[MAP.id]) return memo[MAP.id];
+    let b = null, bv = -1; const R = TT.archer.base.range;
+    for (const q of SLOTS) { let v = 0; for (let i = 0; i < P.length; i += 4) if (!TUN[i] && dist(P[i].x, P[i].y, q.x, q.y) <= R) v++; if (v > bv && !placeWhy(q.x, q.y)) { bv = v; b = q; } }
+    return b && (memo[MAP.id] = b);
+  }
+  const minUp = t => Math.min(...TT[t.type].br.map(b => b.cost[0]));
+  const upTower = () => { const l = G.towers.filter(t => t.lvl === 0 && minUp(t) <= G.gold); return l.find(t => t.type === 'archer') || l[0] || null; };
+  function advance() { // passe à la phase suivante quand le joueur a fait l'action
+    const p = G.tut.p, upped = G.towers.some(t => t.lvl > 0);
+    if (p === 'first' && G.towers.length) { G.sel = null; go('second'); }
+    else if (p === 'second' && (G.towers.length > 1 || G.wave > 0)) { G.sel = null; go('go'); }
+    else if (p === 'go' && G.wave > 0) go('watch');
+    else if (p === 'watch' && upped) go('wait');
+    else if (p === 'watch' && !G.fuse && !G.bon && (G.breakT > 0 || G.wave > 1) && upTower()) { G.sel = null; go('up'); }
+    else if (p === 'up' && upped) go('wait');
+    else if (p === 'wait' && G.wave > 1 && !G.banner && !G.bon && !G.fuse && G.bonW !== G.wave && G.enemies.filter(e => e.alive && e.d > SPAWN_D + 1).length > 2) { G.sel = null; go('bonus'); }
+    else if (p === 'bonus' && G.bonW === G.wave) go('gel');
+    else if (p === 'gel' && G.gel < 6) { G.sel = null; G.bon = null; go('end'); }
+  }
+  const at = id => ui.filter(b => b.id === id);
+  // ce qu'il faut montrer maintenant : texte, éléments à toucher (ids) ou point de la carte
+  function now() {
+    const p = G.tut.p;
+    if (p === 'first') {
+      if (G.buildType !== 'archer') return { txt: 'Choisis les Archers : une tour bon marché qui tire vite.', ids: ['b_archer'] };
+      if (!canBuildHere()) return { txt: 'Touche la case entourée. Près du chemin, la tour tire plus longtemps.', map: best() };
+      return { txt: 'Le cercle montre la portée de la tour. Touche « Construire » pour la poser.', ids: ['build'] };
+    }
+    if (p === 'second') return { txt: 'À toi ! Pose une 2e tour où tu veux : choisis-la, touche une case ronde, puis « Construire ».' };
+    if (p === 'go') return { txt: 'En haut : tes vies ❤️ et ton or 💰. Tu es prêt : lance la vague 1 !', ids: ['wave'] };
+    if (p === 'watch') return { txt: 'Chaque monstre tué rapporte de l\'or. S\'il atteint le château, tu perds des vies.' };
+    if (p === 'up') {
+      if (!G.sel || !G.sel.type || G.sel.lvl) return { txt: 'Bien joué ! Avec ton or, améliore une tour : touche-la.', map: upTower(), tower: true };
+      if (G.pickBr < 0) return { txt: 'Choisis 1 voie parmi 3. Ce choix est définitif pour cette tour.', ids: ['br'] };
+      const c = upCost(G.sel, G.pickBr) <= G.gold;
+      return c ? { txt: 'Lis l\'effet de la voie, puis valide. Tu peux encore en toucher une autre.', ids: ['up'], also: ['br'], read: true } : { txt: 'Pas assez d\'or pour cette voie : touches-en une autre.', ids: ['br'] };
+    }
+    if (p === 'wait') return { txt: G.wave > 1 ? 'Le bouton ×1 accélère le jeu.' : 'La vague 2 part toute seule. La lancer en avance rapporte un bonus d\'or.', ids: G.wave > 1 ? ['speed'] : ['wave'] };
+    if (p === 'bonus') {
+      if (!G.bon) return { txt: 'Les monstres arrivent ! Touche le compteur violet pour ouvrir les bonus.', ids: ['ecl'] };
+      if (G.bon.k !== 'gel') return { txt: 'Choisis le Gel du temps. Celui-ci est offert.', ids: ['bon_gel'] };
+      return { txt: 'Il fige tous les monstres pendant 10 s. Touche « Utiliser ».', ids: ['use'] };
+    }
+    if (p === 'gel') return { txt: 'Tout est figé ! Un bonus se paie en éclats, lâchés par les boss et les monstres rares. Un seul par vague.' };
+    return null;
+  }
+  function card(title, lines, btns) { // grande fiche au centre (début et fin)
+    ctx.fillStyle = 'rgba(4,8,14,0.66)'; ctx.fillRect(0, 0, W, H);
+    const w = Math.min(400, W - 24), low = H < 420, fs = low ? 13.5 : 15.5, gap = low ? 5 : 9, bh = low ? 42 : 48;
+    const fl = lines.map(t => fitLines(t, w - 36, 4, fs, 11)), th = fl.reduce((a, f) => a + f.ls.length * f.lh + gap, 0), side = low && btns.length > 1;
+    const h = (low ? 42 : 54) + th + 6 + (side ? 1 : btns.length) * (bh + 8) + 6, x = (W - w) / 2, y = Math.max(6, (H - h) / 2);
+    panelBg(x, y, w, h); ui.pop();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffe36b'; ctx.font = font(low ? 18 : 21, true); ctx.fillText(title, W / 2, y + (low ? 22 : 28), w - 20);
+    let yy = y + (low ? 42 : 54); for (const f of fl) yy += drawLines(f, x + 18, yy, '#e9f3fb') + gap;
+    yy += 6; const bw = side ? (w - 36 - 8) / 2 : w - 36;
+    btns.forEach((b, i) => button(side ? x + 18 + i * (bw + 8) : x + 18, side ? yy : yy + i * (bh + 8), bw, bh, b[0], b[1], { bg: b[2], fs: 16, flat: !!i }));
+  }
+  function ring(r, k) { // contour qui bat autour de l'élément montré
+    const g = 3 + 3 * k + 8 * Math.max(0, 1 - (performance.now() - bump) / 350);
+    ctx.strokeStyle = '#ffe36b'; ctx.lineWidth = 3.5;
+    if (r.c) { ctx.beginPath(); ctx.arc(r.x + r.w / 2, r.y + r.h / 2, r.w / 2 + g, 0, TAU); ctx.stroke(); } else { rr(r.x - g, r.y - g, r.w + 2 * g, r.h + 2 * g, 12); ctx.stroke(); }
+  }
+  function arrow(r, k, o) { // flèche qui pointe l'élément, du côté où il y a de la place
+    const F = L.field, s = 13, up = r.y < 60, d = 12 + 8 * k; let x = r.x + r.w / 2, y, a;
+    if (up) { y = r.y + r.h + d; a = 0; } else { y = r.y - d; a = Math.PI; }
+    if (o && x > o.x && x < o.x + o.w && y + (up ? 2 * s : 0) > o.y && y - (up ? 0 : 2 * s) < o.y + o.h) return; // jamais par-dessus la bulle
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(s, s); ctx.lineTo(s * 0.42, s); ctx.lineTo(s * 0.42, s * 2); ctx.lineTo(-s * 0.42, s * 2); ctx.lineTo(-s * 0.42, s); ctx.lineTo(-s, s); ctx.closePath();
+    ctx.fillStyle = '#ffe36b'; ctx.strokeStyle = '#17121c'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.stroke(); ctx.fill(); ctx.restore();
+  }
+  function bubble(txt, num, r, btn, fn) { // bulle sur la carte, loin de l'élément montré
+    const F = L.field, w = Math.min(F.w - 16, 420), bw = 84, tw = w - 24 - bw - 8;
+    const f = fitLines(txt, tw, 4, 15, 12, true), h = Math.max(54, f.ls.length * f.lh + 14 + (num ? 17 : 0)), x = F.x + (F.w - w) / 2;
+    // en bas de la carte : les premiers monstres et le portail, en haut, restent visibles ; en haut seulement si la case montrée est en bas
+    const top = r && r.c && r.y + r.h / 2 > F.y + F.h * 0.55, dock = r && !r.c && !isLand() && r.y > F.y + F.h, y = top ? F.y + 38 : F.y + F.h - h - (dock ? 54 : 8);
+    ctx.fillStyle = 'rgba(14,24,34,0.95)'; rr(x, y, w, h, 14); ctx.fill(); ctx.strokeStyle = '#ffe36b'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; let ty = y + (h - f.ls.length * f.lh - (num ? 17 : 0)) / 2 + 1;
+    if (num) { ctx.font = font(12, true); ctx.fillStyle = '#ffe36b'; ctx.fillText('Étape ' + num + '/5', x + 14, ty + 7); ty += 17; }
+    drawLines(f, x + 14, ty, '#ffffff', true);
+    button(x + w - bw - 8, y + (h - 40) / 2, bw, 40, btn, fn, { bg: '#3a5068', fs: 14, flat: true });
+    return { x, y, w, h };
+  }
+  function rectOf(n) {
+    if (n.map) { const [x, y] = S(n.map.x, n.map.y), q = L.T * (n.tower ? 0.85 : 0.6); return { x: x - q, y: y - q - (n.tower ? L.T * 0.3 : 0), w: 2 * q, h: 2 * q, c: true }; }
+    const l = (n.ids || []).flatMap(at); if (!l.length) return null;
+    const x = Math.min(...l.map(b => b.x)), y = Math.min(...l.map(b => b.y)); return { x, y, w: Math.max(...l.map(b => b.x + b.w)) - x, h: Math.max(...l.map(b => b.y + b.h)) - y };
+  }
+  function draw() { // appelé en fin de dessin, sous le menu pause
+    if (screen !== 'play' || !G || G.paused || WH.open || G.vs) return;
+    if (!on()) { fuseTip(); return; }
+    advance(); const p = G.tut.p, k = 0.5 + 0.5 * Math.sin(performance.now() / 220);
+    if (p === 'hello') { ui = []; card('Bienvenue !', ['Des monstres sortent du portail et suivent le chemin jusqu\'à ton château.', 'Pose des tours au bord du chemin pour les arrêter. Je te montre en 5 étapes.'],
+      [['▶ C\'est parti', () => go('first'), '#21a35a'], [G.prac ? '☰ Retour au menu' : 'Passer le tutoriel', () => end('skip'), '#3a5068']]); return; }
+    if (p === 'end') { ui = []; card('Tu sais jouer !', ['🎡 Roulette : un bonus gratuit toutes les 5 h, depuis l\'accueil.', '⭐ Plus tard, 2 tours identiques de niveau 5 pourront fusionner en une seule, bien plus forte.', '📖 Sur l\'accueil, le Bestiaire et « Les tours » détaillent chaque monstre et chaque tour.'],
+      [[G.prac ? '☰ Retour au menu' : '▶ Continuer la partie', () => end('done'), '#21a35a']]); return; }
+    if (!STRICT[p] && (G.fuse || G.bon)) return;
+    const n = now(), r = rectOf(n);
+    if (STRICT[p]) {
+      const ok = ['pause', ...(n.ids || []), ...(n.also || [])]; ui = ui.filter(b => ok.includes(b.id));
+      if (r) { // tout s'assombrit sauf l'élément à toucher
+        const holes = [r, ...(n.also || []).flatMap(at)];
+        if (n.read) { const q = panelRect(), y0 = holes[1].y + holes[1].h + 6; holes.push({ x: q.px + 6, y: y0, w: q.pw - 12, h: r.y - y0 - 7 }); } // l'effet de la voie reste lisible
+        ctx.fillStyle = 'rgba(4,8,14,0.6)'; ctx.beginPath(); ctx.rect(0, 0, W, H);
+        for (const q of holes) if (q.c) { ctx.moveTo(q.x + q.w + 3, q.y + q.h / 2); ctx.arc(q.x + q.w / 2, q.y + q.h / 2, q.w / 2 + 3, 0, TAU); } else ctx.rect(q.x - 3, q.y - 3, q.w + 6, q.h + 6);
+        ctx.fill('evenodd');
+      }
+    }
+    if (r) ring(r, k);
+    const o = bubble(n.txt, NUM[p], r, 'Passer', () => end('skip')); if (r && !n.read) arrow(r, k, o);
+  }
+  // conseil unique, au moment où une fusion devient possible (nouveaux joueurs seulement)
+  function fuseTip() {
+    if (G.over || G.prac || (flag !== 'done' && flag !== 'skip')) return;
+    if (G.fuse) { mark('fus'); return; }
+    if (G.bon) return;
+    const t = G.sel && G.sel.type && fuseMates(G.sel).length ? G.sel : G.towers.find(o => o.lvl === LMAX && fuseMates(o).length); if (!t) return;
+    const n = G.sel === t ? { txt: 'Touche « Fusion », puis la tour à retirer.', ids: ['up'] } : { txt: 'Fusion possible ! Touche cette tour : elle peut absorber sa jumelle.', map: t, tower: true };
+    const r = rectOf(n), k = 0.5 + 0.5 * Math.sin(performance.now() / 220); if (r) ring(r, k);
+    bubble(n.txt, 0, r, 'Compris', () => mark('fus'));
+  }
+  function mapTap(x, y) { // toucher hors des boutons pendant une phase stricte
+    const n = now(), r = n && n.map && rectOf(n);
+    if (r && Math.hypot(r.x + r.w / 2 - x, r.y + r.h / 2 - y) < r.w / 2 + L.T * 0.6) { if (n.tower) { G.sel = n.map; G.pickBr = -1; } else G.sel = spotAt(n.map.x, n.map.y); sfx('click'); return; }
+    bump = performance.now(); sfx('deny');
+  }
+  return { on, strict, frozen, free, maybe, replay, leave, draw, mapTap, best, now, get flag() { return flag; }, set flag(v) { flag = v; } };
+})();
+
 // accès pour les tests automatiques
-window.TD = { WH, STOCK, spinWheel, openWheel, closeWheel, wheelLeft, QUAL, LOAD, loading, MONC: MON, TOW4, ECL, BONUS, useBonus, openBonus, isPortWave, get G() { return G; }, set G(v) { G = v; }, get VS() { return VS; }, startVersus, vsSend, vsStep, botThink, leaveVersus, fuse, fuseMates, startFuse, endFuse, UPG, set menuPage(v) { menuPage = v; }, get menuPage() { return menuPage; }, set vsDiff(v) { vsDiff = v; }, release, dragTo, placeWhy, newGame, startNew, saveGame, loadSave, restore, quitToMenu, continueGame, tap, build, upgrade, sell, callWave, step, spawnEnemy, draw,
+window.TD = { TUT, WH, STOCK, spinWheel, openWheel, closeWheel, wheelLeft, QUAL, LOAD, loading, MONC: MON, TOW4, ECL, BONUS, useBonus, openBonus, isPortWave, get G() { return G; }, set G(v) { G = v; }, get VS() { return VS; }, startVersus, vsSend, vsStep, botThink, leaveVersus, fuse, fuseMates, startFuse, endFuse, UPG, set menuPage(v) { menuPage = v; }, get menuPage() { return menuPage; }, set vsDiff(v) { vsDiff = v; }, release, dragTo, placeWhy, newGame, startNew, saveGame, loadSave, restore, quitToMenu, continueGame, tap, build, upgrade, sell, callWave, step, spawnEnemy, draw,
   setMap, posAt, TT, ET, CFG, MAPS, get PATH_LEN() { return PATH_LEN; }, get BLOCK() { return BLOCK; }, get BRIDGES() { return BRIDGES; }, get screen() { return screen; }, L, S, SET, setLang, tr, L10N, SND, sfx };
 
 try { const s = loadSave(); if (s && s.map) menuMap = s.map; } catch (e) { }
